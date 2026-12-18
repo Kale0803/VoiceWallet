@@ -30,6 +30,17 @@ android {
         buildConfigField("String", "LLM_MODEL", "\"claude-haiku-5-5\"")
     }
 
+    // Фиксированный ключ подписи, чтобы новые сборки ставились поверх старых.
+    // Это debug-ключ для личного приложения; для публикации в магазине нужен отдельный release-ключ.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
