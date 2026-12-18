@@ -8,21 +8,30 @@ import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.PhraseParser
+import com.example.voicewallet.domain.StatsCalculator
 import com.example.voicewallet.voice.VoiceLang
 import com.example.voicewallet.voice.VoiceRecognizer
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import java.util.Calendar
 import java.util.Locale
 
-/** Черновик операции в диалоге подтверждения (новая или редактируемая). */
+const val DAY_MS = 24L * 60 * 60 * 1000
+
+/** Черновик операции в форме подтверждения (новая или редактируемая). */
 data class Draft(
     val id: Long = 0,
     val type: TxType = TxType.EXPENSE,
@@ -36,6 +45,10 @@ data class Draft(
 
 data class Summary(val income: Long = 0, val expense: Long = 0) {
     val balance: Long get() = income - expense
+}
+
+sealed interface UiEvent {
+    data class Deleted(val tx: TransactionEntity) : UiEvent
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -59,6 +72,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
 
+    // ---- статистика ----
+
+    private val _statsMonth = MutableStateFlow(YearMonth.now())
+    val statsMonth: StateFlow<YearMonth> = _statsMonth.asStateFlow()
+
+    private val _statsType = MutableStateFlow(TxType.EXPENSE)
+    val statsType: StateFlow<TxType> = _statsType.asStateFlow()
+
+    val stats: StateFlow<MonthStats> =
+        combine(transactions, _statsMonth, _statsType) { txs, month, type ->
+            StatsCalculator.forMonth(txs, type, month)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthStats())
+
+    fun shiftStatsMonth(delta: Int) {
+        val next = _statsMonth.value.plusMonths(delta.toLong())
+        if (!next.isAfter(YearMonth.now())) _statsMonth.value = next
+    }
+
+    fun setStatsType(type: TxType) {
+        _statsType.value = type
+    }
+
+    // ---- форма и голос ----
+
     private val _draft = MutableStateFlow<Draft?>(null)
     val draft: StateFlow<Draft?> = _draft.asStateFlow()
 
@@ -70,13 +107,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
     val lang: StateFlow<VoiceLang> = _lang.asStateFlow()
 
+    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+
     init {
         viewModelScope.launch {
-            voice.finalResults.collect { onPhrase(it) }
+            voice.finalResults.collect { submitPhrase(it) }
         }
     }
-
-    // ---- голос ----
 
     fun setLang(value: VoiceLang) {
         _lang.value = value
@@ -86,7 +124,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopListening() = voice.stopListening()
 
-    private fun onPhrase(text: String) {
+    /** Разбирает фразу (голосовую или из примера) и открывает форму подтверждения. */
+    fun submitPhrase(text: String) {
         viewModelScope.launch {
             _processing.value = true
             val parsed = PhraseParser.parse(text)
@@ -103,8 +142,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _processing.value = false
         }
     }
-
-    // ---- диалог ----
 
     fun newManualDraft() {
         _draft.value = Draft()
@@ -157,10 +194,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteDraft() {
         val d = _draft.value ?: return
         val tx = transactions.value.firstOrNull { it.id == d.id } ?: return
+        _draft.value = null
+        delete(tx)
+    }
+
+    // ---- удаление и отмена ----
+
+    fun delete(tx: TransactionEntity) {
         viewModelScope.launch {
             repo.delete(tx)
-            _draft.value = null
+            _events.emit(UiEvent.Deleted(tx))
         }
+    }
+
+    fun restore(tx: TransactionEntity) {
+        viewModelScope.launch { repo.restore(tx) }
     }
 
     override fun onCleared() {
@@ -174,8 +222,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         set(Calendar.SECOND, 0)
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
-
-    private companion object {
-        const val DAY_MS = 24L * 60 * 60 * 1000
-    }
 }

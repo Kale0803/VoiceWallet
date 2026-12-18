@@ -1,0 +1,291 @@
+package com.example.voicewallet.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.voicewallet.R
+import com.example.voicewallet.voice.VoiceRecognizer
+import kotlinx.coroutines.launch
+
+@Composable
+fun AppRoot(vm: MainViewModel = viewModel()) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+
+    val draft by vm.draft.collectAsStateWithLifecycle()
+    val processing by vm.processing.collectAsStateWithLifecycle()
+    val voiceState by vm.voice.state.collectAsStateWithLifecycle()
+
+    val deletedMsg = stringResource(R.string.deleted)
+    val undoLabel = stringResource(R.string.undo)
+    val deniedMsg = stringResource(R.string.mic_permission_denied)
+    val unavailableMsg = stringResource(R.string.voice_unavailable)
+
+    val listening = voiceState is VoiceRecognizer.State.Listening ||
+        voiceState is VoiceRecognizer.State.Partial
+    val busy = listening || processing
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) vm.startListening() else scope.launch { snackbar.showSnackbar(deniedMsg) }
+    }
+
+    fun onMicClick() {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (!vm.voice.isAvailable()) {
+            scope.launch { snackbar.showSnackbar(unavailableMsg) }
+            return
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) vm.startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    // «Операция удалена · Отменить»
+    LaunchedEffect(Unit) {
+        vm.events.collect { event ->
+            when (event) {
+                is UiEvent.Deleted -> scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    val result = snackbar.showSnackbar(
+                        message = deletedMsg,
+                        actionLabel = undoLabel,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) vm.restore(event.tx)
+                }
+            }
+        }
+    }
+
+    // Ошибки распознавания речи
+    LaunchedEffect(voiceState) {
+        val s = voiceState
+        if (s is VoiceRecognizer.State.Error) {
+            vm.voice.stop()
+            snackbar.showSnackbar(context.getString(R.string.recognition_error, s.code))
+        }
+    }
+
+    DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_home)) },
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Rounded.PieChart, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_stats)) },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (tab == 0 && !busy) {
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
+                    icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
+                    onClick = ::onMicClick,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(20.dp),
+                )
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            when (tab) {
+                0 -> HomeScreen(vm, padding)
+                else -> StatsScreen(vm, padding)
+            }
+
+            AnimatedVisibility(
+                visible = tab == 0 && busy,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                enter = slideInVertically { it } + fadeIn(),
+                exit = slideOutVertically { it } + fadeOut(),
+            ) {
+                VoicePanel(
+                    partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
+                    processing = processing,
+                    onStop = vm::stopListening,
+                )
+            }
+        }
+    }
+
+    draft?.let { d ->
+        DraftSheet(
+            draft = d,
+            onChange = vm::updateDraft,
+            onTypeChange = vm::setDraftType,
+            onSave = vm::confirmDraft,
+            onCancel = vm::dismissDraft,
+            onDelete = if (d.id != 0L) vm::deleteDraft else null,
+        )
+    }
+}
+
+@Composable
+private fun VoicePanel(partial: String?, processing: Boolean, onStop: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = cs.surfaceContainerHigh,
+        tonalElevation = 4.dp,
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PulsingMic(active = !processing)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(if (processing) R.string.processing else R.string.listening),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    partial ?: stringResource(R.string.say_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            if (processing) {
+                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+            } else {
+                FilledTonalIconButton(onClick = onStop) {
+                    Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulsingMic(active: Boolean) {
+    val primary = MaterialTheme.colorScheme.primary
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val scale by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "pulseScale",
+    )
+    val alpha by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "pulseAlpha",
+    )
+
+    Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+        if (active) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .scale(scale)
+                    .alpha(alpha)
+                    .background(primary, CircleShape),
+            )
+        }
+        Box(
+            Modifier
+                .size(44.dp)
+                .background(primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Rounded.Mic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}

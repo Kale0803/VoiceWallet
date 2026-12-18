@@ -3,13 +3,29 @@
     <string name="app_name">VoiceWallet</string>
     <string name="currency_symbol">KGS</string>
 
+    <string name="home_title">Wallet</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_stats">Statistics</string>
+    <string name="stats_title">Statistics</string>
+
     <string name="this_month">This month</string>
     <string name="income">Income</string>
     <string name="expense">Expense</string>
     <string name="balance">Balance</string>
-    <string name="empty_state">No transactions yet.\nTap the mic and say: “coffee 250”</string>
+
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="day_before">2 days ago</string>
+
+    <string name="empty_title">No transactions yet</string>
+    <string name="empty_subtitle">Tap “Speak” and say what you spent, or try an example:</string>
+    <string name="ex_coffee">coffee 250</string>
+    <string name="ex_taxi">yesterday taxi 120</string>
+    <string name="ex_salary">salary 50 thousand</string>
 
     <string name="add_manually">Add manually</string>
+    <string name="speak">Speak</string>
+    <string name="stop">Stop</string>
     <string name="voice_input">Voice input</string>
     <string name="listening">Listening…</string>
     <string name="say_hint">Say e.g. “coffee 250” or “salary 50 thousand”</string>
@@ -18,17 +34,24 @@
     <string name="mic_permission_denied">Microphone permission is required for voice input</string>
     <string name="recognition_error">Could not recognize speech (code %1$d). Try again.</string>
 
+    <string name="deleted">Transaction deleted</string>
+    <string name="undo">Undo</string>
+
     <string name="new_transaction">New transaction</string>
     <string name="edit_transaction">Edit transaction</string>
     <string name="amount">Amount</string>
     <string name="note">Note</string>
+    <string name="note_hint">Add a note</string>
     <string name="category">Category</string>
-    <string name="auto_rules">Category chosen by rules</string>
-    <string name="auto_llm">Category chosen by AI</string>
+    <string name="auto_rules">Category picked automatically</string>
+    <string name="auto_llm">Category picked by AI</string>
     <string name="auto_default">Category not recognized — please pick</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
+
+    <string name="no_data">Nothing here for this month</string>
+    <string name="avg_per_day">Average per day</string>
 
     <string name="cat_food">Food</string>
     <string name="cat_transport">Transport</string>

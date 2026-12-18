@@ -11,4 +11,9 @@ class TransactionRepository(private val dao: TransactionDao) {
     }
 
     suspend fun delete(tx: TransactionEntity) = dao.delete(tx)
+
+    /** Возвращает удалённую запись с прежним id (для «Отменить»). */
+    suspend fun restore(tx: TransactionEntity) {
+        dao.insert(tx)
+    }
 }

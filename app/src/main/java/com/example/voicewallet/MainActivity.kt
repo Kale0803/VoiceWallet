@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.example.voicewallet.ui.HomeScreen
+import com.example.voicewallet.ui.AppRoot
 import com.example.voicewallet.ui.VoiceWalletTheme
 
 class MainActivity : ComponentActivity() {
@@ -13,7 +13,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             VoiceWalletTheme {
-                HomeScreen()
+                AppRoot()
             }
         }
     }
