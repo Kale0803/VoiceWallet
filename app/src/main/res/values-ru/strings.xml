@@ -66,4 +66,10 @@
     <string name="cat_gift">Подарки</string>
     <string name="cat_freelance">Подработка</string>
     <string name="cat_other_income">Прочие доходы</string>
+
+    <string name="account">Счёт</string>
+    <string name="acct_cash">Наличные</string>
+    <string name="acct_simbank">Simbank</string>
+    <string name="acct_optima">Optima Bank</string>
+    <string name="acct_mbank">MBank</string>
 </resources>

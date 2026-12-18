@@ -15,6 +15,11 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Схемы Room (JSON) сохраняются в app/schemas — по ним проверяются миграции. Коммитить обязательно.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.example.voicewallet"
     compileSdk = 35

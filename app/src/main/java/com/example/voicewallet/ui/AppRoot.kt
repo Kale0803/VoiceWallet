@@ -82,6 +82,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
 
     val draft by vm.draft.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
     val processing by vm.processing.collectAsStateWithLifecycle()
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
 
@@ -198,6 +199,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     draft?.let { d ->
         DraftSheet(
             draft = d,
+            accounts = accounts,
             onChange = vm::updateDraft,
             onTypeChange = vm::setDraftType,
             onSave = vm::confirmDraft,

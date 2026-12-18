@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.voicewallet.R
+import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryGuess
@@ -60,6 +61,7 @@ import java.util.Locale
 @Composable
 fun DraftSheet(
     draft: Draft,
+    accounts: List<AccountBalance>,
     onChange: ((Draft) -> Draft) -> Unit,
     onTypeChange: (TxType) -> Unit,
     onSave: () -> Unit,
@@ -160,6 +162,28 @@ fun DraftSheet(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            // Счёт: активные + (при редактировании) текущий счёт операции, даже если он в архиве
+            Text(
+                stringResource(R.string.account),
+                style = MaterialTheme.typography.labelLarge,
+                color = cs.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val selectedId = draft.accountId.takeIf { it != 0L } ?: accounts.firstOrNull { !it.account.isArchived }?.account?.id
+                accounts
+                    .filter { !it.account.isArchived || it.account.id == draft.accountId }
+                    .forEach { item ->
+                        FilterChip(
+                            selected = item.account.id == selectedId,
+                            onClick = { onChange { it.copy(accountId = item.account.id) } },
+                            label = { Text(item.account.displayName()) },
+                        )
+                    }
+            }
 
             // Дата
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -66,4 +66,10 @@
     <string name="cat_gift">Gifts</string>
     <string name="cat_freelance">Freelance</string>
     <string name="cat_other_income">Other income</string>
+
+    <string name="account">Account</string>
+    <string name="acct_cash">Cash</string>
+    <string name="acct_simbank">Simbank</string>
+    <string name="acct_optima">Optima Bank</string>
+    <string name="acct_mbank">MBank</string>
 </resources>

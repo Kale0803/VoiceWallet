@@ -15,7 +15,7 @@ class StatsCalculatorTest {
         LocalDate.of(y, m, d).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     private fun tx(type: TxType, amount: Long, cat: Category, ts: Long) =
-        TransactionEntity(type = type, amountMinor = amount, categoryKey = cat.key, note = "", timestamp = ts)
+        TransactionEntity(type = type, amountMinor = amount, categoryKey = cat.key, note = "", timestamp = ts, accountId = 1)
 
     private val dec = YearMonth.of(2026, 12)
 

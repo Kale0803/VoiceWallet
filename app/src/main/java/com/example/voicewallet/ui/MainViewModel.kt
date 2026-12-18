@@ -4,10 +4,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
+import com.example.voicewallet.domain.BalanceCalculator
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.OpResult
 import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.PhraseParser
@@ -38,6 +43,9 @@ data class Draft(
     val amount: String = "",
     val note: String = "",
     val category: Category = Category.OTHER_EXPENSE,
+    /** 0 — счёт не выбран; при сохранении подставится первый активный счёт. */
+    val accountId: Long = 0,
+    val source: TxSource = TxSource.MANUAL,
     val timestamp: Long = System.currentTimeMillis(),
     /** Кто выбрал категорию; null — пользователь вручную / редактирование. */
     val autoSource: CategoryGuess.Source? = null,
@@ -55,6 +63,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val container = (app as VoiceWalletApp).container
     private val repo = container.repository
+    private val accountRepo = container.accountRepository
 
     val voice = VoiceRecognizer(app)
 
@@ -71,6 +80,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
+
+    // ---- счета ----
+
+    val accounts: StateFlow<List<AccountBalance>> = accountRepo.observeBalances()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Общий баланс = сумма балансов всех активных счетов. */
+    val totalBalance: StateFlow<Long> = accounts
+        .map { list ->
+            val active = list.filter { !it.account.isArchived }
+            BalanceCalculator.total(
+                active.associate { it.account.id to it.balanceMinor },
+                active.map { it.account.id }.toSet(),
+            )
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    fun createAccount(name: String, type: AccountType, initialBalanceMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        viewModelScope.launch { onResult(accountRepo.createAccount(name, type, initialBalanceMinor)) }
+    }
+
+    fun renameAccount(id: Long, name: String, onResult: (OpResult<Unit>) -> Unit = {}) {
+        viewModelScope.launch { onResult(accountRepo.renameAccount(id, name)) }
+    }
+
+    fun archiveAccount(id: Long, archived: Boolean = true) {
+        viewModelScope.launch { accountRepo.setArchived(id, archived) }
+    }
+
+    fun adjustBalance(accountId: Long, newBalanceMinor: Long, reason: String?) {
+        viewModelScope.launch { accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }
+    }
+
+    fun transfer(fromId: Long, toId: Long, amountMinor: Long, note: String = "", onResult: (OpResult<Long>) -> Unit = {}) {
+        viewModelScope.launch { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
+    }
+
+    fun setDraftAccount(accountId: Long) = updateDraft { it.copy(accountId = accountId) }
 
     // ---- статистика ----
 
@@ -112,7 +159,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            voice.finalResults.collect { submitPhrase(it) }
+            voice.finalResults.collect { submitPhrase(it, TxSource.VOICE) }
         }
     }
 
@@ -125,7 +172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun stopListening() = voice.stopListening()
 
     /** Разбирает фразу (голосовую или из примера) и открывает форму подтверждения. */
-    fun submitPhrase(text: String) {
+    fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
         viewModelScope.launch {
             _processing.value = true
             val parsed = PhraseParser.parse(text)
@@ -136,6 +183,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 amount = parsed.amountMinor?.let { Money.plain(it) }.orEmpty(),
                 note = note,
                 category = guess.category,
+                accountId = accountRepo.defaultAccountId() ?: 0,
+                source = source,
                 timestamp = System.currentTimeMillis() - parsed.daysAgo * DAY_MS,
                 autoSource = guess.source,
             )
@@ -144,7 +193,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newManualDraft() {
-        _draft.value = Draft()
+        viewModelScope.launch {
+            _draft.value = Draft(accountId = accountRepo.defaultAccountId() ?: 0)
+        }
     }
 
     fun edit(tx: TransactionEntity) {
@@ -154,6 +205,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             amount = Money.plain(tx.amountMinor),
             note = tx.note,
             category = tx.category,
+            accountId = tx.accountId,
+            source = tx.source,
             timestamp = tx.timestamp,
         )
     }
@@ -177,6 +230,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val d = _draft.value ?: return
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
         viewModelScope.launch {
+            val accountId = d.accountId.takeIf { it != 0L } ?: accountRepo.defaultAccountId() ?: return@launch
             repo.save(
                 TransactionEntity(
                     id = d.id,
@@ -185,6 +239,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     categoryKey = d.category.key,
                     note = d.note.trim(),
                     timestamp = d.timestamp,
+                    accountId = accountId,
+                    source = d.source,
                 )
             )
             _draft.value = null
