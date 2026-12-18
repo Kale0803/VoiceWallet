@@ -111,4 +111,26 @@
     <string name="currency_value">Кыргыз сому (KGS)</string>
     <string name="manual_note">Эсептер кол менен жүргүзүлөт. VoiceWallet банктарыңызга туташкан эмес жана сыр сөздөрдү же SMS кодторду эч качан сурабайт.</string>
     <string name="version">Версия</string>
+    <string name="search_hint">Сүрөттөмө, категория же сумма боюнча издөө</string>
+    <string name="filter_all">Баары</string>
+    <string name="period_7d">7 күн</string>
+    <string name="period_month">Ушул ай</string>
+    <string name="period_last_month">Өткөн ай</string>
+    <string name="sort_newest">Адегенде жаңылары</string>
+    <string name="sort_oldest">Адегенде эскилери</string>
+    <string name="sort_amount_desc">Адегенде чоңдору</string>
+    <string name="sort_amount_asc">Адегенде кичинелери</string>
+    <string name="found_count">Табылды: %1$d</string>
+    <string name="reset_filters">Тазалоо</string>
+    <string name="nothing_found">Эч нерсе табылган жок</string>
+    <string name="categories_title">Категориялар</string>
+    <string name="add_category">Категория кошуу</string>
+    <string name="edit_category">Өзгөртүү</string>
+    <string name="category_name">Категориянын аталышы</string>
+    <string name="category_hide">Категорияны жашыруу</string>
+    <string name="category_show">Категорияны көрсөтүү</string>
+    <string name="category_hidden">Жашырылган</string>
+    <string name="category_exists">Мындай аталыштагы категория бар</string>
+    <string name="category_protected">Бул аныкталбаган операциялар үчүн камдык категория, аны жашырууга болбойт</string>
+    <string name="name_required">Аталышты киргизиңиз</string>
 </resources>

@@ -7,11 +7,15 @@ import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.Category
+import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.BalanceCalculator
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.DatePreset
+import com.example.voicewallet.domain.TxFilter
+import com.example.voicewallet.domain.TxSort
 import com.example.voicewallet.domain.OpResult
 import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
@@ -30,7 +34,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
 
@@ -42,7 +48,7 @@ data class Draft(
     val type: TxType = TxType.EXPENSE,
     val amount: String = "",
     val note: String = "",
-    val category: Category = Category.OTHER_EXPENSE,
+    val categoryKey: String = Category.OTHER_EXPENSE.key,
     /** 0 — счёт не выбран; при сохранении подставится первый активный счёт. */
     val accountId: Long = 0,
     val source: TxSource = TxSource.MANUAL,
@@ -64,6 +70,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as VoiceWalletApp).container
     private val repo = container.repository
     private val accountRepo = container.accountRepository
+    private val categoryRepo = container.categoryRepository
 
     val voice = VoiceRecognizer(app)
 
@@ -80,6 +87,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
+
+    // ---- категории ----
+
+    val categories: StateFlow<List<CategoryEntity>> = categoryRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Имя категории без Compose — для поиска. */
+    private fun categoryName(id: String): String {
+        val cat = categories.value.firstOrNull { it.id == id }
+        return cat?.customName
+            ?: Category.fromKeyOrNull(id)?.let { getApplication<Application>().getString(it.label) }
+            ?: ""
+    }
+
+    private fun categoryType(id: String): TxType? =
+        categories.value.firstOrNull { it.id == id }?.type ?: Category.fromKeyOrNull(id)?.type
+
+    private fun namesOfType(type: TxType, exceptId: String? = null): List<String> =
+        categories.value.filter { it.type == type && it.id != exceptId }.map { categoryName(it.id) }
+
+    fun createCategory(name: String, type: TxType, iconKey: String, colorArgb: Long, onResult: (OpResult<String>) -> Unit = {}) {
+        viewModelScope.launch { onResult(categoryRepo.create(name, type, iconKey, colorArgb, namesOfType(type))) }
+    }
+
+    fun editCategory(cat: CategoryEntity, name: String?, iconKey: String, colorArgb: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
+        viewModelScope.launch {
+            onResult(categoryRepo.edit(cat.id, name, iconKey, colorArgb, namesOfType(cat.type, exceptId = cat.id)))
+        }
+    }
+
+    fun setCategoryHidden(id: String, hidden: Boolean, onResult: (OpResult<Unit>) -> Unit = {}) {
+        viewModelScope.launch { onResult(categoryRepo.setHidden(id, hidden)) }
+    }
+
+    // ---- поиск и фильтры истории ----
+
+    private val _filter = MutableStateFlow(TxFilter())
+    val filter: StateFlow<TxFilter> = _filter.asStateFlow()
+
+    private val _datePreset = MutableStateFlow(DatePreset.ALL)
+    val datePreset: StateFlow<DatePreset> = _datePreset.asStateFlow()
+
+    val filteredTransactions: StateFlow<List<TransactionEntity>> =
+        combine(transactions, _filter, categories) { list, f, _ -> f.apply(list, ::categoryName) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updateFilter(transform: (TxFilter) -> TxFilter) {
+        _filter.value = transform(_filter.value)
+    }
+
+    fun setDatePreset(preset: DatePreset) {
+        _datePreset.value = preset
+        val (from, to) = preset.range(LocalDate.now(), ZoneId.systemDefault())
+        updateFilter { it.copy(fromMillis = from, toMillis = to) }
+    }
+
+    fun clearFilter() {
+        _datePreset.value = DatePreset.ALL
+        _filter.value = TxFilter(sort = _filter.value.sort)
+    }
 
     // ---- счета ----
 
@@ -185,7 +252,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 type = parsed.type,
                 amount = parsed.amountMinor?.let { Money.plain(it) }.orEmpty(),
                 note = note,
-                category = guess.category,
+                categoryKey = guess.category.key,
                 accountId = accountRepo.defaultAccountId() ?: 0,
                 source = source,
                 timestamp = System.currentTimeMillis() - parsed.daysAgo * DAY_MS,
@@ -199,7 +266,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _draft.value = Draft(
                 type = type,
-                category = Category.defaultFor(type),
+                categoryKey = Category.defaultFor(type).key,
                 accountId = accountRepo.defaultAccountId() ?: 0,
             )
         }
@@ -211,7 +278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             type = tx.type,
             amount = Money.plain(tx.amountMinor),
             note = tx.note,
-            category = tx.category,
+            categoryKey = tx.categoryKey,
             accountId = tx.accountId,
             source = tx.source,
             timestamp = tx.timestamp,
@@ -225,7 +292,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDraftType(type: TxType) = updateDraft {
         it.copy(
             type = type,
-            category = if (it.category.type == type) it.category else Category.defaultFor(type),
+            categoryKey = if (categoryType(it.categoryKey) == type) it.categoryKey else Category.defaultFor(type).key,
         )
     }
 
@@ -243,7 +310,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     id = d.id,
                     type = d.type,
                     amountMinor = minor,
-                    categoryKey = d.category.key,
+                    categoryKey = d.categoryKey,
                     note = d.note.trim(),
                     timestamp = d.timestamp,
                     accountId = accountId,

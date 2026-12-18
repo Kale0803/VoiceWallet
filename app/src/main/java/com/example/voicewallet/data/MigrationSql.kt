@@ -78,8 +78,52 @@ object MigrationSql {
             "VALUES ($id, '$key', NULL, '$type', 'KGS', 0, 0, $index, $now)"
     }
 
+    private const val CREATE_CATEGORIES =
+        "CREATE TABLE IF NOT EXISTS `categories` (" +
+            "`id` TEXT NOT NULL, " +
+            "`type` TEXT NOT NULL, " +
+            "`customName` TEXT, " +
+            "`iconKey` TEXT NOT NULL, " +
+            "`colorArgb` INTEGER NOT NULL, " +
+            "`isBuiltIn` INTEGER NOT NULL, " +
+            "`isHidden` INTEGER NOT NULL, " +
+            "`sortOrder` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`id`))"
+
+    /** id, тип, иконка, цвет (ARGB). Порядок = порядок показа. Id равны ключам enum Category. */
+    private val BUILT_IN_CATEGORIES = listOf(
+        listOf("food", "EXPENSE", "restaurant", 0xFFF59E0BL),
+        listOf("transport", "EXPENSE", "bus", 0xFF3B82F6L),
+        listOf("home", "EXPENSE", "home", 0xFF8B5CF6L),
+        listOf("health", "EXPENSE", "medical", 0xFFEF4444L),
+        listOf("fun", "EXPENSE", "movie", 0xFFEC4899L),
+        listOf("shopping", "EXPENSE", "shopping", 0xFF14B8A6L),
+        listOf("bills", "EXPENSE", "receipt", 0xFF64748BL),
+        listOf("education", "EXPENSE", "school", 0xFF6366F1L),
+        listOf("other_expense", "EXPENSE", "more", 0xFF94A3B8L),
+        listOf("salary", "INCOME", "payments", 0xFF10B981L),
+        listOf("gift", "INCOME", "gift", 0xFFF472B6L),
+        listOf("freelance", "INCOME", "laptop", 0xFF06B6D4L),
+        listOf("other_income", "INCOME", "savings", 0xFF84CC16L),
+    )
+
+    fun defaultCategories(): List<String> {
+        val perTypeOrder = HashMap<String, Int>()
+        return BUILT_IN_CATEGORIES.map { c ->
+            val type = c[1] as String
+            val order = perTypeOrder.getOrDefault(type, 0)
+            perTypeOrder[type] = order + 1
+            "INSERT INTO `categories` (`id`, `type`, `customName`, `iconKey`, `colorArgb`, " +
+                "`isBuiltIn`, `isHidden`, `sortOrder`) " +
+                "VALUES ('${c[0]}', '$type', NULL, '${c[2]}', ${c[3]}, 1, 0, $order)"
+        }
+    }
+
+    /** Версия 2 -> 3: таблица категорий со встроенными. Операции не затрагиваются (ссылаются по тому же ключу). */
+    fun migrate2to3(): List<String> = listOf(CREATE_CATEGORIES) + defaultCategories()
+
     /** Схема для новой установки (Room создаёт таблицы сам; здесь — только стартовые данные). */
-    fun seedForFreshInstall(now: Long): List<String> = defaultAccounts(now)
+    fun seedForFreshInstall(now: Long): List<String> = defaultAccounts(now) + defaultCategories()
 
     /**
      * Версия 1 -> 2. Ничего не удаляет и не теряет:

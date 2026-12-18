@@ -13,6 +13,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,6 +29,8 @@ import com.example.voicewallet.R
 fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
     val lang by vm.lang.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
+    var showCategories by remember { mutableStateOf(false) }
+    if (showCategories) CategoriesSheet(vm, onDismiss = { showCategories = false })
 
     Column(
         Modifier
@@ -41,6 +47,9 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
 
         SettingRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
+        SettingRow(stringResource(R.string.categories_title)) {
+            TextButton(onClick = { showCategories = true }) { Text(stringResource(R.string.edit_category)) }
+        }
         SettingRow(stringResource(R.string.currency)) {
             Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
         }

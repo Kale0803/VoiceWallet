@@ -121,4 +121,26 @@
     <string name="currency_value">Кыргызский сом (KGS)</string>
     <string name="manual_note">Счета ведутся вручную. VoiceWallet не подключён к вашим банкам и никогда не запрашивает пароли и SMS-коды.</string>
     <string name="version">Версия</string>
+    <string name="search_hint">Поиск по описанию, категории или сумме</string>
+    <string name="filter_all">Все</string>
+    <string name="period_7d">7 дней</string>
+    <string name="period_month">Этот месяц</string>
+    <string name="period_last_month">Прошлый месяц</string>
+    <string name="sort_newest">Сначала новые</string>
+    <string name="sort_oldest">Сначала старые</string>
+    <string name="sort_amount_desc">Сначала крупные</string>
+    <string name="sort_amount_asc">Сначала мелкие</string>
+    <string name="found_count">Найдено: %1$d</string>
+    <string name="reset_filters">Сбросить</string>
+    <string name="nothing_found">Ничего не найдено</string>
+    <string name="categories_title">Категории</string>
+    <string name="add_category">Добавить категорию</string>
+    <string name="edit_category">Изменить</string>
+    <string name="category_name">Название категории</string>
+    <string name="category_hide">Скрыть категорию</string>
+    <string name="category_show">Показать категорию</string>
+    <string name="category_hidden">Скрыта</string>
+    <string name="category_exists">Категория с таким названием уже есть</string>
+    <string name="category_protected">Это запасная категория для нераспознанных операций, её нельзя скрыть</string>
+    <string name="name_required">Введите название</string>
 </resources>

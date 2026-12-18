@@ -50,6 +50,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 
     val draft by vm.draft.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val catalog = remember(categories) { CategoryCatalog(categories) }
     val processing by vm.processing.collectAsStateWithLifecycle()
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
 
@@ -148,95 +151,97 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                listOf(
-                    Triple(Icons.Rounded.Home, R.string.tab_home, 0),
-                    Triple(Icons.Rounded.History, R.string.tab_history, 1),
-                    Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
-                    Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
-                    Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
-                ).forEach { (icon, label, index) ->
-                    NavigationBarItem(
-                        selected = tab == index,
-                        onClick = { tab = index },
-                        icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(stringResource(label), maxLines = 1) },
+    CompositionLocalProvider(LocalCategories provides catalog) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                    listOf(
+                        Triple(Icons.Rounded.Home, R.string.tab_home, 0),
+                        Triple(Icons.Rounded.History, R.string.tab_history, 1),
+                        Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
+                        Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
+                        Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
+                    ).forEach { (icon, label, index) ->
+                        NavigationBarItem(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(stringResource(label), maxLines = 1) },
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (tab == 0 && !busy) {
+                    ExtendedFloatingActionButton(
+                        text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
+                        icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
+                        onClick = ::onMicClick,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize()) {
+                when (tab) {
+                    0 -> HomeScreen(
+                        vm = vm,
+                        padding = padding,
+                        onOpenHistory = { tab = 1 },
+                        onOpenAccounts = { tab = 3 },
+                        onTransfer = { transferFrom = null; showTransfer = true },
+                    )
+                    1 -> HistoryScreen(vm, padding)
+                    2 -> StatsScreen(vm, padding)
+                    3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
+                    else -> SettingsScreen(vm, padding)
+                }
+
+                AnimatedVisibility(
+                    visible = tab == 0 && busy,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    VoicePanel(
+                        partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
+                        processing = processing,
+                        onStop = vm::stopListening,
                     )
                 }
             }
-        },
-        floatingActionButton = {
-            if (tab == 0 && !busy) {
-                ExtendedFloatingActionButton(
-                    text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
-                    icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
-                    onClick = ::onMicClick,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(20.dp),
-                )
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            when (tab) {
-                0 -> HomeScreen(
-                    vm = vm,
-                    padding = padding,
-                    onOpenHistory = { tab = 1 },
-                    onOpenAccounts = { tab = 3 },
-                    onTransfer = { transferFrom = null; showTransfer = true },
-                )
-                1 -> HistoryScreen(vm, padding)
-                2 -> StatsScreen(vm, padding)
-                3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
-                else -> SettingsScreen(vm, padding)
-            }
-
-            AnimatedVisibility(
-                visible = tab == 0 && busy,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut(),
-            ) {
-                VoicePanel(
-                    partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
-                    processing = processing,
-                    onStop = vm::stopListening,
-                )
-            }
         }
-    }
 
-    val activeAccounts = accounts.filter { !it.account.isArchived }
-    if (showTransfer && activeAccounts.size >= 2) {
-        TransferDialog(
-            accounts = activeAccounts,
-            preselectedFromId = transferFrom,
-            onDismiss = { showTransfer = false },
-            onConfirm = { from, to, amount, note ->
-                vm.transfer(from, to, amount, note)
-                showTransfer = false
-            },
-        )
-    }
+        val activeAccounts = accounts.filter { !it.account.isArchived }
+        if (showTransfer && activeAccounts.size >= 2) {
+            TransferDialog(
+                accounts = activeAccounts,
+                preselectedFromId = transferFrom,
+                onDismiss = { showTransfer = false },
+                onConfirm = { from, to, amount, note ->
+                    vm.transfer(from, to, amount, note)
+                    showTransfer = false
+                },
+            )
+        }
 
-    draft?.let { d ->
-        DraftSheet(
-            draft = d,
-            accounts = accounts,
-            onChange = vm::updateDraft,
-            onTypeChange = vm::setDraftType,
-            onSave = vm::confirmDraft,
-            onCancel = vm::dismissDraft,
-            onDelete = if (d.id != 0L) vm::deleteDraft else null,
-        )
+        draft?.let { d ->
+            DraftSheet(
+                draft = d,
+                accounts = accounts,
+                onChange = vm::updateDraft,
+                onTypeChange = vm::setDraftType,
+                onSave = vm::confirmDraft,
+                onCancel = vm::dismissDraft,
+                onDelete = if (d.id != 0L) vm::deleteDraft else null,
+            )
+        }
     }
 }
 

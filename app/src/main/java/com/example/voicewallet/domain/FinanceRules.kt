@@ -6,6 +6,9 @@ enum class FinanceError {
     ACCOUNT_NOT_FOUND,
     ACCOUNT_ARCHIVED,
     BLANK_NAME,
+    DUPLICATE_NAME,
+    CATEGORY_NOT_FOUND,
+    CATEGORY_PROTECTED,
 }
 
 sealed interface OpResult<out T> {

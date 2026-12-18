@@ -28,6 +28,4 @@ data class TransactionEntity(
     val timestamp: Long,
     val accountId: Long,
     val source: TxSource = TxSource.MANUAL,
-) {
-    val category: Category get() = Category.fromKey(categoryKey)
-}
+)

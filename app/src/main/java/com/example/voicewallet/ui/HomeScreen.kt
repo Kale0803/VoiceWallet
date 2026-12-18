@@ -282,7 +282,7 @@ private fun QuickStats(stats: MonthStats, expense: Long) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.top_category), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            Text(stringResource(top.category.label), style = MaterialTheme.typography.titleMedium)
+            Text(LocalCategories.current.resolve(top.categoryKey).title(), style = MaterialTheme.typography.titleMedium)
             Text(Money.format(top.amountMinor) + " $currency", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         }
         Column(Modifier.weight(1f)) {
@@ -412,7 +412,8 @@ internal fun SwipeRow(
 internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
     val currency = stringResource(R.string.currency_symbol)
     val isIncome = tx.type == TxType.INCOME
-    val categoryName = stringResource(tx.category.label)
+    val category = LocalCategories.current.resolve(tx.categoryKey)
+    val categoryName = category.title()
 
     Row(
         Modifier
@@ -423,7 +424,7 @@ internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIcon(tx.category)
+        CategoryIcon(category)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(

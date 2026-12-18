@@ -28,7 +28,7 @@ class StatsCalculatorTest {
         )
         val s = StatsCalculator.forMonth(txs, TxType.EXPENSE, dec, ZoneOffset.UTC)
         assertEquals(500L, s.total)
-        assertEquals(listOf(Category.TRANSPORT, Category.FOOD), s.items.map { it.category })
+        assertEquals(listOf(Category.TRANSPORT.key, Category.FOOD.key), s.items.map { it.categoryKey })
         assertEquals(0.6f, s.items[0].share, 0.001f)
         assertEquals(1f, s.items.sumOf { it.share.toDouble() }.toFloat(), 0.001f)
     }

@@ -160,7 +160,7 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
                 )
             }
         } else {
-            items(stats.items, key = { it.category.key }) { item ->
+            items(stats.items, key = { it.categoryKey }) { item ->
                 CategoryRow(item, currency)
             }
         }
@@ -169,19 +169,20 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
 
 @Composable
 private fun CategoryRow(item: CategoryTotal, currency: String) {
-    val color = item.category.style().color
+    val category = LocalCategories.current.resolve(item.categoryKey)
+    val color = category.style().color
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIcon(item.category, size = 44.dp)
+        CategoryIcon(category, size = 44.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(stringResource(item.category.label), style = MaterialTheme.typography.titleMedium)
+                Text(category.title(), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${Money.format(item.amountMinor)} $currency",
                     style = MaterialTheme.typography.titleMedium,
@@ -227,6 +228,8 @@ private fun DonutChart(
         progress.animateTo(1f, tween(800))
     }
     val track = MaterialTheme.colorScheme.surfaceVariant
+    val catalog = LocalCategories.current
+    val colors = items.map { catalog.resolve(it.categoryKey).style().color }
 
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -247,12 +250,12 @@ private fun DonutChart(
 
             val gap = if (items.size > 1) 3f else 0f
             var start = -90f
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
                 val full = 360f * item.share * progress.value
                 val sweep = (full - gap).coerceAtLeast(0f)
                 if (sweep > 0f) {
                     drawArc(
-                        color = item.category.style().color,
+                        color = colors[index],
                         startAngle = start + gap / 2f,
                         sweepAngle = sweep,
                         useCenter = false,

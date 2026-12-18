@@ -121,4 +121,26 @@
     <string name="currency_value">Kyrgyz som (KGS)</string>
     <string name="manual_note">Accounts are tracked manually. VoiceWallet is not connected to your banks and never asks for bank passwords or SMS codes.</string>
     <string name="version">Version</string>
+    <string name="search_hint">Search by note, category or amount</string>
+    <string name="filter_all">All</string>
+    <string name="period_7d">7 days</string>
+    <string name="period_month">This month</string>
+    <string name="period_last_month">Last month</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_amount_desc">Largest first</string>
+    <string name="sort_amount_asc">Smallest first</string>
+    <string name="found_count">Found: %1$d</string>
+    <string name="reset_filters">Reset</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="categories_title">Categories</string>
+    <string name="add_category">Add category</string>
+    <string name="edit_category">Edit</string>
+    <string name="category_name">Category name</string>
+    <string name="category_hide">Hide category</string>
+    <string name="category_show">Show category</string>
+    <string name="category_hidden">Hidden</string>
+    <string name="category_exists">A category with this name already exists</string>
+    <string name="category_protected">This category is the fallback for unrecognized items and cannot be hidden</string>
+    <string name="name_required">Enter a name</string>
 </resources>
