@@ -24,11 +24,11 @@ data class ParsedPhrase(
 object PhraseParser {
 
     private val amountRegex = Regex(
-        """(\d{1,3}(?:[ \u00A0]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(тысяч\w*|тыс\.?|thousand|k)(?=[\s.,!?]|$))?"""
+        """(\d{1,3}(?:[ \u00A0]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(тысяч\p{L}*|тыс\.?|thousand|k)(?=[\s.,!?]|$))?"""
     )
 
     private val currencyRegex = Regex(
-        """(?<![\p{L}])(руб\w*|сом(?:ов|а)?|сум\w*|р|usd|kgs|rub|som|dollars?|bucks|долл\w*|евро|eur)(?![\p{L}])|[₽$€]"""
+        """(?<![\p{L}])(руб\p{L}*|сом(?:ов|а)?|сум\p{L}*|р|usd|kgs|rub|som|dollars?|bucks|долл\p{L}*|евро|eur)(?![\p{L}])|[₽$€]"""
     )
 
     private val dateRegex = Regex(
