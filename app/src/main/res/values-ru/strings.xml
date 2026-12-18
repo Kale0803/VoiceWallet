@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Голосовой кошелёк</string>
+    <string name="currency_symbol">сом</string>
+
+    <string name="this_month">В этом месяце</string>
+    <string name="income">Доходы</string>
+    <string name="expense">Расходы</string>
+    <string name="balance">Баланс</string>
+    <string name="empty_state">Пока нет операций.\nНажмите микрофон и скажите: «кофе 250»</string>
+
+    <string name="add_manually">Добавить вручную</string>
+    <string name="voice_input">Голосовой ввод</string>
+    <string name="listening">Слушаю…</string>
+    <string name="say_hint">Скажите, например: «кофе 250» или «зарплата 50 тысяч»</string>
+    <string name="processing">Разбираю фразу…</string>
+    <string name="voice_unavailable">Распознавание речи недоступно на этом устройстве</string>
+    <string name="mic_permission_denied">Для голосового ввода нужен доступ к микрофону</string>
+    <string name="recognition_error">Не удалось распознать речь (код %1$d). Попробуйте ещё раз.</string>
+
+    <string name="new_transaction">Новая операция</string>
+    <string name="edit_transaction">Редактирование</string>
+    <string name="amount">Сумма</string>
+    <string name="note">Описание</string>
+    <string name="category">Категория</string>
+    <string name="auto_rules">Категория определена по правилам</string>
+    <string name="auto_llm">Категория определена ИИ</string>
+    <string name="auto_default">Категория не распознана — выберите</string>
+    <string name="save">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete">Удалить</string>
+
+    <string name="cat_food">Еда</string>
+    <string name="cat_transport">Транспорт</string>
+    <string name="cat_home">Дом</string>
+    <string name="cat_health">Здоровье</string>
+    <string name="cat_fun">Развлечения</string>
+    <string name="cat_shopping">Покупки</string>
+    <string name="cat_bills">Счета и услуги</string>
+    <string name="cat_education">Образование</string>
+    <string name="cat_other_expense">Прочие расходы</string>
+    <string name="cat_salary">Зарплата</string>
+    <string name="cat_gift">Подарки</string>
+    <string name="cat_freelance">Подработка</string>
+    <string name="cat_other_income">Прочие доходы</string>
+</resources>
