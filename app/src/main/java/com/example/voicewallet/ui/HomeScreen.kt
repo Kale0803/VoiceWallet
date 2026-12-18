@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,14 +26,17 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,9 +54,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
+import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
+import com.example.voicewallet.domain.StatsCalculator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -59,17 +68,24 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(vm: MainViewModel, padding: PaddingValues) {
+fun HomeScreen(
+    vm: MainViewModel,
+    padding: PaddingValues,
+    onOpenHistory: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onTransfer: () -> Unit,
+) {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
-    val lang by vm.lang.collectAsStateWithLifecycle()
+    val total by vm.totalBalance.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
 
-    val groups = remember(txs) {
-        val zone = ZoneId.systemDefault()
-        txs.groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }.toList()
-    }
+    val active = accounts.filter { !it.account.isArchived }
+    val cash = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
+    val banks = active.filter { it.account.type != AccountType.CASH }.sumOf { it.balanceMinor }
+    val recent = remember(txs) { txs.take(5) }
+    val monthStats = remember(txs) { StatsCalculator.forMonth(txs, TxType.EXPENSE, YearMonth.now()) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -79,53 +95,79 @@ fun HomeScreen(vm: MainViewModel, padding: PaddingValues) {
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 120.dp,
         ),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "header") {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.home_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LangPill(lang, vm::setLang)
-                    Spacer(Modifier.width(8.dp))
-                    FilledTonalIconButton(onClick = vm::newManualDraft) {
-                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.add_manually))
-                    }
+            Text(
+                stringResource(R.string.home_title),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+        }
+
+        item(key = "balance") {
+            BalanceCard(total, cash, banks, summary.income, summary.expense)
+        }
+
+        item(key = "accounts") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(active, key = { it.account.id }) { item ->
+                    AccountChip(item, onClick = onOpenAccounts)
                 }
             }
         }
 
-        item(key = "balance") {
-            BalanceCard(summary.balance, summary.income, summary.expense)
+        item(key = "quick") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                QuickAction(Icons.Rounded.Remove, stringResource(R.string.expense), Modifier.weight(1f)) {
+                    vm.newManualDraft(TxType.EXPENSE)
+                }
+                QuickAction(Icons.Rounded.Add, stringResource(R.string.income), Modifier.weight(1f)) {
+                    vm.newManualDraft(TxType.INCOME)
+                }
+                QuickAction(
+                    Icons.Rounded.SwapHoriz,
+                    stringResource(R.string.transfer),
+                    Modifier.weight(1f),
+                    enabled = active.size >= 2,
+                    onClick = onTransfer,
+                )
+            }
+        }
+
+        if (monthStats.items.isNotEmpty()) {
+            item(key = "stats") { QuickStats(monthStats, expense = summary.expense) }
+        }
+
+        item(key = "recent-title") {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.recent_ops), style = MaterialTheme.typography.titleLarge)
+                if (txs.isNotEmpty()) {
+                    TextButton(onClick = onOpenHistory) { Text(stringResource(R.string.see_all)) }
+                }
+            }
         }
 
         if (txs.isEmpty()) {
-            item(key = "empty") { EmptyState(onExample = vm::submitPhrase) }
+            item(key = "empty") { EmptyState(onExample = { vm.submitPhrase(it) }) }
         } else {
-            groups.forEach { (date, list) ->
-                stickyHeader(key = "day-$date") { DayHeader(date, list) }
-                items(list, key = { it.id }) { tx ->
-                    SwipeRow(
-                        tx = tx,
-                        onClick = { vm.edit(tx) },
-                        onDelete = { vm.delete(tx) },
-                        modifier = Modifier.animateItem(),
-                    )
-                }
+            items(recent, key = { it.id }) { tx ->
+                SwipeRow(
+                    tx = tx,
+                    onClick = { vm.edit(tx) },
+                    onDelete = { vm.delete(tx) },
+                    modifier = Modifier.animateItem(),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun BalanceCard(balance: Long, income: Long, expense: Long) {
+private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expense: Long) {
     val currency = stringResource(R.string.currency_symbol)
     val locale = Locale.getDefault()
     val monthName = remember {
@@ -143,18 +185,31 @@ private fun BalanceCard(balance: Long, income: Long, expense: Long) {
     ) {
         Column {
             Text(
-                "${stringResource(R.string.balance)} · $monthName",
+                stringResource(R.string.total_balance),
                 style = MaterialTheme.typography.labelLarge,
                 color = Color.White.copy(alpha = 0.8f),
             )
             Spacer(Modifier.height(6.dp))
             AnimatedMoney(
-                minor = balance,
+                minor = total,
                 style = MaterialTheme.typography.displaySmall,
                 color = Color.White,
                 suffix = " $currency",
             )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "${stringResource(R.string.cash_label)} ${Money.format(cash)} · " +
+                    "${stringResource(R.string.banks_label)} ${Money.format(banks)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.85f),
+            )
             Spacer(Modifier.height(20.dp))
+            Text(
+                monthName,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatPill(
                     icon = { Icon(Icons.Rounded.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(16.dp)) },
@@ -169,6 +224,70 @@ private fun BalanceCard(balance: Long, income: Long, expense: Long) {
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun AccountChip(item: AccountBalance, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(cs.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(item.account.displayName(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        Text(Money.format(item.balanceMinor), style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
+        modifier = modifier,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null)
+            Spacer(Modifier.height(4.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun QuickStats(stats: MonthStats, expense: Long) {
+    val cs = MaterialTheme.colorScheme
+    val currency = stringResource(R.string.currency_symbol)
+    val top = stats.items.first()
+    val perDay = expense / LocalDate.now().dayOfMonth.coerceAtLeast(1)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(cs.surfaceContainerLow)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.top_category), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Text(stringResource(top.category.label), style = MaterialTheme.typography.titleMedium)
+            Text(Money.format(top.amountMinor) + " $currency", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.spent_per_day), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Text(Money.format(perDay) + " $currency", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -209,7 +328,7 @@ private fun StatPill(
 }
 
 @Composable
-private fun dayLabel(date: LocalDate): String {
+internal fun dayLabel(date: LocalDate): String {
     val today = LocalDate.now()
     val todayLabel = stringResource(R.string.today)
     val yesterdayLabel = stringResource(R.string.yesterday)
@@ -224,7 +343,7 @@ private fun dayLabel(date: LocalDate): String {
 }
 
 @Composable
-private fun DayHeader(date: LocalDate, list: List<TransactionEntity>) {
+internal fun DayHeader(date: LocalDate, list: List<TransactionEntity>) {
     val net = list.sumOf { if (it.type == TxType.INCOME) it.amountMinor else -it.amountMinor }
     Row(
         Modifier
@@ -248,7 +367,7 @@ private fun DayHeader(date: LocalDate, list: List<TransactionEntity>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeRow(
+internal fun SwipeRow(
     tx: TransactionEntity,
     onClick: () -> Unit,
     onDelete: () -> Unit,
@@ -290,7 +409,7 @@ private fun SwipeRow(
 }
 
 @Composable
-private fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
+internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
     val currency = stringResource(R.string.currency_symbol)
     val isIncome = tx.type == TxType.INCOME
     val categoryName = stringResource(tx.category.label)
@@ -329,7 +448,7 @@ private fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EmptyState(onExample: (String) -> Unit) {
+internal fun EmptyState(onExample: (String) -> Unit) {
     val examples = listOf(
         stringResource(R.string.ex_coffee),
         stringResource(R.string.ex_taxi),

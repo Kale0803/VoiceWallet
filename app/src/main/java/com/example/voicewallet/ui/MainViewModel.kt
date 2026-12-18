@@ -117,6 +117,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
     }
 
+    /** Журнал изменения баланса счёта (покупки, доходы, переводы, корректировки). */
+    fun history(accountId: Long) = accountRepo.observeHistory(accountId)
+
     fun setDraftAccount(accountId: Long) = updateDraft { it.copy(accountId = accountId) }
 
     // ---- статистика ----
@@ -192,9 +195,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun newManualDraft() {
+    fun newManualDraft(type: TxType = TxType.EXPENSE) {
         viewModelScope.launch {
-            _draft.value = Draft(accountId = accountRepo.defaultAccountId() ?: 0)
+            _draft.value = Draft(
+                type = type,
+                category = Category.defaultFor(type),
+                accountId = accountRepo.defaultAccountId() ?: 0,
+            )
         }
     }
 

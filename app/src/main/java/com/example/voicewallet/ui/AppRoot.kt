@@ -28,9 +28,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -50,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,6 +83,9 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Перевод: null — диалог закрыт; иначе предвыбранный счёт-отправитель (внутри — id или null).
+    var transferFrom by remember { mutableStateOf<Long?>(null) }
+    var showTransfer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
     val draft by vm.draft.collectAsStateWithLifecycle()
@@ -146,18 +153,20 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_home)) },
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Rounded.PieChart, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_stats)) },
-                )
+                listOf(
+                    Triple(Icons.Rounded.Home, R.string.tab_home, 0),
+                    Triple(Icons.Rounded.History, R.string.tab_history, 1),
+                    Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
+                    Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
+                    Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
+                ).forEach { (icon, label, index) ->
+                    NavigationBarItem(
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = { Text(stringResource(label), maxLines = 1) },
+                    )
+                }
             }
         },
         floatingActionButton = {
@@ -175,8 +184,17 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             when (tab) {
-                0 -> HomeScreen(vm, padding)
-                else -> StatsScreen(vm, padding)
+                0 -> HomeScreen(
+                    vm = vm,
+                    padding = padding,
+                    onOpenHistory = { tab = 1 },
+                    onOpenAccounts = { tab = 3 },
+                    onTransfer = { transferFrom = null; showTransfer = true },
+                )
+                1 -> HistoryScreen(vm, padding)
+                2 -> StatsScreen(vm, padding)
+                3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
+                else -> SettingsScreen(vm, padding)
             }
 
             AnimatedVisibility(
@@ -194,6 +212,19 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 )
             }
         }
+    }
+
+    val activeAccounts = accounts.filter { !it.account.isArchived }
+    if (showTransfer && activeAccounts.size >= 2) {
+        TransferDialog(
+            accounts = activeAccounts,
+            preselectedFromId = transferFrom,
+            onDismiss = { showTransfer = false },
+            onConfirm = { from, to, amount, note ->
+                vm.transfer(from, to, amount, note)
+                showTransfer = false
+            },
+        )
     }
 
     draft?.let { d ->
