@@ -411,7 +411,8 @@ internal fun SwipeRow(
         modifier = modifier,
         enableDismissFromStartToEnd = false,
         backgroundContent = {
-            Box(
+            // Красный фон с корзиной рисуем только во время смахивания, иначе он просвечивает из-под строки.
+            if (state.dismissDirection == SwipeToDismissBoxValue.EndToStart) Box(
                 Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(12.dp))
