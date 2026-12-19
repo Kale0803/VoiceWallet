@@ -85,7 +85,7 @@ open class ScreenshotTest {
 /** Те же экраны в тёмной теме: именно её описывают макеты. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "ru-night-w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-night-xxhdpi")
 class ScreenshotDarkTest : ScreenshotTest() {
     override val prefix = "dark-"
 }
