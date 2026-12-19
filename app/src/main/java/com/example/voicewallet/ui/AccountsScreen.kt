@@ -79,13 +79,14 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
     val active = accounts.filter { !it.account.isArchived }
     val archived = accounts.filter { it.account.isArchived }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 24.dp,
+            bottom = padding.calculateBottomPadding() + 88.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -122,29 +123,6 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
                 }
             }
         }
-        item(key = "actions") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { showAdd = true },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_account), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = { onTransfer(null) },
-                    enabled = active.size >= 2,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.transfer), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
         val cash = active.filter { it.account.type == AccountType.CASH }
         val banks = active.filter { it.account.type != AccountType.CASH }
         if (cash.isNotEmpty()) {
@@ -170,6 +148,30 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
                 AccountSection(null, archived, currency, dimmed = true) { selectedId = it }
             }
         }
+    }
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 12.dp, top = 8.dp)) {
+                Button(
+                    onClick = { showAdd = true },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.add_account), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(
+                    onClick = { onTransfer(null) },
+                    enabled = active.size >= 2,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f).height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.transfer), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+    }
     }
 
     if (showAdd) {

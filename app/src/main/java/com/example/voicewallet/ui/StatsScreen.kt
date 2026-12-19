@@ -199,7 +199,7 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
             }
         } else {
             items(stats.items, key = { it.categoryKey }) { item ->
-                CategoryRow(item, currency)
+                Box(Modifier.fillMaxWidth().appCard(RoundedCornerShape(16.dp)).padding(12.dp)) { CategoryRow(item, currency) }
             }
         }
     }

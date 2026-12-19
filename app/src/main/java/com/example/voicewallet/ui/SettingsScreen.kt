@@ -1,6 +1,24 @@
 package com.example.voicewallet.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,15 +70,17 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
 
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
-            SettingRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
+            SettingRow(stringResource(R.string.voice_language), icon = Icons.Rounded.Mic) { LangPill(lang, vm::setLang) }
             HorizontalDivider(color = cs.outlineVariant)
             SettingRow(
                 stringResource(R.string.voice_replies),
+                icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 subtitle = stringResource(R.string.voice_replies_desc),
             ) { Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies) }
             HorizontalDivider(color = cs.outlineVariant)
             SettingRow(
                 stringResource(R.string.ai_status),
+                icon = Icons.Rounded.AutoAwesome,
                 subtitle = stringResource(
                     if (BuildConfig.AI_PROXY_URL.isNotBlank()) R.string.ai_on else R.string.ai_off,
                 ),
@@ -69,22 +89,44 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
 
         SectionLabel(stringResource(R.string.section_finance))
         SettingsCard {
-            SettingRow(stringResource(R.string.categories_title)) {
-                TextButton(onClick = { showCategories = true }) { Text(stringResource(R.string.edit_category)) }
-            }
+            SettingRow(
+                stringResource(R.string.categories_title),
+                icon = Icons.Rounded.Sell,
+                chevron = true,
+                onClick = { showCategories = true },
+            ) { Text(stringResource(R.string.edit_category), color = cs.primary) }
             HorizontalDivider(color = cs.outlineVariant)
-            SettingRow(stringResource(R.string.currency)) {
+            SettingRow(stringResource(R.string.currency), icon = Icons.Rounded.AccountBalanceWallet) {
                 Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
             }
         }
 
         SectionLabel(stringResource(R.string.section_about))
         SettingsCard {
-            SettingRow(stringResource(R.string.version)) {
+            SettingRow(stringResource(R.string.version), icon = Icons.Rounded.Info) {
                 Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
             }
             HorizontalDivider(color = cs.outlineVariant)
-            SettingRow(stringResource(R.string.manual_note), subtitle = stringResource(R.string.offline_note)) {}
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(cs.primary.copy(alpha = 0.10f))
+                .padding(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(Icons.Rounded.Shield, null, tint = cs.primary, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(stringResource(R.string.offline_note), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.manual_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -105,22 +147,34 @@ private fun SettingsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(label: String, subtitle: String? = null, trailing: @Composable () -> Unit) {
+private fun SettingRow(
+    label: String,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
+    chevron: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(icon, null, tint = cs.primary, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
             if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
         trailing()
+        if (chevron) Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
     }
 }
