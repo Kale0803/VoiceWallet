@@ -227,7 +227,7 @@
     <string name="section_cash">Cash</string>
     <string name="section_banks">Banks and cards</string>
     <string name="accounts_count">Accounts: %1$d</string>
-    <string name="section_voice_ai">Voice & AI</string>
+    <string name="section_voice_ai">Voice &amp; AI</string>
     <string name="section_finance">Finance</string>
     <string name="section_about">About</string>
 </resources>
