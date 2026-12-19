@@ -31,6 +31,13 @@ jobs:
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
+      - name: Test report summary
+        if: always()
+        run: |
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+          done
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
 
