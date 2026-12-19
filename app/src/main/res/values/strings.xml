@@ -121,7 +121,7 @@
     <string name="currency_value">Kyrgyz som (KGS)</string>
     <string name="manual_note">Accounts are tracked manually. VoiceWallet is not connected to your banks and never asks for bank passwords or SMS codes.</string>
     <string name="version">Version</string>
-    <string name="search_hint">Search by note, category or amount</string>
+    <string name="search_hint">Search note, category, amount</string>
     <string name="filter_all">All</string>
     <string name="period_7d">7 days</string>
     <string name="period_month">This month</string>
@@ -231,4 +231,7 @@
     <string name="section_finance">Finance</string>
     <string name="section_about">About</string>
     <string name="try_hint">Try: «coffee 250» · «taxi 120»</string>
+    <string name="currency_code">KGS</string>
+    <string name="action_expense">Expense</string>
+    <string name="action_income">Income</string>
 </resources>

@@ -119,7 +119,7 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Badge(stringResource(R.string.accounts_count, active.size))
-                    Badge(currency)
+                    Badge(stringResource(R.string.currency_code))
                 }
             }
         }
@@ -264,11 +264,10 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, onClick: (
                 style = MaterialTheme.typography.titleMedium,
                 color = if (dimmed) cs.onSurfaceVariant else cs.onSurface,
             )
-            Text(
-                accountTypeLabel(item.account.type),
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
+            val typeLabel = accountTypeLabel(item.account.type)
+            if (typeLabel != item.account.displayName()) {
+                Text(typeLabel, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
         }
         Text(
             Money.format(item.balanceMinor) + " $currency",

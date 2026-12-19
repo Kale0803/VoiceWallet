@@ -121,7 +121,7 @@
     <string name="currency_value">Кыргызский сом (KGS)</string>
     <string name="manual_note">Счета ведутся вручную. VoiceWallet не подключён к вашим банкам и никогда не запрашивает пароли и SMS-коды.</string>
     <string name="version">Версия</string>
-    <string name="search_hint">Поиск по описанию, категории или сумме</string>
+    <string name="search_hint">Поиск по описанию, категории, сумме</string>
     <string name="filter_all">Все</string>
     <string name="period_7d">7 дней</string>
     <string name="period_month">Этот месяц</string>
@@ -231,4 +231,7 @@
     <string name="section_finance">Финансы</string>
     <string name="section_about">О приложении</string>
     <string name="try_hint">Попробуйте: «кофе 250» · «такси 120»</string>
+    <string name="currency_code">KGS</string>
+    <string name="action_expense">Расход</string>
+    <string name="action_income">Доход</string>
 </resources>

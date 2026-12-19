@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
+import androidx.compose.foundation.clickable
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryTotal
 import com.example.voicewallet.domain.Money
@@ -66,14 +67,38 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
     var section by rememberSaveable { mutableIntStateOf(0) }
     val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title)
     Column(Modifier.fillMaxSize()) {
+        Text(
+            stringResource(R.string.stats_title),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
+        )
         Row(
             Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(4.dp),
         ) {
             titles.forEachIndexed { i, t ->
-                FilterChip(selected = section == i, onClick = { section = i }, label = { Text(stringResource(t)) })
+                val selected = section == i
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .clickable { section = i }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(t),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
         val inner = PaddingValues(top = 0.dp, bottom = padding.calculateBottomPadding())
@@ -113,10 +138,6 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineMedium)
-        }
-
         item {
             Row(
                 Modifier.fillMaxWidth(),

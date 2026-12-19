@@ -221,4 +221,7 @@
     <string name="section_finance">Каржы</string>
     <string name="section_about">Колдонмо жөнүндө</string>
     <string name="try_hint">Сынап көрүңүз: «кофе 250» · «такси 120»</string>
+    <string name="currency_code">KGS</string>
+    <string name="action_expense">Чыгым</string>
+    <string name="action_income">Киреше</string>
 </resources>

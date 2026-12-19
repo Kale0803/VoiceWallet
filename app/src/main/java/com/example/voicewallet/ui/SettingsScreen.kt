@@ -106,7 +106,6 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
             SettingRow(stringResource(R.string.version), icon = Icons.Rounded.Info) {
                 Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
             }
-            HorizontalDivider(color = cs.outlineVariant)
         }
         Row(
             Modifier

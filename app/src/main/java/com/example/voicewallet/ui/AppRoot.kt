@@ -239,12 +239,12 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     if (tab == 1) {
                         // На «Истории» подсказка стоит слева от кнопки, а не поверх списка.
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 16.dp),
+                            Modifier.width((LocalConfiguration.current.screenWidthDp - 32).dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 stringResource(R.string.try_hint),
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

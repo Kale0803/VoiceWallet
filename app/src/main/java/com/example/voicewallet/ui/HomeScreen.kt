@@ -122,10 +122,10 @@ fun HomeScreen(
 
         item(key = "quick") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                QuickAction(Icons.Rounded.Remove, stringResource(R.string.expense), MaterialTheme.colorScheme.error, Modifier.weight(1f)) {
+                QuickAction(Icons.Rounded.Remove, stringResource(R.string.action_expense), MaterialTheme.colorScheme.error, Modifier.weight(1f)) {
                     vm.newManualDraft(TxType.EXPENSE)
                 }
-                QuickAction(Icons.Rounded.Add, stringResource(R.string.income), MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
+                QuickAction(Icons.Rounded.Add, stringResource(R.string.action_income), MaterialTheme.colorScheme.primary, Modifier.weight(1f)) {
                     vm.newManualDraft(TxType.INCOME)
                 }
                 QuickAction(
@@ -442,7 +442,6 @@ internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit, showTime
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

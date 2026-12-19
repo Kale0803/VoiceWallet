@@ -27,7 +27,8 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-class ScreenshotTest {
+open class ScreenshotTest {
+    protected open val prefix = ""
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val out = File("build/screenshots").apply { mkdirs() }
@@ -41,7 +42,7 @@ class ScreenshotTest {
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bmp))
-        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(out, "$prefix$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun seed() {
@@ -79,4 +80,12 @@ class ScreenshotTest {
         rule.onNodeWithText("Ещё").performClick()
         shot("5-settings")
     }
+}
+
+/** Те же экраны в тёмной теме: именно её описывают макеты. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-night-w411dp-h891dp-xxhdpi")
+class ScreenshotDarkTest : ScreenshotTest() {
+    override val prefix = "dark-"
 }

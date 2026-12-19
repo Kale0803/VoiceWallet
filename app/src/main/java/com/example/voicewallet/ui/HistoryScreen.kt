@@ -81,7 +81,7 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
             OutlinedTextField(
                 value = filter.query,
                 onValueChange = { q -> vm.updateFilter { it.copy(query = q) } },
-                placeholder = { Text(stringResource(R.string.search_hint)) },
+                placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (filter.query.isNotEmpty()) {
