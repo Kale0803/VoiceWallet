@@ -1,12 +1,9 @@
 package com.example.voicewallet.ui
 
 import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
@@ -39,7 +36,11 @@ class ScreenshotTest {
         // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1500)
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // captureToImage ждёт «тишины» и упирается в таймаут из-за бесконечных анимаций,
+        // поэтому рисуем окно напрямую на Bitmap (Robolectric NATIVE это поддерживает).
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bmp))
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
