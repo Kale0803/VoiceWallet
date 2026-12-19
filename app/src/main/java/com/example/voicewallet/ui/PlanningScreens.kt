@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -156,13 +158,13 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
                 AmountRow(stringResource(R.string.an_expense), r.expenseMinor, currency, color = cs.error)
                 AmountRow(stringResource(R.string.an_difference), r.differenceMinor, currency, signed = true)
                 val prev = ui.previous
-                val change = prev?.let { Analytics.changePercent(r.expenseMinor, it.expenseMinor) }
-                Text(
-                    if (change == null) stringResource(R.string.an_no_prev)
-                    else stringResource(R.string.an_vs_prev, (if (change > 0) "+" else "") + change),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
+                if (prev == null) {
+                    Text(stringResource(R.string.an_no_prev), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                } else {
+                    Text(stringResource(R.string.an_vs_prev_title), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                    ComparisonRow(stringResource(R.string.an_income), r.incomeMinor, prev.incomeMinor, currency, goodWhenUp = true)
+                    ComparisonRow(stringResource(R.string.an_expense), r.expenseMinor, prev.expenseMinor, currency, goodWhenUp = false)
+                }
                 if (r.adjustmentsMinor != 0L) {
                     AmountRow(stringResource(R.string.an_adjustments), r.adjustmentsMinor, currency, signed = true)
                 }
@@ -176,6 +178,17 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
 
         if (r.expenseByCategory.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.an_by_category)) }
+            item {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    DonutChart(items = r.expenseByCategory, modifier = Modifier.size(200.dp)) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.an_expense), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                            Text(Money.format(r.expenseMinor), style = MaterialTheme.typography.titleLarge)
+                            Text(currency, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
             items(r.expenseByCategory, key = { "c_" + it.categoryKey }) { CategoryRow(it, currency) }
         }
 
@@ -183,11 +196,19 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
             item { SectionTitle(stringResource(R.string.an_by_account)) }
             items(r.byAccount, key = { "a_" + it.accountId }) { row ->
                 val acc = accounts.firstOrNull { it.account.id == row.accountId }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(acc?.account?.displayName().orEmpty(), style = MaterialTheme.typography.bodyLarge)
-                    Column(horizontalAlignment = Alignment.End) {
+                val share = if (r.expenseMinor > 0) row.expenseMinor.toFloat() / r.expenseMinor else 0f
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(acc?.account?.displayName().orEmpty(), style = MaterialTheme.typography.bodyLarge)
                         Text("−${Money.format(row.expenseMinor)} $currency", color = cs.error)
-                        Text("+${Money.format(row.incomeMinor)} $currency", color = cs.primary)
+                    }
+                    LinearProgressIndicator(
+                        progress = { share.coerceIn(0f, 1f) },
+                        color = cs.error,
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                    )
+                    if (row.incomeMinor > 0) {
+                        Text("+${Money.format(row.incomeMinor)} $currency", style = MaterialTheme.typography.bodySmall, color = cs.primary)
                     }
                 }
             }
@@ -195,7 +216,7 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
 
         if (r.monthly.size > 1) {
             item { SectionTitle(stringResource(R.string.an_monthly)) }
-            item { MonthlyBars(r.monthly) }
+            item { MonthlyBars(r.monthly, currency) }
         }
 
         if (r.largest.isNotEmpty()) {
@@ -206,10 +227,21 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
 }
 
 @Composable
-private fun MonthlyBars(points: List<com.example.voicewallet.domain.MonthPoint>) {
+private fun MonthlyBars(points: List<com.example.voicewallet.domain.MonthPoint>, currency: String) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val cs = MaterialTheme.colorScheme
     val max = points.maxOf { maxOf(it.incomeMinor, it.expenseMinor) }.coerceAtLeast(1L)
     val locale = Locale.getDefault()
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(cs.primary, CircleShape))
+        Text(stringResource(R.string.an_income), style = MaterialTheme.typography.labelMedium)
+        Box(Modifier.size(10.dp).background(cs.error, CircleShape))
+        Text(stringResource(R.string.an_expense), style = MaterialTheme.typography.labelMedium)
+    }
+    Text(
+        stringResource(R.string.an_chart_max, Money.format(max), currency),
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.onSurfaceVariant,
+    )
     Row(
         Modifier
             .fillMaxWidth()
@@ -239,6 +271,28 @@ private fun MonthlyBars(points: List<com.example.voicewallet.domain.MonthPoint>)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ComparisonRow(label: String, current: Long, previous: Long, currency: String, goodWhenUp: Boolean) {
+    val cs = MaterialTheme.colorScheme
+    val change = Analytics.changePercent(current, previous)
+    val good = change == null || change == 0 || (change > 0) == goodWhenUp
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.an_was, Money.format(previous), currency),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+        Text(
+            if (change == null) "—" else (if (change > 0) "+" else "") + "$change%",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (good) cs.primary else cs.error,
+        )
     }
 }
 

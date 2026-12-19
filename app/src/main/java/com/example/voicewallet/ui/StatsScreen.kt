@@ -251,7 +251,7 @@ internal fun CategoryRow(item: CategoryTotal, currency: String) {
 }
 
 @Composable
-private fun DonutChart(
+internal fun DonutChart(
     items: List<CategoryTotal>,
     modifier: Modifier = Modifier,
     center: @Composable () -> Unit,

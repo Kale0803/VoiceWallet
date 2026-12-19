@@ -207,4 +207,7 @@
     <string name="an_p_year">Ушул жыл</string>
     <string name="an_p_all">Бардык убакыт</string>
     <string name="create">Түзүү</string>
+    <string name="an_vs_prev_title">Мурунку мезгилге салыштырмалуу</string>
+    <string name="an_was">Мурун: %1$s %2$s</string>
+    <string name="an_chart_max">Масштаб: %1$s %2$s чейин</string>
 </resources>

@@ -217,4 +217,7 @@
     <string name="an_p_year">This year</string>
     <string name="an_p_all">All time</string>
     <string name="create">Create</string>
+    <string name="an_vs_prev_title">Compared with the previous period</string>
+    <string name="an_was">Before: %1$s %2$s</string>
+    <string name="an_chart_max">Scale: up to %1$s %2$s</string>
 </resources>

@@ -217,4 +217,7 @@
     <string name="an_p_year">Этот год</string>
     <string name="an_p_all">Всё время</string>
     <string name="create">Создать</string>
+    <string name="an_vs_prev_title">По сравнению с прошлым периодом</string>
+    <string name="an_was">Было: %1$s %2$s</string>
+    <string name="an_chart_max">Масштаб: до %1$s %2$s</string>
 </resources>
