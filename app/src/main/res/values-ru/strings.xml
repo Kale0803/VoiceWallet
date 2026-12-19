@@ -5,7 +5,7 @@
 
     <string name="home_title">Кошелёк</string>
     <string name="tab_home">Главная</string>
-    <string name="tab_stats">Статистика</string>
+    <string name="tab_stats">Отчёты</string>
     <string name="stats_title">Статистика</string>
 
     <string name="this_month">В этом месяце</string>
@@ -74,7 +74,7 @@
     <string name="acct_mbank">MBank</string>
     <string name="tab_history">История</string>
     <string name="tab_accounts">Счета</string>
-    <string name="tab_settings">Настройки</string>
+    <string name="tab_settings">Ещё</string>
     <string name="history_title">История</string>
     <string name="accounts_title">Счета</string>
     <string name="settings_title">Настройки</string>

@@ -4,7 +4,7 @@
     <string name="currency_symbol">сом</string>
     <string name="home_title">Капчык</string>
     <string name="tab_home">Башкы</string>
-    <string name="tab_stats">Статистика</string>
+    <string name="tab_stats">Отчёттор</string>
     <string name="stats_title">Статистика</string>
     <string name="this_month">Ушул айда</string>
     <string name="income">Киреше</string>
@@ -64,7 +64,7 @@
     <string name="acct_mbank">MBank</string>
     <string name="tab_history">Тарых</string>
     <string name="tab_accounts">Эсептер</string>
-    <string name="tab_settings">Жөндөөлөр</string>
+    <string name="tab_settings">Дагы</string>
     <string name="history_title">Тарых</string>
     <string name="accounts_title">Эсептер</string>
     <string name="settings_title">Жөндөөлөр</string>

@@ -46,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -198,8 +199,15 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                             NavigationBarItem(
                                 selected = tab == index,
                                 onClick = { tab = index },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
                                 icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(stringResource(label), maxLines = 1) },
+                                label = { Text(stringResource(label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
                             )
                         }
                     }
@@ -229,7 +237,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                             selected = tab == index,
                             onClick = { tab = index },
                             icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(stringResource(label), maxLines = 1) },
+                            label = { Text(stringResource(label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
                         )
                     }
                 }
