@@ -150,7 +150,7 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(cs.surfaceContainerLow, RoundedCornerShape(24.dp))
+                    .appCard(RoundedCornerShape(24.dp))
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -189,6 +189,7 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
                     }
                 }
             }
+            item { CategoryLegend(r.expenseByCategory.take(6)) }
             items(r.expenseByCategory, key = { "c_" + it.categoryKey }) { CategoryRow(it, currency) }
         }
 
@@ -324,7 +325,7 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(cs.surfaceContainerLow, RoundedCornerShape(20.dp))
+                    .appCard(RoundedCornerShape(20.dp))
                     .clickable { dialogFor = item.categoryId; showDialog = true }
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -459,7 +460,7 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(cs.surfaceContainerLow, RoundedCornerShape(20.dp))
+                    .appCard(RoundedCornerShape(20.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

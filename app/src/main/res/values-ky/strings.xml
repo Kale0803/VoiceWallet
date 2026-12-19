@@ -214,4 +214,7 @@
     <string name="ai_on">Прокси ыңгайланган</string>
     <string name="ai_off">Өчүк (жергиликтүү эрежелер)</string>
     <string name="offline_note">Акча эсебин жүргүзүү, эсептер, бюджеттер жана аналитика интернетсиз толук иштейт. Интернет милдеттүү эмес ЖИ категориясы үчүн гана керек.</string>
+    <string name="section_cash">Накталай</string>
+    <string name="section_banks">Банктар жана карталар</string>
+    <string name="accounts_count">Эсептер: %1$d</string>
 </resources>

@@ -139,9 +139,8 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(24.dp),
+                    .appCard(RoundedCornerShape(24.dp))
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 DonutChart(
@@ -165,6 +164,11 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+
+                if (stats.items.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    CategoryLegend(stats.items.take(6))
                 }
 
                 if (stats.total > 0) {
@@ -196,6 +200,31 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
         } else {
             items(stats.items, key = { it.categoryKey }) { item ->
                 CategoryRow(item, currency)
+            }
+        }
+    }
+}
+
+/** Легенда диаграммы: цвет, название и доля крупнейших категорий. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun CategoryLegend(items: List<CategoryTotal>) {
+    val catalog = LocalCategories.current
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { item ->
+            val category = catalog.resolve(item.categoryKey)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(category.style().color))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "${category.title()} ${(item.share * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
         }
     }

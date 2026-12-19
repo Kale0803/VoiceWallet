@@ -224,4 +224,7 @@
     <string name="ai_on">Прокси настроен</string>
     <string name="ai_off">Выключена (локальные правила)</string>
     <string name="offline_note">Учёт денег, счета, бюджеты и аналитика работают полностью офлайн. Интернет нужен только для необязательной ИИ-категоризации.</string>
+    <string name="section_cash">Наличные</string>
+    <string name="section_banks">Банки и карты</string>
+    <string name="accounts_count">Счетов: %1$d</string>
 </resources>

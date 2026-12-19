@@ -224,4 +224,7 @@
     <string name="ai_on">Proxy configured</string>
     <string name="ai_off">Off (local rules)</string>
     <string name="offline_note">Tracking money, accounts, budgets and analytics work fully offline. The internet is only used for optional AI categorization.</string>
+    <string name="section_cash">Cash</string>
+    <string name="section_banks">Banks and cards</string>
+    <string name="accounts_count">Accounts: %1$d</string>
 </resources>
