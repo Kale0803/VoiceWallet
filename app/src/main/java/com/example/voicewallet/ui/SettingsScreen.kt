@@ -78,13 +78,20 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 subtitle = stringResource(R.string.voice_replies_desc),
             ) { Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies) }
             HorizontalDivider(color = cs.outlineVariant)
+            val aiEnabled by vm.aiEnabled.collectAsStateWithLifecycle()
             SettingRow(
                 stringResource(R.string.ai_status),
                 icon = Icons.Rounded.AutoAwesome,
                 subtitle = stringResource(
-                    if (BuildConfig.AI_PROXY_URL.isNotBlank()) R.string.ai_on else R.string.ai_off,
+                    when {
+                        !vm.aiConfigured -> R.string.ai_off
+                        aiEnabled -> R.string.ai_privacy_on
+                        else -> R.string.ai_user_off
+                    },
                 ),
-            ) {}
+            ) {
+                if (vm.aiConfigured) Switch(checked = aiEnabled, onCheckedChange = vm::setAiEnabled)
+            }
         }
 
         SectionLabel(stringResource(R.string.section_finance))

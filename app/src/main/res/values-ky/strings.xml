@@ -224,4 +224,7 @@
     <string name="currency_code">KGS</string>
     <string name="action_expense">Чыгым</string>
     <string name="action_income">Киреше</string>
+    <string name="ans_draft_ready">Маалыматтарды текшерип, операцияны ырастаңыз.</string>
+    <string name="ai_privacy_on">Жардамчы эркин сүйлөмдөрдү ЖИ менен түшүнөт. Прокси-серверге сүйлөм жана эсептердин аталыштары гана жөнөтүлөт, баланстар жана тарых жөнөтүлбөйт.</string>
+    <string name="ai_user_off">ЖИ жардамчы өчүрүлгөн. Жергиликтүү эрежелер гана иштейт.</string>
 </resources>

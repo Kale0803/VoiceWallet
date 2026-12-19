@@ -16,6 +16,7 @@ import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.AccountAliases
+import com.example.voicewallet.domain.AiAccount
 import com.example.voicewallet.domain.AccountMatch
 import com.example.voicewallet.domain.AccountRef
 import com.example.voicewallet.domain.Analytics
@@ -83,7 +84,10 @@ data class Summary(val income: Long = 0, val expense: Long = 0) {
 }
 
 /** Ответ помощника на вопрос или уточнение; показывается карточкой и, по настройке, озвучивается. */
-data class AssistantReply(val text: String)
+data class AssistantReply(val text: String, val ai: Boolean = false)
+
+/** Реплика в диалоге с помощником. [ai] — ответ получен с помощью ИИ, а не локальных правил. */
+data class ChatMessage(val id: Long, val fromUser: Boolean, val text: String, val ai: Boolean = false)
 
 /** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
 sealed interface PendingAction {
@@ -406,8 +410,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         VoiceLang.EN -> Locale.US
     }
 
+    private val _chat = MutableStateFlow<List<ChatMessage>>(emptyList())
+    val chat: StateFlow<List<ChatMessage>> = _chat.asStateFlow()
+    private var chatId = 0L
+    private var lastViaAi = false
+
+    fun clearChat() {
+        _chat.value = emptyList()
+        resetAssistant()
+    }
+
+    private fun addChat(fromUser: Boolean, text: String, ai: Boolean = false) {
+        // Историю диалога держим в памяти, не в базе, и не длиннее 40 реплик.
+        _chat.value = (_chat.value + ChatMessage(++chatId, fromUser, text, ai)).takeLast(40)
+    }
+
+    /** Есть ли у приложения настроенный ИИ-прокси (адрес и токен заданы при сборке). */
+    val aiConfigured: Boolean = container.assistant != null
+
+    private val _aiEnabled = MutableStateFlow(settings.aiAssistant)
+    val aiEnabled: StateFlow<Boolean> = _aiEnabled.asStateFlow()
+
+    fun setAiEnabled(on: Boolean) {
+        settings.aiAssistant = on
+        _aiEnabled.value = on
+    }
+
     private fun say(text: String, source: TxSource) {
-        _reply.value = AssistantReply(text)
+        addChat(fromUser = false, text = text, ai = lastViaAi)
+        _reply.value = AssistantReply(text, lastViaAi)
         if (source == TxSource.VOICE && settings.voiceReplies) speaker.speak(text, speechLocale())
     }
 
@@ -427,6 +458,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * не сохраняет денежные операции без подтверждения пользователем.
      */
     fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
+        if (text.isNotBlank()) addChat(fromUser = true, text = text.trim())
         launchSafe {
             _processing.value = true
             try {
@@ -443,7 +475,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val refs = active.map { AccountRef(it.account.id, AccountAliases.forSystemKey(it.account.systemKey) + listOfNotNull(it.account.customName?.lowercase())) }
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
-        val intent = IntentParser.parse(text, refs, today)
+        var parsed = IntentParser.parse(text, refs, today)
+        lastViaAi = false
+        // Локальные правила не поняли фразу -> спрашиваем ИИ (если включён, есть сеть и прокси). Иначе остаёмся офлайн.
+        if (parsed is VoiceIntent.Unknown && settings.aiAssistant) {
+            val ai = container.assistant?.interpret(
+                text = text,
+                lang = if (_lang.value == VoiceLang.EN) "en" else "ru",
+                today = today,
+                accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
+            )
+            if (ai != null && ai !is VoiceIntent.Unknown) {
+                parsed = ai
+                lastViaAi = true
+            }
+        }
+        val intent = parsed
         fun nameOf(id: Long) = active.firstOrNull { it.account.id == id }?.let { accountName(it.account) }.orEmpty()
         fun namesOf(ids: List<Long>) = ids.joinToString(", ") { nameOf(it) }
 
@@ -473,6 +520,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
                     autoSource = guess.source,
                 )
+                if (accountId != 0L) say(str(R.string.ans_draft_ready), source)
             }
 
             is VoiceIntent.Transfer -> {

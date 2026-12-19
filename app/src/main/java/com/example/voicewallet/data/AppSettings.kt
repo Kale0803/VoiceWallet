@@ -16,7 +16,13 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_VOICE_LANG, null)
         set(value) = prefs.edit().putString(KEY_VOICE_LANG, value).apply()
 
+    /** Разрешено ли отправлять фразу ИИ-помощнику (через свой прокси). По умолчанию включено, если прокси настроен. */
+    var aiAssistant: Boolean
+        get() = prefs.getBoolean(KEY_AI, true)
+        set(value) = prefs.edit().putBoolean(KEY_AI, value).apply()
+
     private companion object {
+        const val KEY_AI = "ai_assistant"
         const val KEY_VOICE_REPLIES = "voice_replies"
         const val KEY_VOICE_LANG = "voice_lang"
     }
