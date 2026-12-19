@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -48,52 +50,77 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
     ) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
 
-        SettingRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
-        SettingRow(stringResource(R.string.voice_replies)) {
-            Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies)
-        }
-        Text(
-            stringResource(R.string.voice_replies_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-        )
-        SettingRow(stringResource(R.string.categories_title)) {
-            TextButton(onClick = { showCategories = true }) { Text(stringResource(R.string.edit_category)) }
-        }
-        SettingRow(stringResource(R.string.currency)) {
-            Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
-        }
-        SettingRow(stringResource(R.string.ai_status)) {
-            Text(
-                stringResource(if (BuildConfig.AI_PROXY_URL.isNotBlank()) R.string.ai_on else R.string.ai_off),
-                color = cs.onSurfaceVariant,
-            )
-        }
-        Text(
-            stringResource(R.string.offline_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-        )
-        SettingRow(stringResource(R.string.version)) {
-            Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
+        SectionLabel(stringResource(R.string.section_voice_ai))
+        SettingsCard {
+            SettingRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(
+                stringResource(R.string.voice_replies),
+                subtitle = stringResource(R.string.voice_replies_desc),
+            ) { Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies) }
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(
+                stringResource(R.string.ai_status),
+                subtitle = stringResource(
+                    if (BuildConfig.AI_PROXY_URL.isNotBlank()) R.string.ai_on else R.string.ai_off,
+                ),
+            ) {}
         }
 
-        Text(
-            stringResource(R.string.manual_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurfaceVariant,
-        )
+        SectionLabel(stringResource(R.string.section_finance))
+        SettingsCard {
+            SettingRow(stringResource(R.string.categories_title)) {
+                TextButton(onClick = { showCategories = true }) { Text(stringResource(R.string.edit_category)) }
+            }
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(stringResource(R.string.currency)) {
+                Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
+            }
+        }
+
+        SectionLabel(stringResource(R.string.section_about))
+        SettingsCard {
+            SettingRow(stringResource(R.string.version)) {
+                Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
+            }
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(stringResource(R.string.manual_note), subtitle = stringResource(R.string.offline_note)) {}
+        }
     }
 }
 
 @Composable
-private fun SettingRow(label: String, trailing: @Composable () -> Unit) {
+private fun SectionLabel(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().appCard(RoundedCornerShape(20.dp))) { content() }
+}
+
+@Composable
+private fun SettingRow(label: String, subtitle: String? = null, trailing: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         trailing()
     }
 }

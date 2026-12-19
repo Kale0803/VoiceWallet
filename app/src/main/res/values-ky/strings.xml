@@ -217,4 +217,7 @@
     <string name="section_cash">Накталай</string>
     <string name="section_banks">Банктар жана карталар</string>
     <string name="accounts_count">Эсептер: %1$d</string>
+    <string name="section_voice_ai">Үн жана ЖИ</string>
+    <string name="section_finance">Каржы</string>
+    <string name="section_about">Колдонмо жөнүндө</string>
 </resources>

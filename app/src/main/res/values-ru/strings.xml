@@ -227,4 +227,7 @@
     <string name="section_cash">Наличные</string>
     <string name="section_banks">Банки и карты</string>
     <string name="accounts_count">Счетов: %1$d</string>
+    <string name="section_voice_ai">Голос и ИИ</string>
+    <string name="section_finance">Финансы</string>
+    <string name="section_about">О приложении</string>
 </resources>
