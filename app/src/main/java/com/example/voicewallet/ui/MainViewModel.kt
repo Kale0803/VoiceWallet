@@ -4,10 +4,38 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountEntity
+import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.data.BudgetEntity
+import com.example.voicewallet.data.GoalProgress
 import com.example.voicewallet.data.Category
+import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
+import com.example.voicewallet.R
+import com.example.voicewallet.domain.AccountAliases
+import com.example.voicewallet.domain.AccountMatch
+import com.example.voicewallet.domain.AccountRef
+import com.example.voicewallet.domain.Analytics
+import com.example.voicewallet.domain.AnalyticsPeriod
+import com.example.voicewallet.domain.AnalyticsResult
+import com.example.voicewallet.domain.BalanceCalculator
+import com.example.voicewallet.domain.BudgetLevel
+import com.example.voicewallet.domain.BudgetRules
+import com.example.voicewallet.domain.BudgetStatus
+import com.example.voicewallet.domain.CategoryMatcher
+import com.example.voicewallet.domain.IntentParser
+import com.example.voicewallet.domain.Period
+import com.example.voicewallet.domain.QueryEngine
+import com.example.voicewallet.domain.VoiceIntent
+import com.example.voicewallet.voice.Speaker
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.DatePreset
+import com.example.voicewallet.domain.TxFilter
+import com.example.voicewallet.domain.TxSort
+import com.example.voicewallet.domain.OpResult
 import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.PhraseParser
@@ -22,10 +50,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Locale
 
@@ -37,7 +69,10 @@ data class Draft(
     val type: TxType = TxType.EXPENSE,
     val amount: String = "",
     val note: String = "",
-    val category: Category = Category.OTHER_EXPENSE,
+    val categoryKey: String = Category.OTHER_EXPENSE.key,
+    /** 0 — счёт не выбран; сохранить без выбора счёта нельзя. */
+    val accountId: Long = 0,
+    val source: TxSource = TxSource.MANUAL,
     val timestamp: Long = System.currentTimeMillis(),
     /** Кто выбрал категорию; null — пользователь вручную / редактирование. */
     val autoSource: CategoryGuess.Source? = null,
@@ -47,16 +82,40 @@ data class Summary(val income: Long = 0, val expense: Long = 0) {
     val balance: Long get() = income - expense
 }
 
+/** Ответ помощника на вопрос или уточнение; показывается карточкой и, по настройке, озвучивается. */
+data class AssistantReply(val text: String)
+
+/** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
+sealed interface PendingAction {
+    data class Transfer(val fromId: Long?, val toId: Long?, val amountMinor: Long?) : PendingAction
+    data class Adjust(val accountId: Long, val newBalanceMinor: Long?) : PendingAction
+}
+
+/** Бюджет категории за текущий месяц. */
+data class BudgetItem(val categoryId: String, val status: BudgetStatus)
+
+/** Аналитика за период и, если есть с чем сравнивать, за предыдущий такой же период. */
+data class AnalyticsUi(val current: AnalyticsResult = AnalyticsResult(), val previous: AnalyticsResult? = null)
+
 sealed interface UiEvent {
     data class Deleted(val tx: TransactionEntity) : UiEvent
+    /** Неожиданная ошибка при выполнении действия; данные не изменены или откатились транзакцией. */
+    data object Failure : UiEvent
+    data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val container = (app as VoiceWalletApp).container
     private val repo = container.repository
+    private val accountRepo = container.accountRepository
+    private val categoryRepo = container.categoryRepository
+    private val budgetRepo = container.budgetRepository
+    private val goalRepo = container.goalRepository
 
     val voice = VoiceRecognizer(app)
+    private val speaker = Speaker(app)
+    private val settings = container.settings
 
     val transactions: StateFlow<List<TransactionEntity>> = repo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -71,6 +130,166 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
+
+    // ---- категории ----
+
+    val categories: StateFlow<List<CategoryEntity>> = categoryRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Имя категории без Compose — для поиска. */
+    private fun categoryName(id: String): String {
+        val cat = categories.value.firstOrNull { it.id == id }
+        return cat?.customName
+            ?: Category.fromKeyOrNull(id)?.let { getApplication<Application>().getString(it.label) }
+            ?: ""
+    }
+
+    private fun categoryType(id: String): TxType? =
+        categories.value.firstOrNull { it.id == id }?.type ?: Category.fromKeyOrNull(id)?.type
+
+    private fun namesOfType(type: TxType, exceptId: String? = null): List<String> =
+        categories.value.filter { it.type == type && it.id != exceptId }.map { categoryName(it.id) }
+
+    fun createCategory(name: String, type: TxType, iconKey: String, colorArgb: Long, onResult: (OpResult<String>) -> Unit = {}) {
+        launchSafe { onResult(categoryRepo.create(name, type, iconKey, colorArgb, namesOfType(type))) }
+    }
+
+    fun editCategory(cat: CategoryEntity, name: String?, iconKey: String, colorArgb: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
+        launchSafe {
+            onResult(categoryRepo.edit(cat.id, name, iconKey, colorArgb, namesOfType(cat.type, exceptId = cat.id)))
+        }
+    }
+
+    fun setCategoryHidden(id: String, hidden: Boolean, onResult: (OpResult<Unit>) -> Unit = {}) {
+        launchSafe { onResult(categoryRepo.setHidden(id, hidden)) }
+    }
+
+    // ---- бюджеты и цели ----
+
+    val budgets: StateFlow<List<BudgetEntity>> = budgetRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Бюджеты с расходом за текущий месяц; самые «горячие» первыми. */
+    val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions) { list, txs ->
+        val month = YearMonth.now()
+        val zone = ZoneId.systemDefault()
+        list.map { b ->
+            BudgetItem(b.categoryId, BudgetRules.status(BudgetRules.spentInMonth(txs, b.categoryId, month, zone), b.limitMinor))
+        }.sortedByDescending { it.status.percent }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
+        launchSafe { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
+    }
+
+    fun removeBudget(categoryId: String) {
+        launchSafe { budgetRepo.remove(categoryId) }
+    }
+
+    val goals: StateFlow<List<GoalProgress>> = goalRepo.observeProgress()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun createGoal(name: String, targetMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        launchSafe { onResult(goalRepo.create(name, targetMinor)) }
+    }
+
+    /** [amountMinor] > 0 — пополнить цель со счёта, < 0 — вернуть деньги на счёт. */
+    fun contributeToGoal(goalId: Long, accountId: Long, amountMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        launchSafe { onResult(goalRepo.contribute(goalId, accountId, amountMinor)) }
+    }
+
+    // ---- аналитика ----
+
+    private val _analyticsPeriod = MutableStateFlow(AnalyticsPeriod.THIS_MONTH)
+    val analyticsPeriod: StateFlow<AnalyticsPeriod> = _analyticsPeriod.asStateFlow()
+
+    /** null — все счета. */
+    private val _analyticsAccount = MutableStateFlow<Long?>(null)
+    val analyticsAccount: StateFlow<Long?> = _analyticsAccount.asStateFlow()
+
+    fun setAnalyticsPeriod(p: AnalyticsPeriod) { _analyticsPeriod.value = p }
+    fun setAnalyticsAccount(id: Long?) { _analyticsAccount.value = id }
+
+    val analytics: StateFlow<AnalyticsUi> = combine(
+        transactions, accountRepo.observeAdjustments(), _analyticsPeriod, _analyticsAccount,
+    ) { txs, adjustments, period, account ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        val (from, to) = period.range(today, zone)
+        val current = Analytics.compute(txs, adjustments, account, from, to, zone)
+        val previous = period.previousRange(today, zone)?.let { (pf, pt) ->
+            Analytics.compute(txs, adjustments, account, pf, pt, zone)
+        }
+        AnalyticsUi(current, previous)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUi())
+
+    // ---- поиск и фильтры истории ----
+
+    private val _filter = MutableStateFlow(TxFilter())
+    val filter: StateFlow<TxFilter> = _filter.asStateFlow()
+
+    private val _datePreset = MutableStateFlow(DatePreset.ALL)
+    val datePreset: StateFlow<DatePreset> = _datePreset.asStateFlow()
+
+    val filteredTransactions: StateFlow<List<TransactionEntity>> =
+        combine(transactions, _filter, categories) { list, f, _ -> f.apply(list, ::categoryName) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updateFilter(transform: (TxFilter) -> TxFilter) {
+        _filter.value = transform(_filter.value)
+    }
+
+    fun setDatePreset(preset: DatePreset) {
+        _datePreset.value = preset
+        val (from, to) = preset.range(LocalDate.now(), ZoneId.systemDefault())
+        updateFilter { it.copy(fromMillis = from, toMillis = to) }
+    }
+
+    fun clearFilter() {
+        _datePreset.value = DatePreset.ALL
+        _filter.value = TxFilter(sort = _filter.value.sort)
+    }
+
+    // ---- счета ----
+
+    val accounts: StateFlow<List<AccountBalance>> = accountRepo.observeBalances()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Общий баланс = сумма балансов всех активных счетов. */
+    val totalBalance: StateFlow<Long> = accounts
+        .map { list ->
+            val active = list.filter { !it.account.isArchived }
+            BalanceCalculator.total(
+                active.associate { it.account.id to it.balanceMinor },
+                active.map { it.account.id }.toSet(),
+            )
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
+    fun createAccount(name: String, type: AccountType, initialBalanceMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        launchSafe { onResult(accountRepo.createAccount(name, type, initialBalanceMinor)) }
+    }
+
+    fun renameAccount(id: Long, name: String, onResult: (OpResult<Unit>) -> Unit = {}) {
+        launchSafe { onResult(accountRepo.renameAccount(id, name)) }
+    }
+
+    fun archiveAccount(id: Long, archived: Boolean = true) {
+        launchSafe { accountRepo.setArchived(id, archived) }
+    }
+
+    fun adjustBalance(accountId: Long, newBalanceMinor: Long, reason: String?) {
+        launchSafe { accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }
+    }
+
+    fun transfer(fromId: Long, toId: Long, amountMinor: Long, note: String = "", onResult: (OpResult<Long>) -> Unit = {}) {
+        launchSafe { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
+    }
+
+    /** Журнал изменения баланса счёта (покупки, доходы, переводы, корректировки). */
+    fun history(accountId: Long) = accountRepo.observeHistory(accountId)
+
+    fun setDraftAccount(accountId: Long) = updateDraft { it.copy(accountId = accountId) }
 
     // ---- статистика ----
 
@@ -103,7 +322,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val processing: StateFlow<Boolean> = _processing.asStateFlow()
 
     private val _lang = MutableStateFlow(
-        if (Locale.getDefault().language == "ru") VoiceLang.RU else VoiceLang.EN
+        when (Locale.getDefault().language) {
+            "ru", "ky" -> VoiceLang.RU // в Кыргызстане голосом чаще говорят по-русски; разбор команд знает только ru и en
+            else -> VoiceLang.EN
+        }
     )
     val lang: StateFlow<VoiceLang> = _lang.asStateFlow()
 
@@ -111,8 +333,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     init {
-        viewModelScope.launch {
-            voice.finalResults.collect { submitPhrase(it) }
+        launchSafe {
+            voice.finalResults.collect { submitPhrase(it, TxSource.VOICE) }
         }
     }
 
@@ -120,31 +342,245 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lang.value = value
     }
 
-    fun startListening() = voice.start(_lang.value)
+    fun startListening() {
+        resetAssistant()
+        voice.start(_lang.value)
+    }
 
     fun stopListening() = voice.stopListening()
 
-    /** Разбирает фразу (голосовую или из примера) и открывает форму подтверждения. */
-    fun submitPhrase(text: String) {
+    // ---- помощник ----
+
+    private val _reply = MutableStateFlow<AssistantReply?>(null)
+    val reply: StateFlow<AssistantReply?> = _reply.asStateFlow()
+
+    private val _pending = MutableStateFlow<PendingAction?>(null)
+    val pending: StateFlow<PendingAction?> = _pending.asStateFlow()
+
+    private val _voiceReplies = MutableStateFlow(settings.voiceReplies)
+    val voiceReplies: StateFlow<Boolean> = _voiceReplies.asStateFlow()
+
+    fun setVoiceReplies(on: Boolean) {
+        settings.voiceReplies = on
+        _voiceReplies.value = on
+        if (!on) speaker.stop()
+    }
+
+    fun dismissReply() {
+        _reply.value = null
+        speaker.stop()
+    }
+
+    fun clearPending() {
+        _pending.value = null
+    }
+
+    /**
+     * Запуск с защитой: сбой БД или другая ошибка не роняет приложение, а показывается сообщением.
+     * Отмена корутины пробрасывается как обычно.
+     */
+    private fun launchSafe(block: suspend () -> Unit) {
         viewModelScope.launch {
-            _processing.value = true
-            val parsed = PhraseParser.parse(text)
-            val note = parsed.note.ifBlank { text }
-            val guess = container.categorizer.categorize(note, parsed.type)
-            _draft.value = Draft(
-                type = parsed.type,
-                amount = parsed.amountMinor?.let { Money.plain(it) }.orEmpty(),
-                note = note,
-                category = guess.category,
-                timestamp = System.currentTimeMillis() - parsed.daysAgo * DAY_MS,
-                autoSource = guess.source,
-            )
-            _processing.value = false
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Failure)
+            }
         }
     }
 
-    fun newManualDraft() {
-        _draft.value = Draft()
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
+    private fun accountName(a: AccountEntity): String = a.customName ?: when (a.systemKey) {
+        "cash" -> str(R.string.acct_cash)
+        "simbank" -> str(R.string.acct_simbank)
+        "optima" -> str(R.string.acct_optima)
+        "mbank" -> str(R.string.acct_mbank)
+        else -> str(R.string.account)
+    }
+
+    private fun speechLocale(): Locale = when (_lang.value) {
+        VoiceLang.RU -> Locale("ru", "RU")
+        VoiceLang.EN -> Locale.US
+    }
+
+    private fun say(text: String, source: TxSource) {
+        _reply.value = AssistantReply(text)
+        if (source == TxSource.VOICE && settings.voiceReplies) speaker.speak(text, speechLocale())
+    }
+
+    private fun periodPhrase(p: Period): String = str(
+        when (p) {
+            Period.TODAY -> R.string.phrase_today
+            Period.THIS_WEEK -> R.string.phrase_week
+            Period.THIS_MONTH -> R.string.phrase_month
+            Period.LAST_MONTH -> R.string.phrase_last_month
+            Period.ALL -> R.string.phrase_all
+        }
+    )
+
+    /**
+     * Разбирает фразу (голосовую или из примера) в намерение и выполняет его.
+     * Разбор только локальный и работает без интернета. Приложение проверяет намерение и
+     * не сохраняет денежные операции без подтверждения пользователем.
+     */
+    fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
+        launchSafe {
+            _processing.value = true
+            try {
+                handle(text, source)
+            } finally {
+                _processing.value = false
+            }
+        }
+    }
+
+    private suspend fun handle(text: String, source: TxSource) {
+        val all = accountRepo.observeBalances().first()
+        val active = all.filter { !it.account.isArchived }
+        val refs = active.map { AccountRef(it.account.id, AccountAliases.forSystemKey(it.account.systemKey) + listOfNotNull(it.account.customName?.lowercase())) }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        val intent = IntentParser.parse(text, refs, today)
+        fun nameOf(id: Long) = active.firstOrNull { it.account.id == id }?.let { accountName(it.account) }.orEmpty()
+        fun namesOf(ids: List<Long>) = ids.joinToString(", ") { nameOf(it) }
+
+        when (intent) {
+            is VoiceIntent.AddTransaction -> {
+                val accountId = when (val m = intent.account) {
+                    is AccountMatch.Found -> m.id
+                    AccountMatch.NotMentioned -> active.singleOrNull()?.account?.id ?: 0L
+                    is AccountMatch.Ambiguous -> 0L
+                }
+                if (accountId == 0L) {
+                    val m = intent.account
+                    say(
+                        if (m is AccountMatch.Ambiguous) str(R.string.ask_account_ambiguous, namesOf(m.ids)) else str(R.string.ask_account),
+                        source,
+                    )
+                }
+                val note = intent.note.ifBlank { text }
+                val guess = container.categorizer.categorize(note, intent.type)
+                _draft.value = Draft(
+                    type = intent.type,
+                    amount = intent.amountMinor?.let { Money.plain(it) }.orEmpty(),
+                    note = note,
+                    categoryKey = guess.category.key,
+                    accountId = accountId,
+                    source = source,
+                    timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
+                    autoSource = guess.source,
+                )
+            }
+
+            is VoiceIntent.Transfer -> {
+                if (active.size < 2) {
+                    say(str(R.string.ans_need_two_accounts), source)
+                } else {
+                    val from = (intent.from as? AccountMatch.Found)?.id
+                    val to = (intent.to as? AccountMatch.Found)?.id
+                    if (from == null || to == null) say(str(R.string.ask_transfer_accounts), source)
+                    _pending.value = PendingAction.Transfer(from, to, intent.amountMinor)
+                }
+            }
+
+            is VoiceIntent.AdjustBalance -> when (val m = intent.account) {
+                is AccountMatch.Found -> _pending.value = PendingAction.Adjust(m.id, intent.newBalanceMinor)
+                is AccountMatch.Ambiguous -> say(str(R.string.ask_adjust_account_ambiguous, namesOf(m.ids)), source)
+                AccountMatch.NotMentioned -> say(str(R.string.ask_adjust_account), source)
+            }
+
+            VoiceIntent.QueryTotalBalance -> {
+                val total = active.sumOf { it.balanceMinor }
+                val parts = active.joinToString(", ") { "${accountName(it.account)} — ${Money.format(it.balanceMinor)}" }
+                say(str(R.string.ans_total, Money.format(total), parts), source)
+            }
+
+            is VoiceIntent.QueryAccountBalance -> when (val m = intent.account) {
+                is AccountMatch.Found -> {
+                    val item = active.first { it.account.id == m.id }
+                    say(str(R.string.ans_account, accountName(item.account), Money.format(item.balanceMinor)), source)
+                }
+                is AccountMatch.Ambiguous -> say(str(R.string.ask_account_ambiguous, namesOf(m.ids)), source)
+                AccountMatch.NotMentioned -> say(str(R.string.ask_account), source)
+            }
+
+            is VoiceIntent.QuerySpent -> {
+                val txs = repo.observeAll().first()
+                val phrase = intent.categoryText
+                if (phrase == null) {
+                    say(str(R.string.ans_spent, periodPhrase(intent.period), Money.format(QueryEngine.spent(txs, intent.period, today, zone))), source)
+                } else {
+                    val names = categories.value.filter { it.type == TxType.EXPENSE }.associate { it.id to categoryName(it.id) }
+                    val keys = CategoryMatcher.match(phrase, names)
+                    if (keys.isEmpty()) {
+                        say(str(R.string.ans_no_category, phrase), source)
+                    } else {
+                        val label = keys.joinToString(", ") { names.getValue(it) }
+                        val sum = QueryEngine.spent(txs, intent.period, today, zone, keys)
+                        say(str(R.string.ans_spent_cat, label, periodPhrase(intent.period), Money.format(sum)), source)
+                    }
+                }
+            }
+
+            is VoiceIntent.QueryTopExpenses -> {
+                val top = QueryEngine.topExpenses(repo.observeAll().first(), intent.period, today, zone)
+                if (top.isEmpty()) {
+                    say(str(R.string.ans_none_expenses, periodPhrase(intent.period)), source)
+                } else {
+                    val lines = top.joinToString("\n") { tx ->
+                        "• ${Money.format(tx.amountMinor)} — ${tx.note.ifBlank { categoryName(tx.categoryKey) }}"
+                    }
+                    say(str(R.string.ans_top, periodPhrase(intent.period), lines), source)
+                }
+            }
+
+            is VoiceIntent.CompareMonths -> {
+                val txs = repo.observeAll().first()
+                val a = QueryEngine.monthExpense(txs, intent.first, zone)
+                val b = QueryEngine.monthExpense(txs, intent.second, zone)
+                val loc = speechLocale()
+                val n1 = intent.first.month.getDisplayName(TextStyle.FULL_STANDALONE, loc)
+                val n2 = intent.second.month.getDisplayName(TextStyle.FULL_STANDALONE, loc)
+                say(
+                    when {
+                        a > b -> str(R.string.ans_compare_more, n1, Money.format(a), n2, Money.format(b), Money.format(a - b))
+                        a < b -> str(R.string.ans_compare_less, n1, Money.format(a), n2, Money.format(b), Money.format(b - a))
+                        else -> str(R.string.ans_compare_same, n1, Money.format(a), n2, Money.format(b))
+                    },
+                    source,
+                )
+            }
+
+            VoiceIntent.QueryBudgetLeft -> {
+                val items = budgetItems.value
+                if (items.isEmpty()) {
+                    say(str(R.string.ans_budget_none), source)
+                } else {
+                    val left = items.sumOf { it.status.leftMinor }
+                    val over = items.filter { it.status.level == BudgetLevel.OVER }
+                    val base = str(R.string.ans_budget_left, Money.format(left))
+                    say(
+                        if (over.isEmpty()) base
+                        else base + " " + str(R.string.ans_budget_over, over.joinToString(", ") { categoryName(it.categoryId) }),
+                        source,
+                    )
+                }
+            }
+            VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
+        }
+    }
+
+    fun newManualDraft(type: TxType = TxType.EXPENSE) {
+        launchSafe {
+            _draft.value = Draft(
+                type = type,
+                categoryKey = Category.defaultFor(type).key,
+                accountId = accountRepo.defaultAccountId() ?: 0,
+            )
+        }
     }
 
     fun edit(tx: TransactionEntity) {
@@ -153,7 +589,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             type = tx.type,
             amount = Money.plain(tx.amountMinor),
             note = tx.note,
-            category = tx.category,
+            categoryKey = tx.categoryKey,
+            accountId = tx.accountId,
+            source = tx.source,
             timestamp = tx.timestamp,
         )
     }
@@ -165,7 +603,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDraftType(type: TxType) = updateDraft {
         it.copy(
             type = type,
-            category = if (it.category.type == type) it.category else Category.defaultFor(type),
+            categoryKey = if (categoryType(it.categoryKey) == type) it.categoryKey else Category.defaultFor(type).key,
         )
     }
 
@@ -173,22 +611,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _draft.value = null
     }
 
+    /** Новая команда: прерываем озвучку и убираем прошлый ответ. */
+    private fun resetAssistant() {
+        speaker.stop()
+        _reply.value = null
+    }
+
     fun confirmDraft() {
         val d = _draft.value ?: return
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
-        viewModelScope.launch {
+        // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
+        val accountId = d.accountId.takeIf { it != 0L } ?: return
+        launchSafe {
+            val warning = budgetWarningFor(d, minor)
             repo.save(
                 TransactionEntity(
                     id = d.id,
                     type = d.type,
                     amountMinor = minor,
-                    categoryKey = d.category.key,
+                    categoryKey = d.categoryKey,
                     note = d.note.trim(),
                     timestamp = d.timestamp,
+                    accountId = accountId,
+                    source = d.source,
                 )
             )
             _draft.value = null
+            warning?.let { _events.emit(it) }
         }
+    }
+
+    /** Предупреждение, если эта операция поднимает расход категории до 80/90/100% месячного лимита. */
+    private fun budgetWarningFor(d: Draft, minor: Long): UiEvent.BudgetWarning? {
+        if (d.type != TxType.EXPENSE) return null
+        val budget = budgets.value.firstOrNull { it.categoryId == d.categoryKey } ?: return null
+        val zone = ZoneId.systemDefault()
+        val month = YearMonth.now()
+        val others = transactions.value.filter { it.id != d.id }
+        val before = BudgetRules.spentInMonth(others, d.categoryKey, month, zone)
+        val txMonth = YearMonth.from(java.time.Instant.ofEpochMilli(d.timestamp).atZone(zone))
+        val after = before + if (txMonth == month) minor else 0L
+        val crossed = BudgetRules.crossed(
+            BudgetRules.level(before, budget.limitMinor), BudgetRules.level(after, budget.limitMinor),
+        ) ?: return null
+        return UiEvent.BudgetWarning(d.categoryKey, crossed, BudgetRules.status(after, budget.limitMinor).percent)
     }
 
     fun deleteDraft() {
@@ -201,18 +667,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- удаление и отмена ----
 
     fun delete(tx: TransactionEntity) {
-        viewModelScope.launch {
+        launchSafe {
             repo.delete(tx)
             _events.emit(UiEvent.Deleted(tx))
         }
     }
 
     fun restore(tx: TransactionEntity) {
-        viewModelScope.launch { repo.restore(tx) }
+        launchSafe { repo.restore(tx) }
     }
 
     override fun onCleared() {
         voice.destroy()
+        speaker.shutdown()
     }
 
     private fun startOfMonth(): Long = Calendar.getInstance().apply {

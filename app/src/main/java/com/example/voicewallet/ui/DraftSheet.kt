@@ -45,7 +45,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.voicewallet.R
-import com.example.voicewallet.data.Category
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryGuess
 import com.example.voicewallet.domain.Money
@@ -60,6 +61,7 @@ import java.util.Locale
 @Composable
 fun DraftSheet(
     draft: Draft,
+    accounts: List<AccountBalance>,
     onChange: ((Draft) -> Draft) -> Unit,
     onTypeChange: (TxType) -> Unit,
     onSave: () -> Unit,
@@ -161,6 +163,36 @@ fun DraftSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            // Счёт: активные + (при редактировании) текущий счёт операции, даже если он в архиве
+            Text(
+                stringResource(R.string.account),
+                style = MaterialTheme.typography.labelLarge,
+                color = cs.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val selectedId = draft.accountId.takeIf { it != 0L }
+                accounts
+                    .filter { !it.account.isArchived || it.account.id == draft.accountId }
+                    .forEach { item ->
+                        FilterChip(
+                            selected = item.account.id == selectedId,
+                            onClick = { onChange { it.copy(accountId = item.account.id) } },
+                            label = { Text(item.account.displayName()) },
+                        )
+                    }
+            }
+
+            if (draft.accountId == 0L) {
+                Text(
+                    stringResource(R.string.choose_account),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.error,
+                )
+            }
+
             // Дата
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
@@ -200,11 +232,11 @@ fun DraftSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Category.forType(draft.type).forEach { cat ->
+                LocalCategories.current.visible(draft.type, alsoInclude = draft.categoryKey).forEach { cat ->
                     CategoryChip(
                         category = cat,
-                        selected = draft.category == cat,
-                        onClick = { onChange { it.copy(category = cat, autoSource = null) } },
+                        selected = draft.categoryKey == cat.id,
+                        onClick = { onChange { it.copy(categoryKey = cat.id, autoSource = null) } },
                     )
                 }
             }
@@ -218,7 +250,7 @@ fun DraftSheet(
 
             Button(
                 onClick = onSave,
-                enabled = amountValid,
+                enabled = amountValid && draft.accountId != 0L,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -237,7 +269,7 @@ fun DraftSheet(
 }
 
 @Composable
-private fun CategoryChip(category: Category, selected: Boolean, onClick: () -> Unit) {
+private fun CategoryChip(category: CategoryEntity, selected: Boolean, onClick: () -> Unit) {
     val style = category.style()
     Surface(
         onClick = onClick,
@@ -251,7 +283,7 @@ private fun CategoryChip(category: Category, selected: Boolean, onClick: () -> U
         ) {
             Icon(style.icon, contentDescription = null, tint = style.color, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(category.label), style = MaterialTheme.typography.labelLarge)
+            Text(category.title(), style = MaterialTheme.typography.labelLarge)
         }
     }
 }

@@ -2,8 +2,9 @@ name: Build APK
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
 
 permissions:
   contents: write
@@ -24,9 +25,18 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Proxy server tests
+        run: cd server && npm test
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
-        continue-on-error: true
+
+      - name: Test report summary
+        if: always()
+        run: |
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
+          done
 
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
@@ -37,6 +47,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
 
       - name: Publish APK as a release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

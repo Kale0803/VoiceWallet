@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,8 +60,36 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Вкладка «Статистика»: обзор месяца, аналитика, бюджеты и цели. */
 @Composable
 fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
+    var section by rememberSaveable { mutableIntStateOf(0) }
+    val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            titles.forEachIndexed { i, t ->
+                FilterChip(selected = section == i, onClick = { section = i }, label = { Text(stringResource(t)) })
+            }
+        }
+        val inner = PaddingValues(top = 0.dp, bottom = padding.calculateBottomPadding())
+        Box(Modifier.weight(1f)) {
+            when (section) {
+                0 -> StatsOverview(vm, inner)
+                1 -> AnalyticsPane(vm, inner)
+                2 -> BudgetsPane(vm, inner)
+                else -> GoalsPane(vm, inner)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val month by vm.statsMonth.collectAsStateWithLifecycle()
     val type by vm.statsType.collectAsStateWithLifecycle()
@@ -105,9 +139,8 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(24.dp),
+                    .appCard(RoundedCornerShape(24.dp))
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 DonutChart(
@@ -131,6 +164,11 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+
+                if (stats.items.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    CategoryLegend(stats.items.take(6))
                 }
 
                 if (stats.total > 0) {
@@ -160,28 +198,54 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
                 )
             }
         } else {
-            items(stats.items, key = { it.category.key }) { item ->
+            items(stats.items, key = { it.categoryKey }) { item ->
                 CategoryRow(item, currency)
             }
         }
     }
 }
 
+/** Легенда диаграммы: цвет, название и доля крупнейших категорий. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun CategoryRow(item: CategoryTotal, currency: String) {
-    val color = item.category.style().color
+internal fun CategoryLegend(items: List<CategoryTotal>) {
+    val catalog = LocalCategories.current
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        items.forEach { item ->
+            val category = catalog.resolve(item.categoryKey)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(category.style().color))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "${category.title()} ${(item.share * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryRow(item: CategoryTotal, currency: String) {
+    val category = LocalCategories.current.resolve(item.categoryKey)
+    val color = category.style().color
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIcon(item.category, size = 44.dp)
+        CategoryIcon(category, size = 44.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(stringResource(item.category.label), style = MaterialTheme.typography.titleMedium)
+                Text(category.title(), style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${Money.format(item.amountMinor)} $currency",
                     style = MaterialTheme.typography.titleMedium,
@@ -216,7 +280,7 @@ private fun CategoryRow(item: CategoryTotal, currency: String) {
 }
 
 @Composable
-private fun DonutChart(
+internal fun DonutChart(
     items: List<CategoryTotal>,
     modifier: Modifier = Modifier,
     center: @Composable () -> Unit,
@@ -227,6 +291,8 @@ private fun DonutChart(
         progress.animateTo(1f, tween(800))
     }
     val track = MaterialTheme.colorScheme.surfaceVariant
+    val catalog = LocalCategories.current
+    val colors = items.map { catalog.resolve(it.categoryKey).style().color }
 
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -247,12 +313,12 @@ private fun DonutChart(
 
             val gap = if (items.size > 1) 3f else 0f
             var start = -90f
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
                 val full = 360f * item.share * progress.value
                 val sweep = (full - gap).coerceAtLeast(0f)
                 if (sweep > 0f) {
                     drawArc(
-                        color = item.category.style().color,
+                        color = colors[index],
                         startAngle = start + gap / 2f,
                         sweepAngle = sweep,
                         useCenter = false,

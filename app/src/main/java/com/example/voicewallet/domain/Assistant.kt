@@ -1,0 +1,292 @@
+package com.example.voicewallet.domain
+
+import com.example.voicewallet.data.TxType
+import java.time.LocalDate
+import java.time.YearMonth
+
+/**
+ * Структурированное намерение пользователя. Его формирует разбор фразы (локальный или внешний ИИ),
+ * но выполняет приложение: после проверки и, для денежных операций, после подтверждения.
+ * Намерение никогда не содержит SQL и не меняет данные само.
+ */
+sealed interface VoiceIntent {
+    data class AddTransaction(
+        val type: TxType,
+        val amountMinor: Long?,
+        val note: String,
+        val daysAgo: Int,
+        val account: AccountMatch,
+    ) : VoiceIntent
+
+    data class Transfer(val amountMinor: Long?, val from: AccountMatch, val to: AccountMatch) : VoiceIntent
+    data class AdjustBalance(val account: AccountMatch, val newBalanceMinor: Long?) : VoiceIntent
+    data object QueryTotalBalance : VoiceIntent
+    data class QueryAccountBalance(val account: AccountMatch) : VoiceIntent
+
+    /** [categoryText] — как категория названа в речи; сопоставляется с настоящими категориями позже. */
+    data class QuerySpent(val period: Period, val categoryText: String?) : VoiceIntent
+    data class QueryTopExpenses(val period: Period) : VoiceIntent
+    data class CompareMonths(val first: YearMonth, val second: YearMonth) : VoiceIntent
+    data object QueryBudgetLeft : VoiceIntent
+    data object Unknown : VoiceIntent
+}
+
+/** Какой счёт имел в виду пользователь. Счёт никогда не выбирается наугад. */
+sealed interface AccountMatch {
+    data object NotMentioned : AccountMatch
+    data class Found(val id: Long) : AccountMatch
+    data class Ambiguous(val ids: List<Long>) : AccountMatch
+}
+
+/** Счёт и слова, которыми его могут назвать вслух (в нижнем регистре). */
+data class AccountRef(val id: Long, val aliases: List<String>)
+
+data class AccountHit(val accountId: Long, val start: Int, val end: Int)
+
+object AccountAliases {
+    /** Как называют встроенные счета в речи (основы слов, чтобы ловить падежи: «наличными», «мбанка»). */
+    fun forSystemKey(key: String?): List<String> = when (key) {
+        "cash" -> listOf("наличн", "налом", "наличк", "кэш", "кеш", "cash", "накта")
+        "simbank" -> listOf("симбанк", "сим банк", "simbank", "sim bank")
+        "optima" -> listOf("оптим", "optima")
+        "mbank" -> listOf("мбанк", "м банк", "эмбанк", "эм банк", "mbank", "m bank")
+        else -> emptyList()
+    }
+
+    /** Слова, которые только похожи на название счёта («кэшбэк», «оптимальный»). */
+    private val FALSE_FRIENDS = listOf("cashback", "кэшб", "кешб", "оптимал", "optimal", "optimi", "оптимиз")
+
+    fun isFalseFriend(token: String) = FALSE_FRIENDS.any { token.startsWith(it) }
+}
+
+object AccountMatcher {
+    private val letterOrDigit = Regex("[\\p{L}\\p{N}]")
+
+    /** Все упоминания счетов в тексте. При пересечении остаётся самое длинное. */
+    fun findHits(text: String, accounts: List<AccountRef>): List<AccountHit> {
+        val lower = text.lowercase()
+        val raw = ArrayList<AccountHit>()
+        for (acc in accounts) {
+            for (alias in acc.aliases.map { it.trim().lowercase() }.filter { it.isNotEmpty() }) {
+                var from = 0
+                while (true) {
+                    val i = lower.indexOf(alias, from)
+                    if (i < 0) break
+                    from = i + 1
+                    // слово должно начинаться с алиаса
+                    if (i > 0 && letterOrDigit.matches(lower[i - 1].toString())) continue
+                    var end = i + alias.length
+                    while (end < lower.length && letterOrDigit.matches(lower[end].toString())) end++
+                    val token = lower.substring(i, end)
+                    if (AccountAliases.isFalseFriend(token)) continue
+                    raw += AccountHit(acc.id, i, end)
+                }
+            }
+        }
+        val result = ArrayList<AccountHit>()
+        for (h in raw.sortedByDescending { it.end - it.start }) {
+            if (result.none { it.start < h.end && h.start < it.end }) result += h
+        }
+        return result.sortedBy { it.start }
+    }
+
+    fun summarize(hits: List<AccountHit>): AccountMatch {
+        val ids = hits.map { it.accountId }.distinct()
+        return when (ids.size) {
+            0 -> AccountMatch.NotMentioned
+            1 -> AccountMatch.Found(ids.first())
+            else -> AccountMatch.Ambiguous(ids)
+        }
+    }
+}
+
+enum class Period {
+    TODAY, THIS_WEEK, THIS_MONTH, LAST_MONTH, ALL;
+
+    /** Границы периода в миллисекундах: [from, to). null — без ограничения. */
+    fun range(today: LocalDate, zone: java.time.ZoneId): Pair<Long?, Long?> {
+        fun start(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
+        return when (this) {
+            TODAY -> start(today) to start(today.plusDays(1))
+            THIS_WEEK -> {
+                val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+                start(monday) to start(monday.plusDays(7))
+            }
+            THIS_MONTH -> start(today.withDayOfMonth(1)) to start(today.withDayOfMonth(1).plusMonths(1))
+            LAST_MONTH -> start(today.withDayOfMonth(1).minusMonths(1)) to start(today.withDayOfMonth(1))
+            ALL -> null to null
+        }
+    }
+}
+
+object IntentParser {
+
+    private val addVerbs = Regex("(?<![\\p{L}])(добавь|добавить|запиши|записать|внеси|занеси|add|record|log|enter)(?![\\p{L}])")
+    private val fillerOn = Regex("(?<![\\p{L}])(на|for|on)(?![\\p{L}])")
+    private val prepositionBeforeAccount = Regex("(?<![\\p{L}])(с|со|на|в|по|через|из|from|with|in|by|on|using|via|to)\\s*$")
+
+    private val months = listOf(
+        listOf("январ", "jan"), listOf("феврал", "feb"), listOf("март", "mar"), listOf("апрел", "apr"),
+        listOf("ма", "may"), listOf("июн", "jun"), listOf("июл", "jul"), listOf("август", "aug"),
+        listOf("сентябр", "sep"), listOf("октябр", "oct"), listOf("ноябр", "nov"), listOf("декабр", "dec"),
+    )
+
+    fun parse(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
+        val text = raw.trim().lowercase()
+        if (text.isEmpty()) return VoiceIntent.Unknown
+
+        val hits = AccountMatcher.findHits(text, accounts)
+        val words = tokens(text)
+        fun has(vararg stems: String) = words.any { w -> stems.any { w.startsWith(it) } }
+        val hasQuestion = has("сколько", "how", "какой", "каков", "what", "покажи", "show", "баланс", "balance", "остат")
+
+        // 1. Корректировка баланса: «измени баланс наличных на 10 тысяч»
+        if (has("измен", "поменя", "установ", "исправ", "обнов", "set", "change", "update", "correct") &&
+            has("баланс", "balance")
+        ) {
+            val rest = removeSpans(text, hits)
+            return VoiceIntent.AdjustBalance(AccountMatcher.summarize(hits), PhraseParser.parse(rest).amountMinor)
+        }
+
+        // 2. Перевод между счетами
+        if (has("перевед", "перевод", "перевест", "перекин", "transfer") || (has("move") && has("to"))) {
+            val (from, to) = splitTransfer(text, hits)
+            return VoiceIntent.Transfer(PhraseParser.parse(removeSpans(text, hits)).amountMinor, from, to)
+        }
+
+        // 3. Сравнение месяцев
+        if (has("сравни", "compare")) {
+            val found = monthMentions(words, today)
+            val (a, b) = when (found.size) {
+                0 -> today.let { YearMonth.from(it).minusMonths(1) to YearMonth.from(it) }
+                1 -> found[0] to found[0].plusMonths(1)
+                else -> found[0] to found[1]
+            }
+            return VoiceIntent.CompareMonths(a, b)
+        }
+
+        // 4. Остаток бюджета
+        if (has("бюджет", "budget") && (hasQuestion || has("осталось", "left", "remain"))) {
+            return VoiceIntent.QueryBudgetLeft
+        }
+
+        // 5. Крупнейшие расходы
+        if (has("больш", "крупн", "biggest", "largest", "top", "самые") && has("расход", "трат", "expens", "spend", "purchas")) {
+            return VoiceIntent.QueryTopExpenses(period(text))
+        }
+
+        // 6. Сколько потрачено
+        if (has("сколько", "how") && has("потрат", "трат", "расход", "spent", "spend")) {
+            return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
+        }
+
+        // 7. Баланс: общий или конкретного счёта
+        if (hasQuestion && !has("потрат", "spent", "spend")) {
+            val account = AccountMatcher.summarize(hits)
+            return if (account == AccountMatch.NotMentioned) VoiceIntent.QueryTotalBalance
+            else VoiceIntent.QueryAccountBalance(account)
+        }
+
+        // 8. По умолчанию — новая операция
+        val withoutAccount = removeSpans(text, hits, stripPreposition = true)
+        val cleaned = withoutAccount.replace(addVerbs, " ").replace(fillerOn, " ")
+        val parsed = PhraseParser.parse(cleaned)
+        return VoiceIntent.AddTransaction(
+            type = parsed.type,
+            amountMinor = parsed.amountMinor,
+            note = parsed.note,
+            daysAgo = parsed.daysAgo,
+            account = AccountMatcher.summarize(hits),
+        )
+    }
+
+    private fun tokens(text: String) = text.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
+    private fun removeSpans(text: String, hits: List<AccountHit>, stripPreposition: Boolean = false): String {
+        val sb = StringBuilder(text)
+        for (h in hits.sortedByDescending { it.start }) {
+            var start = h.start
+            if (stripPreposition) {
+                prepositionBeforeAccount.find(text.substring(0, h.start))?.let { start = it.range.first }
+            }
+            sb.replace(start, h.end, " ")
+        }
+        return sb.toString()
+    }
+
+    /** «с наличных на Optima» -> (наличные, оптима). Направление по предлогам; иначе по порядку слов. */
+    private fun splitTransfer(text: String, hits: List<AccountHit>): Pair<AccountMatch, AccountMatch> {
+        val distinct = ArrayList<AccountHit>()
+        for (h in hits) if (distinct.none { it.accountId == h.accountId }) distinct += h
+        if (distinct.isEmpty()) return AccountMatch.NotMentioned to AccountMatch.NotMentioned
+        val fromWord = Regex("(?<![\\p{L}])(с|со|из|from)\\s*$")
+        val toWord = Regex("(?<![\\p{L}])(на|в|to|в)\\s*$")
+        fun role(h: AccountHit): Int {
+            val before = text.substring(0, h.start)
+            return when {
+                fromWord.containsMatchIn(before) -> -1
+                toWord.containsMatchIn(before) -> 1
+                else -> 0
+            }
+        }
+        if (distinct.size == 1) {
+            val h = distinct[0]
+            val m = AccountMatch.Found(h.accountId)
+            return when (role(h)) {
+                1 -> AccountMatch.NotMentioned to m
+                else -> if (role(h) == -1) m to AccountMatch.NotMentioned else AccountMatch.NotMentioned to AccountMatch.NotMentioned
+            }
+        }
+        if (distinct.size > 2) {
+            return AccountMatch.Ambiguous(distinct.map { it.accountId }) to AccountMatch.Ambiguous(distinct.map { it.accountId })
+        }
+        val a = distinct[0]
+        val b = distinct[1]
+        val (from, to) = when {
+            role(a) == 1 || role(b) == -1 -> b to a
+            else -> a to b
+        }
+        return AccountMatch.Found(from.accountId) to AccountMatch.Found(to.accountId)
+    }
+
+    private val periodWords = listOf(
+        "сегодня", "today", "недел", "week", "месяц", "month", "прошл", "last", "этот", "этом", "эту", "этой",
+        "this", "все", "всё", "время", "all", "time", "за", "в", "на", "for", "on", "in", "of", "the",
+    )
+    private val fillerWords = listOf(
+        "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "денег", "деньги", "how", "much",
+        "many", "did", "do", "i", "we", "spend", "spent", "money", "мои", "мой", "my", "у", "меня", "сейчас",
+    )
+
+    fun period(text: String): Period = when {
+        Regex("(?<![\\p{L}])(сегодня|today)(?![\\p{L}])").containsMatchIn(text) -> Period.TODAY
+        Regex("прошл\\p{L}*\\s+месяц|last\\s+month").containsMatchIn(text) -> Period.LAST_MONTH
+        Regex("недел|(?<![\\p{L}])week").containsMatchIn(text) -> Period.THIS_WEEK
+        Regex("все?\\s*врем|всё\\s*врем|all\\s+time|за\\s+вс[её](?![\\p{L}])").containsMatchIn(text) -> Period.ALL
+        else -> Period.THIS_MONTH
+    }
+
+    /** Слова, оставшиеся после служебных и «периодных», — это название категории («продукты»). */
+    private fun categoryPhrase(words: List<String>): String? {
+        val left = words.filter { w ->
+            w.length > 1 && periodWords.none { w == it || (it.length > 3 && w.startsWith(it)) } &&
+                fillerWords.none { w == it || (it.length > 3 && w.startsWith(it)) } &&
+                months.none { m -> m.any { w.startsWith(it) && it.length > 2 } } && !w.all { it.isDigit() }
+        }
+        return left.joinToString(" ").ifBlank { null }
+    }
+
+    /** Названия месяцев в порядке упоминания -> ближайший такой месяц, не позже текущего. */
+    private fun monthMentions(words: List<String>, today: LocalDate): List<YearMonth> {
+        val current = YearMonth.from(today)
+        val result = ArrayList<YearMonth>()
+        for (w in words) {
+            val idx = months.indexOfFirst { m -> m.any { stem -> if (stem == "ма") w == "май" || w == "мая" || w == "мае" else w.startsWith(stem) } }
+            if (idx < 0) continue
+            var ym = YearMonth.of(current.year, idx + 1)
+            if (ym.isAfter(current)) ym = ym.minusYears(1)
+            if (ym !in result) result += ym
+        }
+        return result
+    }
+}

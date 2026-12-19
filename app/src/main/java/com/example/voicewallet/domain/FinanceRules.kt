@@ -1,0 +1,41 @@
+package com.example.voicewallet.domain
+
+enum class FinanceError {
+    INVALID_AMOUNT,
+    SAME_ACCOUNT,
+    ACCOUNT_NOT_FOUND,
+    ACCOUNT_ARCHIVED,
+    BLANK_NAME,
+    DUPLICATE_NAME,
+    CATEGORY_NOT_FOUND,
+    CATEGORY_PROTECTED,
+    GOAL_NOT_FOUND,
+    INSUFFICIENT_FUNDS,
+    INSUFFICIENT_GOAL_FUNDS,
+}
+
+sealed interface OpResult<out T> {
+    data class Ok<T>(val value: T) : OpResult<T>
+    data class Err(val error: FinanceError) : OpResult<Nothing>
+}
+
+/** Проверки финансовых операций. Чистый Kotlin, без доступа к БД. */
+object FinanceRules {
+
+    /** null — перевод допустим. */
+    fun validateTransfer(
+        fromId: Long,
+        toId: Long,
+        amountMinor: Long,
+        fromArchived: Boolean,
+        toArchived: Boolean,
+    ): FinanceError? = when {
+        amountMinor <= 0 -> FinanceError.INVALID_AMOUNT
+        fromId == toId -> FinanceError.SAME_ACCOUNT
+        fromArchived || toArchived -> FinanceError.ACCOUNT_ARCHIVED
+        else -> null
+    }
+
+    /** Название счёта: без пробелов по краям, не пустое. */
+    fun normalizeName(raw: String): String? = raw.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
+}

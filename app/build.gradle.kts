@@ -15,6 +15,11 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Схемы Room (JSON) сохраняются в app/schemas — по ним проверяются миграции. Коммитить обязательно.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.example.voicewallet"
     compileSdk = 35
@@ -26,8 +31,10 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "ANTHROPIC_API_KEY", "\"${localProps.getProperty("anthropic.apiKey", "")}\"")
-        buildConfigField("String", "LLM_MODEL", "\"claude-haiku-5-5\"")
+        // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
+        // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
+        buildConfigField("String", "AI_PROXY_URL", "\"${localProps.getProperty("ai.proxyUrl", "")}\"")
+        buildConfigField("String", "AI_APP_TOKEN", "\"${localProps.getProperty("ai.appToken", "")}\"")
     }
 
     // Фиксированный ключ подписи, чтобы новые сборки ставились поверх старых.
@@ -54,6 +61,9 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
     buildFeatures {
         compose = true
@@ -82,4 +92,6 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.test.core)
 }

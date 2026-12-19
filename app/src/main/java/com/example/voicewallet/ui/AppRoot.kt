@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,17 +30,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -47,9 +57,11 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -79,11 +92,29 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Планшеты и широкие окна: боковая навигация и ограниченная ширина содержимого.
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val tabs = listOf(
+        Triple(Icons.Rounded.Home, R.string.tab_home, 0),
+        Triple(Icons.Rounded.History, R.string.tab_history, 1),
+        Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
+        Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
+        Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
+    )
+    // Перевод: null — диалог закрыт; иначе предвыбранный счёт-отправитель (внутри — id или null).
+    var transferFrom by remember { mutableStateOf<Long?>(null) }
+    var showTransfer by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
     val draft by vm.draft.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val catalog = remember(categories) { CategoryCatalog(categories) }
+    val catalogState by androidx.compose.runtime.rememberUpdatedState(catalog)
     val processing by vm.processing.collectAsStateWithLifecycle()
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
+    val reply by vm.reply.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
 
     val deletedMsg = stringResource(R.string.deleted)
     val undoLabel = stringResource(R.string.undo)
@@ -125,6 +156,23 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     )
                     if (result == SnackbarResult.ActionPerformed) vm.restore(event.tx)
                 }
+                UiEvent.Failure -> scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(context.getString(R.string.err_generic))
+                }
+                is UiEvent.BudgetWarning -> scope.launch {
+                    val name = catalogState.resolve(event.categoryId).let { it.customName
+                        ?: com.example.voicewallet.data.Category.fromKeyOrNull(it.id)?.let { c -> context.getString(c.label) }
+                        ?: it.id }
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(
+                        context.getString(
+                            if (event.level == com.example.voicewallet.domain.BudgetLevel.OVER) R.string.budget_over_warn else R.string.budget_warn,
+                            name, event.percent,
+                        ),
+                        duration = SnackbarDuration.Long,
+                    )
+                }
             }
         }
     }
@@ -140,70 +188,194 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_home)) },
+    CompositionLocalProvider(LocalCategories provides catalog) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            // Над «Сказать» на главной, чтобы сообщение не перекрывало кнопку.
+            snackbarHost = {
+                SnackbarHost(
+                    snackbar,
+                    modifier = Modifier.padding(bottom = if (tab == 0 && !busy) 72.dp else 0.dp),
                 )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Rounded.PieChart, contentDescription = null) },
-                    label = { Text(stringResource(R.string.tab_stats)) },
-                )
+            },
+            bottomBar = {
+                if (!wide) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        tabs.forEach { (icon, label, index) ->
+                            NavigationBarItem(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(stringResource(label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
+                            )
+                        }
+                    }
+                }
+            },
+            floatingActionButton = {
+                if (tab == 0 && !busy) {
+                    ExtendedFloatingActionButton(
+                        text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
+                        icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
+                        onClick = ::onMicClick,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = CircleShape,
+                    )
+                }
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize()) {
+            if (wide) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = padding.calculateTopPadding()),
+                ) {
+                    tabs.forEach { (icon, label, index) ->
+                        NavigationRailItem(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(stringResource(label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
+                        )
+                    }
+                }
             }
-        },
-        floatingActionButton = {
-            if (tab == 0 && !busy) {
-                ExtendedFloatingActionButton(
-                    text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
-                    icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
-                    onClick = ::onMicClick,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(20.dp),
-                )
-            }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize()) {
-            when (tab) {
-                0 -> HomeScreen(vm, padding)
-                else -> StatsScreen(vm, padding)
-            }
+            // Ширина NavigationRail по умолчанию — 80dp.
+            Box(Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) {
+                when (tab) {
+                    0 -> HomeScreen(
+                        vm = vm,
+                        padding = padding,
+                        onOpenHistory = { tab = 1 },
+                        onOpenAccounts = { tab = 3 },
+                        onTransfer = { transferFrom = null; showTransfer = true },
+                    )
+                    1 -> HistoryScreen(vm, padding)
+                    2 -> StatsScreen(vm, padding)
+                    3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
+                    else -> SettingsScreen(vm, padding)
+                }
 
-            AnimatedVisibility(
-                visible = tab == 0 && busy,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-                enter = slideInVertically { it } + fadeIn(),
-                exit = slideOutVertically { it } + fadeOut(),
-            ) {
-                VoicePanel(
-                    partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
-                    processing = processing,
-                    onStop = vm::stopListening,
-                )
+                AnimatedVisibility(
+                    visible = tab == 0 && !busy && reply != null,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    ReplyCard(text = reply?.text.orEmpty(), onDismiss = vm::dismissReply)
+                }
+
+                AnimatedVisibility(
+                    visible = tab == 0 && busy,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    VoicePanel(
+                        partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
+                        processing = processing,
+                        onStop = vm::stopListening,
+                    )
+                }
+            }
+            }
             }
         }
-    }
 
-    draft?.let { d ->
-        DraftSheet(
-            draft = d,
-            onChange = vm::updateDraft,
-            onTypeChange = vm::setDraftType,
-            onSave = vm::confirmDraft,
-            onCancel = vm::dismissDraft,
-            onDelete = if (d.id != 0L) vm::deleteDraft else null,
-        )
+        val activeAccounts = accounts.filter { !it.account.isArchived }
+        if (showTransfer && activeAccounts.size >= 2) {
+            TransferDialog(
+                accounts = activeAccounts,
+                preselectedFromId = transferFrom,
+                onDismiss = { showTransfer = false },
+                onConfirm = { from, to, amount, note ->
+                    vm.transfer(from, to, amount, note)
+                    showTransfer = false
+                },
+            )
+        }
+
+        // Голосовые переводы и корректировки: помощник ничего не выполняет сам, только открывает диалог.
+        when (val p = pending) {
+            is PendingAction.Transfer -> if (activeAccounts.size >= 2) {
+                TransferDialog(
+                    accounts = activeAccounts,
+                    preselectedFromId = p.fromId,
+                    preselectedToId = p.toId,
+                    initialAmountMinor = p.amountMinor,
+                    requireExplicit = true,
+                    onDismiss = vm::clearPending,
+                    onConfirm = { from, to, amount, note ->
+                        vm.transfer(from, to, amount, note)
+                        vm.clearPending()
+                    },
+                )
+            }
+            is PendingAction.Adjust -> activeAccounts.firstOrNull { it.account.id == p.accountId }?.let { item ->
+                AdjustBalanceDialog(
+                    item = item,
+                    initialNewBalanceMinor = p.newBalanceMinor,
+                    onDismiss = vm::clearPending,
+                    onConfirm = { newBalance, reason ->
+                        vm.adjustBalance(item.account.id, newBalance, reason)
+                        vm.clearPending()
+                    },
+                )
+            }
+            null -> Unit
+        }
+
+        draft?.let { d ->
+            DraftSheet(
+                draft = d,
+                accounts = accounts,
+                onChange = vm::updateDraft,
+                onTypeChange = vm::setDraftType,
+                onSave = vm::confirmDraft,
+                onCancel = vm::dismissDraft,
+                onDelete = if (d.id != 0L) vm::deleteDraft else null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReplyCard(text: String, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.secondaryContainer,
+        tonalElevation = 4.dp,
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = cs.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+            }
+        }
     }
 }
 
