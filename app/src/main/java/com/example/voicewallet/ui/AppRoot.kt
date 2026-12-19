@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +46,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -67,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -86,6 +91,15 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Планшеты и широкие окна: боковая навигация и ограниченная ширина содержимого.
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val tabs = listOf(
+        Triple(Icons.Rounded.Home, R.string.tab_home, 0),
+        Triple(Icons.Rounded.History, R.string.tab_history, 1),
+        Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
+        Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
+        Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
+    )
     // Перевод: null — диалог закрыт; иначе предвыбранный счёт-отправитель (внутри — id или null).
     var transferFrom by remember { mutableStateOf<Long?>(null) }
     var showTransfer by remember { mutableStateOf(false) }
@@ -174,20 +188,16 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    listOf(
-                        Triple(Icons.Rounded.Home, R.string.tab_home, 0),
-                        Triple(Icons.Rounded.History, R.string.tab_history, 1),
-                        Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
-                        Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
-                        Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
-                    ).forEach { (icon, label, index) ->
-                        NavigationBarItem(
-                            selected = tab == index,
-                            onClick = { tab = index },
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(stringResource(label), maxLines = 1) },
-                        )
+                if (!wide) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        tabs.forEach { (icon, label, index) ->
+                            NavigationBarItem(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { Text(stringResource(label), maxLines = 1) },
+                            )
+                        }
                     }
                 }
             },
@@ -204,7 +214,24 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
             },
         ) { padding ->
-            Box(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
+            if (wide) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                ) {
+                    tabs.forEach { (icon, label, index) ->
+                        NavigationRailItem(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(stringResource(label), maxLines = 1) },
+                        )
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) {
                 when (tab) {
                     0 -> HomeScreen(
                         vm = vm,
@@ -244,6 +271,9 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                         onStop = vm::stopListening,
                     )
                 }
+            }
+            }
+            }
             }
         }
 
