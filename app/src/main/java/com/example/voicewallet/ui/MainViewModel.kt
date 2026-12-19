@@ -5,13 +5,24 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
+import com.example.voicewallet.R
+import com.example.voicewallet.domain.AccountAliases
+import com.example.voicewallet.domain.AccountMatch
+import com.example.voicewallet.domain.AccountRef
 import com.example.voicewallet.domain.BalanceCalculator
+import com.example.voicewallet.domain.CategoryMatcher
+import com.example.voicewallet.domain.IntentParser
+import com.example.voicewallet.domain.Period
+import com.example.voicewallet.domain.QueryEngine
+import com.example.voicewallet.domain.VoiceIntent
+import com.example.voicewallet.voice.Speaker
 import com.example.voicewallet.domain.CategoryGuess
 import com.example.voicewallet.domain.DatePreset
 import com.example.voicewallet.domain.TxFilter
@@ -31,12 +42,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Locale
 
@@ -49,7 +62,7 @@ data class Draft(
     val amount: String = "",
     val note: String = "",
     val categoryKey: String = Category.OTHER_EXPENSE.key,
-    /** 0 — счёт не выбран; при сохранении подставится первый активный счёт. */
+    /** 0 — счёт не выбран; сохранить без выбора счёта нельзя. */
     val accountId: Long = 0,
     val source: TxSource = TxSource.MANUAL,
     val timestamp: Long = System.currentTimeMillis(),
@@ -59,6 +72,15 @@ data class Draft(
 
 data class Summary(val income: Long = 0, val expense: Long = 0) {
     val balance: Long get() = income - expense
+}
+
+/** Ответ помощника на вопрос или уточнение; показывается карточкой и, по настройке, озвучивается. */
+data class AssistantReply(val text: String)
+
+/** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
+sealed interface PendingAction {
+    data class Transfer(val fromId: Long?, val toId: Long?, val amountMinor: Long?) : PendingAction
+    data class Adjust(val accountId: Long, val newBalanceMinor: Long?) : PendingAction
 }
 
 sealed interface UiEvent {
@@ -73,6 +95,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val categoryRepo = container.categoryRepository
 
     val voice = VoiceRecognizer(app)
+    private val speaker = Speaker(app)
+    private val settings = container.settings
 
     val transactions: StateFlow<List<TransactionEntity>> = repo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -220,7 +244,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val processing: StateFlow<Boolean> = _processing.asStateFlow()
 
     private val _lang = MutableStateFlow(
-        if (Locale.getDefault().language == "ru") VoiceLang.RU else VoiceLang.EN
+        when (Locale.getDefault().language) {
+            "ru", "ky" -> VoiceLang.RU // в Кыргызстане голосом чаще говорят по-русски; разбор команд знает только ru и en
+            else -> VoiceLang.EN
+        }
     )
     val lang: StateFlow<VoiceLang> = _lang.asStateFlow()
 
@@ -237,28 +264,204 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lang.value = value
     }
 
-    fun startListening() = voice.start(_lang.value)
+    fun startListening() {
+        resetAssistant()
+        voice.start(_lang.value)
+    }
 
     fun stopListening() = voice.stopListening()
 
-    /** Разбирает фразу (голосовую или из примера) и открывает форму подтверждения. */
+    // ---- помощник ----
+
+    private val _reply = MutableStateFlow<AssistantReply?>(null)
+    val reply: StateFlow<AssistantReply?> = _reply.asStateFlow()
+
+    private val _pending = MutableStateFlow<PendingAction?>(null)
+    val pending: StateFlow<PendingAction?> = _pending.asStateFlow()
+
+    private val _voiceReplies = MutableStateFlow(settings.voiceReplies)
+    val voiceReplies: StateFlow<Boolean> = _voiceReplies.asStateFlow()
+
+    fun setVoiceReplies(on: Boolean) {
+        settings.voiceReplies = on
+        _voiceReplies.value = on
+        if (!on) speaker.stop()
+    }
+
+    fun dismissReply() {
+        _reply.value = null
+        speaker.stop()
+    }
+
+    fun clearPending() {
+        _pending.value = null
+    }
+
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
+    private fun accountName(a: AccountEntity): String = a.customName ?: when (a.systemKey) {
+        "cash" -> str(R.string.acct_cash)
+        "simbank" -> str(R.string.acct_simbank)
+        "optima" -> str(R.string.acct_optima)
+        "mbank" -> str(R.string.acct_mbank)
+        else -> str(R.string.account)
+    }
+
+    private fun speechLocale(): Locale = when (_lang.value) {
+        VoiceLang.RU -> Locale("ru", "RU")
+        VoiceLang.EN -> Locale.US
+    }
+
+    private fun say(text: String, source: TxSource) {
+        _reply.value = AssistantReply(text)
+        if (source == TxSource.VOICE && settings.voiceReplies) speaker.speak(text, speechLocale())
+    }
+
+    private fun periodPhrase(p: Period): String = str(
+        when (p) {
+            Period.TODAY -> R.string.phrase_today
+            Period.THIS_WEEK -> R.string.phrase_week
+            Period.THIS_MONTH -> R.string.phrase_month
+            Period.LAST_MONTH -> R.string.phrase_last_month
+            Period.ALL -> R.string.phrase_all
+        }
+    )
+
+    /**
+     * Разбирает фразу (голосовую или из примера) в намерение и выполняет его.
+     * Разбор только локальный и работает без интернета. Приложение проверяет намерение и
+     * не сохраняет денежные операции без подтверждения пользователем.
+     */
     fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
         viewModelScope.launch {
             _processing.value = true
-            val parsed = PhraseParser.parse(text)
-            val note = parsed.note.ifBlank { text }
-            val guess = container.categorizer.categorize(note, parsed.type)
-            _draft.value = Draft(
-                type = parsed.type,
-                amount = parsed.amountMinor?.let { Money.plain(it) }.orEmpty(),
-                note = note,
-                categoryKey = guess.category.key,
-                accountId = accountRepo.defaultAccountId() ?: 0,
-                source = source,
-                timestamp = System.currentTimeMillis() - parsed.daysAgo * DAY_MS,
-                autoSource = guess.source,
-            )
-            _processing.value = false
+            try {
+                handle(text, source)
+            } finally {
+                _processing.value = false
+            }
+        }
+    }
+
+    private suspend fun handle(text: String, source: TxSource) {
+        val all = accountRepo.observeBalances().first()
+        val active = all.filter { !it.account.isArchived }
+        val refs = active.map { AccountRef(it.account.id, AccountAliases.forSystemKey(it.account.systemKey) + listOfNotNull(it.account.customName?.lowercase())) }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        val intent = IntentParser.parse(text, refs, today)
+        fun nameOf(id: Long) = active.firstOrNull { it.account.id == id }?.let { accountName(it.account) }.orEmpty()
+        fun namesOf(ids: List<Long>) = ids.joinToString(", ") { nameOf(it) }
+
+        when (intent) {
+            is VoiceIntent.AddTransaction -> {
+                val accountId = when (val m = intent.account) {
+                    is AccountMatch.Found -> m.id
+                    AccountMatch.NotMentioned -> active.singleOrNull()?.account?.id ?: 0L
+                    is AccountMatch.Ambiguous -> 0L
+                }
+                if (accountId == 0L) {
+                    val m = intent.account
+                    say(
+                        if (m is AccountMatch.Ambiguous) str(R.string.ask_account_ambiguous, namesOf(m.ids)) else str(R.string.ask_account),
+                        source,
+                    )
+                }
+                val note = intent.note.ifBlank { text }
+                val guess = container.categorizer.categorize(note, intent.type)
+                _draft.value = Draft(
+                    type = intent.type,
+                    amount = intent.amountMinor?.let { Money.plain(it) }.orEmpty(),
+                    note = note,
+                    categoryKey = guess.category.key,
+                    accountId = accountId,
+                    source = source,
+                    timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
+                    autoSource = guess.source,
+                )
+            }
+
+            is VoiceIntent.Transfer -> {
+                if (active.size < 2) {
+                    say(str(R.string.ans_need_two_accounts), source)
+                } else {
+                    val from = (intent.from as? AccountMatch.Found)?.id
+                    val to = (intent.to as? AccountMatch.Found)?.id
+                    if (from == null || to == null) say(str(R.string.ask_transfer_accounts), source)
+                    _pending.value = PendingAction.Transfer(from, to, intent.amountMinor)
+                }
+            }
+
+            is VoiceIntent.AdjustBalance -> when (val m = intent.account) {
+                is AccountMatch.Found -> _pending.value = PendingAction.Adjust(m.id, intent.newBalanceMinor)
+                is AccountMatch.Ambiguous -> say(str(R.string.ask_adjust_account_ambiguous, namesOf(m.ids)), source)
+                AccountMatch.NotMentioned -> say(str(R.string.ask_adjust_account), source)
+            }
+
+            VoiceIntent.QueryTotalBalance -> {
+                val total = active.sumOf { it.balanceMinor }
+                val parts = active.joinToString(", ") { "${accountName(it.account)} — ${Money.format(it.balanceMinor)}" }
+                say(str(R.string.ans_total, Money.format(total), parts), source)
+            }
+
+            is VoiceIntent.QueryAccountBalance -> when (val m = intent.account) {
+                is AccountMatch.Found -> {
+                    val item = active.first { it.account.id == m.id }
+                    say(str(R.string.ans_account, accountName(item.account), Money.format(item.balanceMinor)), source)
+                }
+                is AccountMatch.Ambiguous -> say(str(R.string.ask_account_ambiguous, namesOf(m.ids)), source)
+                AccountMatch.NotMentioned -> say(str(R.string.ask_account), source)
+            }
+
+            is VoiceIntent.QuerySpent -> {
+                val txs = repo.observeAll().first()
+                val phrase = intent.categoryText
+                if (phrase == null) {
+                    say(str(R.string.ans_spent, periodPhrase(intent.period), Money.format(QueryEngine.spent(txs, intent.period, today, zone))), source)
+                } else {
+                    val names = categories.value.filter { it.type == TxType.EXPENSE }.associate { it.id to categoryName(it.id) }
+                    val keys = CategoryMatcher.match(phrase, names)
+                    if (keys.isEmpty()) {
+                        say(str(R.string.ans_no_category, phrase), source)
+                    } else {
+                        val label = keys.joinToString(", ") { names.getValue(it) }
+                        val sum = QueryEngine.spent(txs, intent.period, today, zone, keys)
+                        say(str(R.string.ans_spent_cat, label, periodPhrase(intent.period), Money.format(sum)), source)
+                    }
+                }
+            }
+
+            is VoiceIntent.QueryTopExpenses -> {
+                val top = QueryEngine.topExpenses(repo.observeAll().first(), intent.period, today, zone)
+                if (top.isEmpty()) {
+                    say(str(R.string.ans_none_expenses, periodPhrase(intent.period)), source)
+                } else {
+                    val lines = top.joinToString("\n") { tx ->
+                        "• ${Money.format(tx.amountMinor)} — ${tx.note.ifBlank { categoryName(tx.categoryKey) }}"
+                    }
+                    say(str(R.string.ans_top, periodPhrase(intent.period), lines), source)
+                }
+            }
+
+            is VoiceIntent.CompareMonths -> {
+                val txs = repo.observeAll().first()
+                val a = QueryEngine.monthExpense(txs, intent.first, zone)
+                val b = QueryEngine.monthExpense(txs, intent.second, zone)
+                val loc = speechLocale()
+                val n1 = intent.first.month.getDisplayName(TextStyle.FULL_STANDALONE, loc)
+                val n2 = intent.second.month.getDisplayName(TextStyle.FULL_STANDALONE, loc)
+                say(
+                    when {
+                        a > b -> str(R.string.ans_compare_more, n1, Money.format(a), n2, Money.format(b), Money.format(a - b))
+                        a < b -> str(R.string.ans_compare_less, n1, Money.format(a), n2, Money.format(b), Money.format(b - a))
+                        else -> str(R.string.ans_compare_same, n1, Money.format(a), n2, Money.format(b))
+                    },
+                    source,
+                )
+            }
+
+            VoiceIntent.QueryBudgetLeft -> say(str(R.string.ans_budget_none), source)
+            VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
         }
     }
 
@@ -300,11 +503,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _draft.value = null
     }
 
+    /** Новая команда: прерываем озвучку и убираем прошлый ответ. */
+    private fun resetAssistant() {
+        speaker.stop()
+        _reply.value = null
+    }
+
     fun confirmDraft() {
         val d = _draft.value ?: return
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
+        // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
+        val accountId = d.accountId.takeIf { it != 0L } ?: return
         viewModelScope.launch {
-            val accountId = d.accountId.takeIf { it != 0L } ?: accountRepo.defaultAccountId() ?: return@launch
             repo.save(
                 TransactionEntity(
                     id = d.id,
@@ -343,6 +553,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         voice.destroy()
+        speaker.shutdown()
     }
 
     private fun startOfMonth(): Long = Calendar.getInstance().apply {

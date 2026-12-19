@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Settings
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -95,6 +97,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val catalog = remember(categories) { CategoryCatalog(categories) }
     val processing by vm.processing.collectAsStateWithLifecycle()
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
+    val reply by vm.reply.collectAsStateWithLifecycle()
+    val pending by vm.pending.collectAsStateWithLifecycle()
 
     val deletedMsg = stringResource(R.string.deleted)
     val undoLabel = stringResource(R.string.undo)
@@ -202,6 +206,17 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
 
                 AnimatedVisibility(
+                    visible = tab == 0 && !busy && reply != null,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    ReplyCard(text = reply?.text.orEmpty(), onDismiss = vm::dismissReply)
+                }
+
+                AnimatedVisibility(
                     visible = tab == 0 && busy,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -231,6 +246,36 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             )
         }
 
+        // Голосовые переводы и корректировки: помощник ничего не выполняет сам, только открывает диалог.
+        when (val p = pending) {
+            is PendingAction.Transfer -> if (activeAccounts.size >= 2) {
+                TransferDialog(
+                    accounts = activeAccounts,
+                    preselectedFromId = p.fromId,
+                    preselectedToId = p.toId,
+                    initialAmountMinor = p.amountMinor,
+                    requireExplicit = true,
+                    onDismiss = vm::clearPending,
+                    onConfirm = { from, to, amount, note ->
+                        vm.transfer(from, to, amount, note)
+                        vm.clearPending()
+                    },
+                )
+            }
+            is PendingAction.Adjust -> activeAccounts.firstOrNull { it.account.id == p.accountId }?.let { item ->
+                AdjustBalanceDialog(
+                    item = item,
+                    initialNewBalanceMinor = p.newBalanceMinor,
+                    onDismiss = vm::clearPending,
+                    onConfirm = { newBalance, reason ->
+                        vm.adjustBalance(item.account.id, newBalance, reason)
+                        vm.clearPending()
+                    },
+                )
+            }
+            null -> Unit
+        }
+
         draft?.let { d ->
             DraftSheet(
                 draft = d,
@@ -241,6 +286,33 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 onCancel = vm::dismissDraft,
                 onDelete = if (d.id != 0L) vm::deleteDraft else null,
             )
+        }
+    }
+}
+
+@Composable
+private fun ReplyCard(text: String, onDismiss: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.secondaryContainer,
+        tonalElevation = 4.dp,
+        shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = cs.onSecondaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+            }
         }
     }
 }

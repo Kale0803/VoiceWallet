@@ -62,8 +62,10 @@ fun AdjustBalanceDialog(
     item: AccountBalance,
     onDismiss: () -> Unit,
     onConfirm: (newBalanceMinor: Long, reason: String?) -> Unit,
+    /** Сумма, названная голосом; пользователь всё равно подтверждает или правит её. */
+    initialNewBalanceMinor: Long? = null,
 ) {
-    var text by remember { mutableStateOf(Money.plain(item.balanceMinor)) }
+    var text by remember { mutableStateOf(Money.plain(initialNewBalanceMinor ?: item.balanceMinor)) }
     var reason by remember { mutableStateOf("") }
     val parsed = Money.toMinor(text)
 
@@ -96,7 +98,10 @@ fun AdjustBalanceDialog(
     )
 }
 
-/** Перевод между своими счетами. Кнопка активна только для допустимого перевода. */
+/**
+ * Перевод между своими счетами. Кнопка активна только для допустимого перевода.
+ * При [requireExplicit] (команда голосом) счета не подставляются сами: пользователь выбирает их сам.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TransferDialog(
@@ -104,15 +109,23 @@ fun TransferDialog(
     preselectedFromId: Long?,
     onDismiss: () -> Unit,
     onConfirm: (fromId: Long, toId: Long, amountMinor: Long, note: String) -> Unit,
+    preselectedToId: Long? = null,
+    initialAmountMinor: Long? = null,
+    requireExplicit: Boolean = false,
 ) {
-    val first = preselectedFromId?.takeIf { id -> accounts.any { it.account.id == id } }
-        ?: accounts.first().account.id
-    var from by remember { mutableStateOf(first) }
-    var to by remember { mutableStateOf(accounts.first { it.account.id != first }.account.id) }
-    var amount by remember { mutableStateOf("") }
+    fun exists(id: Long?) = id != null && accounts.any { it.account.id == id }
+    val startFrom = preselectedFromId?.takeIf { exists(it) }
+        ?: if (requireExplicit) null else accounts.first().account.id
+    val startTo = preselectedToId?.takeIf { exists(it) && it != startFrom }
+        ?: if (requireExplicit || startFrom == null) null else accounts.first { it.account.id != startFrom }.account.id
+
+    var from by remember { mutableStateOf(startFrom) }
+    var to by remember { mutableStateOf(startTo) }
+    var amount by remember { mutableStateOf(initialAmountMinor?.let { Money.plain(it) }.orEmpty()) }
     var note by remember { mutableStateOf("") }
     val minor = Money.toMinor(amount) ?: 0L
-    val valid = FinanceRules.validateTransfer(from, to, minor, fromArchived = false, toArchived = false) == null
+    val valid = from != null && to != null &&
+        FinanceRules.validateTransfer(from!!, to!!, minor, fromArchived = false, toArchived = false) == null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -126,7 +139,7 @@ fun TransferDialog(
                             selected = from == a.account.id,
                             onClick = {
                                 from = a.account.id
-                                if (to == from) to = accounts.first { it.account.id != from }.account.id
+                                if (to == from) to = null
                             },
                             label = { Text(a.account.displayName()) },
                         )
@@ -153,7 +166,7 @@ fun TransferDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(from, to, minor, note) }, enabled = valid) {
+            TextButton(onClick = { onConfirm(from!!, to!!, minor, note) }, enabled = valid) {
                 Text(stringResource(R.string.confirm))
             }
         },

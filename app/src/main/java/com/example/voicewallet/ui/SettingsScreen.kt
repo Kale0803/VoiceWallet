@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +29,7 @@ import com.example.voicewallet.R
 @Composable
 fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
     val lang by vm.lang.collectAsStateWithLifecycle()
+    val voiceReplies by vm.voiceReplies.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
     var showCategories by remember { mutableStateOf(false) }
     if (showCategories) CategoriesSheet(vm, onDismiss = { showCategories = false })
@@ -47,6 +49,14 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
 
         SettingRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
+        SettingRow(stringResource(R.string.voice_replies)) {
+            Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies)
+        }
+        Text(
+            stringResource(R.string.voice_replies_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
         SettingRow(stringResource(R.string.categories_title)) {
             TextButton(onClick = { showCategories = true }) { Text(stringResource(R.string.edit_category)) }
         }

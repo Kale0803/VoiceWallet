@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.voicewallet.data.AccountRepository
 import com.example.voicewallet.data.AppDatabase
+import com.example.voicewallet.data.AppSettings
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.HybridCategorizer
@@ -21,6 +22,7 @@ class AppContainer(context: Context) {
     val repository = TransactionRepository(db.transactionDao())
     val accountRepository = AccountRepository(db)
     val categoryRepository = CategoryRepository(db)
+    val settings = AppSettings(context)
 
     val categorizer = HybridCategorizer(
         rules = RuleCategorizer(),

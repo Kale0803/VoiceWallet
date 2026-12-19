@@ -173,7 +173,7 @@ fun DraftSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val selectedId = draft.accountId.takeIf { it != 0L } ?: accounts.firstOrNull { !it.account.isArchived }?.account?.id
+                val selectedId = draft.accountId.takeIf { it != 0L }
                 accounts
                     .filter { !it.account.isArchived || it.account.id == draft.accountId }
                     .forEach { item ->
@@ -183,6 +183,14 @@ fun DraftSheet(
                             label = { Text(item.account.displayName()) },
                         )
                     }
+            }
+
+            if (draft.accountId == 0L) {
+                Text(
+                    stringResource(R.string.choose_account),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.error,
+                )
             }
 
             // Дата
@@ -242,7 +250,7 @@ fun DraftSheet(
 
             Button(
                 onClick = onSave,
-                enabled = amountValid,
+                enabled = amountValid && draft.accountId != 0L,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
