@@ -191,7 +191,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
 
     val accountList by vm.accounts.collectAsStateWithLifecycle()
-    val accountNames = remember(accountList) { accountList.associate { it.account.id to it.account.displayName() } }
+    val accountNames = accountList.associate { it.account.id to it.account.displayName() }
     CompositionLocalProvider(LocalCategories provides catalog, LocalAccountNames provides accountNames) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
