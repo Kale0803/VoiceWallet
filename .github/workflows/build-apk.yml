@@ -38,6 +38,19 @@ jobs:
             grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"
           done
 
+      # Скриншоты настоящих экранов (ScreenshotTest) кладём в отдельную ветку, чтобы их можно было посмотреть.
+      - name: Publish screenshots
+        if: always() && github.event_name == 'push' && hashFiles('app/build/screenshots/*.png') != ''
+        run: |
+          d=$(mktemp -d)
+          cp app/build/screenshots/*.png "$d"/
+          echo "commit ${{ github.sha }}" > "$d/COMMIT.txt"
+          cd "$d"
+          git init -q -b ci-screenshots
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A; git commit -qm "screenshots for ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --no-daemon
 

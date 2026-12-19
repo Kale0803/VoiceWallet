@@ -1,0 +1,80 @@
+package com.example.voicewallet.ui
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.example.voicewallet.MainActivity
+import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Рисует настоящие экраны приложения (настоящая Room, настоящий AppRoot) в PNG для визуальной проверки.
+ * Без эмулятора: Robolectric с нативной графикой. Картинки: app/build/screenshots/.
+ * Тест не сравнивает пиксели, он падает только если экран не удалось открыть или нарисовать.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val out = File("build/screenshots").apply { mkdirs() }
+
+    private fun shot(name: String) {
+        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
+        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun seed() {
+        val app = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+        val repo = app.container.repository
+        val now = System.currentTimeMillis()
+        val h = 3_600_000L
+        // счета из сидов: 1 Наличные, 2 Simbank, 3 Optima, 4 MBank
+        val rows = listOf(
+            Triple(TxType.INCOME, 14_500_00L, "salary" to 1L),
+            Triple(TxType.INCOME, 42_250_00L, "salary" to 2L),
+            Triple(TxType.INCOME, 38_000_00L, "salary" to 3L),
+            Triple(TxType.INCOME, 31_450_00L, "salary" to 4L),
+        ).map { (t, a, c) -> TransactionEntity(type = t, amountMinor = a, categoryKey = c.first, note = "Остаток", timestamp = now - 40 * 24 * h, accountId = c.second) }
+        val recent = listOf(
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 250_00, categoryKey = "food", note = "Кофе", timestamp = now - 1 * h, accountId = 2),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 1_450_00, categoryKey = "shopping", note = "Продукты", timestamp = now - 3 * h, accountId = 4),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 180_00, categoryKey = "transport", note = "Такси", timestamp = now - 26 * h, accountId = 1),
+            TransactionEntity(type = TxType.INCOME, amountMinor = 50_000_00, categoryKey = "salary", note = "Зарплата", timestamp = now - 28 * h, accountId = 3),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 7_800_00, categoryKey = "transport", note = "Бензин", timestamp = now - 50 * h, accountId = 2),
+        )
+        runBlocking { (rows + recent).forEach { repo.save(it) } }
+    }
+
+    @Test fun screens() {
+        seed()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+        shot("1-home")
+        rule.onNodeWithText("История").performClick()
+        shot("2-history")
+        rule.onNodeWithText("Отчёты").performClick()
+        shot("3-stats")
+        rule.onNodeWithText("Счета").performClick()
+        shot("4-accounts")
+        rule.onNodeWithText("Ещё").performClick()
+        shot("5-settings")
+    }
+}
