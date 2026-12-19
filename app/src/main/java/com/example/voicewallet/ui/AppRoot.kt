@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
@@ -188,14 +190,16 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
 
-    CompositionLocalProvider(LocalCategories provides catalog) {
+    val accountList by vm.accounts.collectAsStateWithLifecycle()
+    val accountNames = remember(accountList) { accountList.associate { it.account.id to it.account.displayName() } }
+    CompositionLocalProvider(LocalCategories provides catalog, LocalAccountNames provides accountNames) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             // Над «Сказать» на главной, чтобы сообщение не перекрывало кнопку.
             snackbarHost = {
                 SnackbarHost(
                     snackbar,
-                    modifier = Modifier.padding(bottom = if (tab == 0 && !busy) 72.dp else 0.dp),
+                    modifier = Modifier.padding(bottom = if ((tab == 0 || tab == 1) && !busy) 72.dp else 0.dp),
                 )
             },
             bottomBar = {
@@ -219,16 +223,43 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     }
                 }
             },
+            floatingActionButtonPosition = if (tab == 1) FabPosition.End else FabPosition.Center,
             floatingActionButton = {
-                if (tab == 0 && !busy) {
-                    ExtendedFloatingActionButton(
-                        text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
-                        icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
-                        onClick = ::onMicClick,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = CircleShape,
-                    )
+                if ((tab == 0 || tab == 1) && !busy) {
+                    val fab: @Composable () -> Unit = {
+                        ExtendedFloatingActionButton(
+                            text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
+                            icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
+                            onClick = ::onMicClick,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shape = CircleShape,
+                        )
+                    }
+                    if (tab == 1) {
+                        // На «Истории» подсказка стоит слева от кнопки, а не поверх списка.
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.try_hint),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(CircleShape)
+                                    .appCard(CircleShape)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            fab()
+                        }
+                    } else {
+                        fab()
+                    }
                 }
             },
         ) { padding ->

@@ -230,4 +230,5 @@
     <string name="section_voice_ai">Voice &amp; AI</string>
     <string name="section_finance">Finance</string>
     <string name="section_about">About</string>
+    <string name="try_hint">Try: «coffee 250» · «taxi 120»</string>
 </resources>

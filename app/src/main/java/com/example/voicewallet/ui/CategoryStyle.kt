@@ -122,3 +122,6 @@ fun CategoryIcon(category: CategoryEntity, modifier: Modifier = Modifier, size: 
         Icon(style.icon, contentDescription = null, tint = style.color, modifier = Modifier.size(size * 0.5f))
     }
 }
+
+/** Названия активных и архивных счетов по id, для подписи «Категория · Счёт» в строках операций. */
+val LocalAccountNames = staticCompositionLocalOf<Map<Long, String>> { emptyMap() }
