@@ -191,7 +191,13 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     CompositionLocalProvider(LocalCategories provides catalog) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbar) },
+            // Над «Сказать» на главной, чтобы сообщение не перекрывало кнопку.
+            snackbarHost = {
+                SnackbarHost(
+                    snackbar,
+                    modifier = Modifier.padding(bottom = if (tab == 0 && !busy) 72.dp else 0.dp),
+                )
+            },
             bottomBar = {
                 if (!wide) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
@@ -221,7 +227,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                         onClick = ::onMicClick,
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
-                        shape = RoundedCornerShape(20.dp),
+                        shape = CircleShape,
                     )
                 }
             },

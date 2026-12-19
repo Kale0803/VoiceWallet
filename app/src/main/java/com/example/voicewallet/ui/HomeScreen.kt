@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,7 +30,9 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
@@ -95,7 +98,7 @@ fun HomeScreen(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 120.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") {
             Text(
@@ -134,6 +137,16 @@ fun HomeScreen(
             }
         }
 
+        if (txs.isNotEmpty()) {
+            item(key = "voice-hint") {
+                Text(
+                    stringResource(R.string.say_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         if (monthStats.items.isNotEmpty()) {
             item(key = "stats") { QuickStats(monthStats, expense = summary.expense) }
         }
@@ -154,13 +167,8 @@ fun HomeScreen(
         if (txs.isEmpty()) {
             item(key = "empty") { EmptyState(onExample = { vm.submitPhrase(it) }) }
         } else {
-            items(recent, key = { it.id }) { tx ->
-                SwipeRow(
-                    tx = tx,
-                    onClick = { vm.edit(tx) },
-                    onDelete = { vm.delete(tx) },
-                    modifier = Modifier.animateItem(),
-                )
+            item(key = "recent") {
+                DayCard(null, recent, onClick = { vm.edit(it) }, onDelete = { vm.delete(it) })
             }
         }
     }
@@ -176,24 +184,24 @@ private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expe
             .replaceFirstChar { it.titlecase(locale) }
     }
 
+    val cs = MaterialTheme.colorScheme
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF047857))))
-            .padding(24.dp),
+            .appCard(RoundedCornerShape(24.dp))
+            .padding(20.dp),
     ) {
         Column {
             Text(
                 stringResource(R.string.total_balance),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = cs.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
             AnimatedMoney(
                 minor = total,
                 style = MaterialTheme.typography.displaySmall,
-                color = Color.White,
+                color = cs.onSurface,
                 suffix = " $currency",
             )
             Spacer(Modifier.height(6.dp))
@@ -201,26 +209,28 @@ private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expe
                 "${stringResource(R.string.cash_label)} ${Money.format(cash)} · " +
                     "${stringResource(R.string.banks_label)} ${Money.format(banks)}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = cs.onSurfaceVariant,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 monthName,
                 style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = cs.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatPill(
-                    icon = { Icon(Icons.Rounded.ArrowDownward, null, tint = Color.White, modifier = Modifier.size(16.dp)) },
+                    icon = { Icon(Icons.Rounded.ArrowDownward, null, tint = cs.primary, modifier = Modifier.size(16.dp)) },
                     label = stringResource(R.string.income),
                     value = "+${Money.format(income)}",
+                    accent = cs.primary,
                     modifier = Modifier.weight(1f),
                 )
                 StatPill(
-                    icon = { Icon(Icons.Rounded.ArrowUpward, null, tint = Color.White, modifier = Modifier.size(16.dp)) },
+                    icon = { Icon(Icons.Rounded.ArrowUpward, null, tint = cs.error, modifier = Modifier.size(16.dp)) },
                     label = stringResource(R.string.expense),
                     value = "−${Money.format(expense)}",
+                    accent = cs.error,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -233,9 +243,9 @@ private fun AccountChip(item: AccountBalance, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Column(
         Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(cs.surfaceContainerLow)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
+            .appCard(RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(item.account.displayName(), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
@@ -254,7 +264,12 @@ private fun QuickAction(
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
         modifier = modifier,
     ) {
@@ -275,8 +290,7 @@ private fun QuickStats(stats: MonthStats, expense: Long) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(cs.surfaceContainerLow)
+            .appCard(RoundedCornerShape(20.dp))
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -297,12 +311,14 @@ private fun StatPill(
     icon: @Composable () -> Unit,
     label: String,
     value: String,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val cs = MaterialTheme.colorScheme
     Row(
         modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.16f))
+            .clip(RoundedCornerShape(16.dp))
+            .background(cs.surfaceContainerHigh)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -310,16 +326,16 @@ private fun StatPill(
             Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.2f)),
+                .background(accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) { icon() }
         Spacer(Modifier.width(10.dp))
         Column {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f))
+            Text(label, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             Text(
                 value,
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
+                color = accent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -365,6 +381,43 @@ internal fun DayHeader(date: LocalDate, list: List<TransactionEntity>) {
     }
 }
 
+/** Карточка-контейнер с операциями за один день (заголовок «Сегодня», «Вчера» или дата) либо без заголовка. */
+@Composable
+internal fun DayCard(
+    date: LocalDate?,
+    list: List<TransactionEntity>,
+    onClick: (TransactionEntity) -> Unit,
+    onDelete: (TransactionEntity) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val currency = stringResource(R.string.currency_symbol)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .appCard(RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (date != null) {
+            val net = list.sumOf { if (it.type == TxType.INCOME) it.amountMinor else -it.amountMinor }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(dayLabel(date), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                Text(
+                    (if (net >= 0) "+" else "−") + Money.format(kotlin.math.abs(net)) + " $currency",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (net >= 0) cs.primary else cs.error,
+                )
+            }
+        }
+        list.forEachIndexed { i, tx ->
+            if (i > 0 || date != null) HorizontalDivider(color = cs.outlineVariant)
+            SwipeRow(tx = tx, onClick = { onClick(tx) }, onDelete = { onDelete(tx) })
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SwipeRow(
@@ -391,7 +444,7 @@ internal fun SwipeRow(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.errorContainer)
                     .padding(end = 24.dp),
                 contentAlignment = Alignment.CenterEnd,
@@ -418,8 +471,8 @@ internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.background)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -443,7 +496,7 @@ internal fun TransactionRow(tx: TransactionEntity, onClick: () -> Unit) {
         Text(
             (if (isIncome) "+" else "−") + Money.format(tx.amountMinor) + " $currency",
             style = MaterialTheme.typography.titleMedium,
-            color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            color = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -458,23 +511,9 @@ internal fun EmptyState(onExample: (String) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp),
+            .padding(top = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(80.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Mic,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp),
-            )
-        }
         Spacer(Modifier.height(20.dp))
         Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))

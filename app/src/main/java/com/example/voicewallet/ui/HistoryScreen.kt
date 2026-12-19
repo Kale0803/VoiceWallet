@@ -180,14 +180,10 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
             }
         } else {
             groups.forEach { (date, list) ->
-                stickyHeader(key = "day-$date") { DayHeader(date, list) }
-                items(list, key = { it.id }) { tx ->
-                    SwipeRow(
-                        tx = tx,
-                        onClick = { vm.edit(tx) },
-                        onDelete = { vm.delete(tx) },
-                        modifier = Modifier.animateItem(),
-                    )
+                item(key = "day-$date") {
+                    Box(Modifier.padding(top = 12.dp)) {
+                        DayCard(date, list, onClick = { vm.edit(it) }, onDelete = { vm.delete(it) })
+                    }
                 }
             }
         }
