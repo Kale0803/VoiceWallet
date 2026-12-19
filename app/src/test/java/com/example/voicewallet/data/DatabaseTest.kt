@@ -66,6 +66,19 @@ class DatabaseTest {
         assertEquals(13, d.categoryDao().observeAll().first().size)
     }
 
+    @Test fun newAccountHasInitialBalanceAndCountsInTotal() = runBlocking {
+        val d = openMemory()
+        val accounts = AccountRepository(d)
+        val before = total(d)
+        val id = (accounts.createAccount("  Элсом  ", AccountType.WALLET, 12_300) as OpResult.Ok).value
+        assertEquals(12_300L, balances(d)[id])
+        assertEquals(before + 12_300, total(d))
+        assertEquals("Элсом", d.accountDao().getById(id)!!.customName) // пробелы по краям убраны
+        assertEquals(OpResult.Err(FinanceError.BLANK_NAME), accounts.createAccount("   ", AccountType.OTHER, 0))
+        accounts.setArchived(id, true) // архив: история остаётся, счёт не доступен для операций
+        assertEquals(OpResult.Err(FinanceError.ACCOUNT_ARCHIVED), accounts.transfer(id, 1, 100))
+    }
+
     @Test fun incomeExpenseEditDeleteRecalculate() = runBlocking {
         val d = openMemory()
         val repo = TransactionRepository(d.transactionDao())
