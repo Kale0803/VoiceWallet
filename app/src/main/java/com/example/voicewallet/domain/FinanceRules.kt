@@ -9,6 +9,9 @@ enum class FinanceError {
     DUPLICATE_NAME,
     CATEGORY_NOT_FOUND,
     CATEGORY_PROTECTED,
+    GOAL_NOT_FOUND,
+    INSUFFICIENT_FUNDS,
+    INSUFFICIENT_GOAL_FUNDS,
 }
 
 sealed interface OpResult<out T> {

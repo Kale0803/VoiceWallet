@@ -330,6 +330,7 @@ private fun LedgerRow(entry: LedgerEntry, currency: String) {
             LedgerKind.TRANSFER_IN -> R.string.kind_transfer_in
             LedgerKind.TRANSFER_OUT -> R.string.kind_transfer_out
             LedgerKind.ADJUSTMENT -> R.string.kind_adjustment
+            LedgerKind.GOAL_CONTRIBUTION -> R.string.kind_goal
         }
     )
     val date = remember(entry.timestamp) {

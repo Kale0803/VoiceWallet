@@ -26,3 +26,11 @@ fun BalanceAdjustmentEntity.toLedgerEntry() = LedgerEntry(
     refId = id,
     note = reason.orEmpty(),
 )
+
+fun GoalContributionEntity.toLedgerEntry() = LedgerEntry(
+    accountId = accountId,
+    deltaMinor = -amountMinor,
+    kind = LedgerKind.GOAL_CONTRIBUTION,
+    timestamp = timestamp,
+    refId = id,
+)

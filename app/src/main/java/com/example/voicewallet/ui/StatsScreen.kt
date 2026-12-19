@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,8 +60,36 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Вкладка «Статистика»: обзор месяца, аналитика, бюджеты и цели. */
 @Composable
 fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
+    var section by rememberSaveable { mutableIntStateOf(0) }
+    val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title)
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            titles.forEachIndexed { i, t ->
+                FilterChip(selected = section == i, onClick = { section = i }, label = { Text(stringResource(t)) })
+            }
+        }
+        val inner = PaddingValues(top = 0.dp, bottom = padding.calculateBottomPadding())
+        Box(Modifier.weight(1f)) {
+            when (section) {
+                0 -> StatsOverview(vm, inner)
+                1 -> AnalyticsPane(vm, inner)
+                2 -> BudgetsPane(vm, inner)
+                else -> GoalsPane(vm, inner)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val month by vm.statsMonth.collectAsStateWithLifecycle()
     val type by vm.statsType.collectAsStateWithLifecycle()
@@ -168,7 +202,7 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
 }
 
 @Composable
-private fun CategoryRow(item: CategoryTotal, currency: String) {
+internal fun CategoryRow(item: CategoryTotal, currency: String) {
     val category = LocalCategories.current.resolve(item.categoryKey)
     val color = category.style().color
     Row(

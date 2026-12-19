@@ -17,6 +17,7 @@ class AccountRepository(private val db: AppDatabase) {
     private val accounts = db.accountDao()
     private val ledger = db.ledgerDao()
     private val transactions = db.transactionDao()
+    private val goals = db.goalDao()
 
     fun observeAccounts(): Flow<List<AccountEntity>> = accounts.observeAll()
 
@@ -26,10 +27,12 @@ class AccountRepository(private val db: AppDatabase) {
         transactions.observeAll(),
         ledger.observeTransfers(),
         ledger.observeAdjustments(),
-    ) { accs, txs, transfers, adjustments ->
+        goals.observeContributions(),
+    ) { accs, txs, transfers, adjustments, contributions ->
         val entries = txs.map { it.toLedgerEntry() } +
             transfers.flatMap { it.toLedgerEntries() } +
-            adjustments.map { it.toLedgerEntry() }
+            adjustments.map { it.toLedgerEntry() } +
+            contributions.map { it.toLedgerEntry() }
         val balances = BalanceCalculator.balances(accs.associate { it.id to it.initialBalanceMinor }, entries)
         accs.map { AccountBalance(it, balances[it.id] ?: it.initialBalanceMinor) }
     }
@@ -39,13 +42,20 @@ class AccountRepository(private val db: AppDatabase) {
         transactions.observeAll(),
         ledger.observeTransfers(),
         ledger.observeAdjustments(),
-    ) { txs, transfers, adjustments ->
+        goals.observeContributions(),
+    ) { txs, transfers, adjustments, contributions ->
         (txs.map { it.toLedgerEntry() } +
             transfers.flatMap { it.toLedgerEntries() } +
-            adjustments.map { it.toLedgerEntry() })
+            adjustments.map { it.toLedgerEntry() } +
+            contributions.map { it.toLedgerEntry() })
             .filter { it.accountId == accountId }
             .sortedWith(compareByDescending<LedgerEntry> { it.timestamp }.thenByDescending { it.refId })
     }
+
+    fun observeAdjustments(): Flow<List<BalanceAdjustmentEntity>> = ledger.observeAdjustments()
+
+    /** Текущий баланс счёта по данным БД; null, если счёта нет. Вызывать внутри транзакции для точности. */
+    suspend fun balanceOf(accountId: Long): Long? = accounts.getById(accountId)?.let { currentBalance(it) }
 
     suspend fun defaultAccountId(): Long? = accounts.firstActiveId()
 
@@ -132,5 +142,6 @@ class AccountRepository(private val db: AppDatabase) {
         transfersIn = ledger.sumTransfersIn(acc.id),
         transfersOut = ledger.sumTransfersOut(acc.id),
         adjustments = ledger.sumAdjustments(acc.id),
+        goalContributions = goals.sumForAccount(acc.id),
     )
 }

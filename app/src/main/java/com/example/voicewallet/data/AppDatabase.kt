@@ -12,8 +12,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TransferEntity::class,
         BalanceAdjustmentEntity::class,
         CategoryEntity::class,
+        BudgetEntity::class,
+        GoalEntity::class,
+        GoalContributionEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -21,6 +24,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun ledgerDao(): LedgerDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun budgetDao(): BudgetDao
+    abstract fun goalDao(): GoalDao
 
     companion object {
         /** Версия 1 -> 2: счета, переводы, корректировки. Старые операции уходят на счёт «Наличные». */
@@ -34,6 +39,13 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 MigrationSql.migrate2to3().forEach(db::execSQL)
+            }
+        }
+
+        /** Версия 3 -> 4: бюджеты и цели. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MigrationSql.migrate3to4().forEach(db::execSQL)
             }
         }
 

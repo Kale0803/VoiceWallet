@@ -7,6 +7,8 @@ import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.data.BudgetEntity
+import com.example.voicewallet.data.GoalProgress
 import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TransactionEntity
@@ -16,7 +18,13 @@ import com.example.voicewallet.R
 import com.example.voicewallet.domain.AccountAliases
 import com.example.voicewallet.domain.AccountMatch
 import com.example.voicewallet.domain.AccountRef
+import com.example.voicewallet.domain.Analytics
+import com.example.voicewallet.domain.AnalyticsPeriod
+import com.example.voicewallet.domain.AnalyticsResult
 import com.example.voicewallet.domain.BalanceCalculator
+import com.example.voicewallet.domain.BudgetLevel
+import com.example.voicewallet.domain.BudgetRules
+import com.example.voicewallet.domain.BudgetStatus
 import com.example.voicewallet.domain.CategoryMatcher
 import com.example.voicewallet.domain.IntentParser
 import com.example.voicewallet.domain.Period
@@ -83,8 +91,15 @@ sealed interface PendingAction {
     data class Adjust(val accountId: Long, val newBalanceMinor: Long?) : PendingAction
 }
 
+/** Бюджет категории за текущий месяц. */
+data class BudgetItem(val categoryId: String, val status: BudgetStatus)
+
+/** Аналитика за период и, если есть с чем сравнивать, за предыдущий такой же период. */
+data class AnalyticsUi(val current: AnalyticsResult = AnalyticsResult(), val previous: AnalyticsResult? = null)
+
 sealed interface UiEvent {
     data class Deleted(val tx: TransactionEntity) : UiEvent
+    data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -93,6 +108,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = container.repository
     private val accountRepo = container.accountRepository
     private val categoryRepo = container.categoryRepository
+    private val budgetRepo = container.budgetRepository
+    private val goalRepo = container.goalRepository
 
     val voice = VoiceRecognizer(app)
     private val speaker = Speaker(app)
@@ -144,6 +161,65 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setCategoryHidden(id: String, hidden: Boolean, onResult: (OpResult<Unit>) -> Unit = {}) {
         viewModelScope.launch { onResult(categoryRepo.setHidden(id, hidden)) }
     }
+
+    // ---- бюджеты и цели ----
+
+    val budgets: StateFlow<List<BudgetEntity>> = budgetRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Бюджеты с расходом за текущий месяц; самые «горячие» первыми. */
+    val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions) { list, txs ->
+        val month = YearMonth.now()
+        val zone = ZoneId.systemDefault()
+        list.map { b ->
+            BudgetItem(b.categoryId, BudgetRules.status(BudgetRules.spentInMonth(txs, b.categoryId, month, zone), b.limitMinor))
+        }.sortedByDescending { it.status.percent }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
+        viewModelScope.launch { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
+    }
+
+    fun removeBudget(categoryId: String) {
+        viewModelScope.launch { budgetRepo.remove(categoryId) }
+    }
+
+    val goals: StateFlow<List<GoalProgress>> = goalRepo.observeProgress()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun createGoal(name: String, targetMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        viewModelScope.launch { onResult(goalRepo.create(name, targetMinor)) }
+    }
+
+    /** [amountMinor] > 0 — пополнить цель со счёта, < 0 — вернуть деньги на счёт. */
+    fun contributeToGoal(goalId: Long, accountId: Long, amountMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
+        viewModelScope.launch { onResult(goalRepo.contribute(goalId, accountId, amountMinor)) }
+    }
+
+    // ---- аналитика ----
+
+    private val _analyticsPeriod = MutableStateFlow(AnalyticsPeriod.THIS_MONTH)
+    val analyticsPeriod: StateFlow<AnalyticsPeriod> = _analyticsPeriod.asStateFlow()
+
+    /** null — все счета. */
+    private val _analyticsAccount = MutableStateFlow<Long?>(null)
+    val analyticsAccount: StateFlow<Long?> = _analyticsAccount.asStateFlow()
+
+    fun setAnalyticsPeriod(p: AnalyticsPeriod) { _analyticsPeriod.value = p }
+    fun setAnalyticsAccount(id: Long?) { _analyticsAccount.value = id }
+
+    val analytics: StateFlow<AnalyticsUi> = combine(
+        transactions, accountRepo.observeAdjustments(), _analyticsPeriod, _analyticsAccount,
+    ) { txs, adjustments, period, account ->
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        val (from, to) = period.range(today, zone)
+        val current = Analytics.compute(txs, adjustments, account, from, to, zone)
+        val previous = period.previousRange(today, zone)?.let { (pf, pt) ->
+            Analytics.compute(txs, adjustments, account, pf, pt, zone)
+        }
+        AnalyticsUi(current, previous)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUi())
 
     // ---- поиск и фильтры истории ----
 
@@ -460,7 +536,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
 
-            VoiceIntent.QueryBudgetLeft -> say(str(R.string.ans_budget_none), source)
+            VoiceIntent.QueryBudgetLeft -> {
+                val items = budgetItems.value
+                if (items.isEmpty()) {
+                    say(str(R.string.ans_budget_none), source)
+                } else {
+                    val left = items.sumOf { it.status.leftMinor }
+                    val over = items.filter { it.status.level == BudgetLevel.OVER }
+                    val base = str(R.string.ans_budget_left, Money.format(left))
+                    say(
+                        if (over.isEmpty()) base
+                        else base + " " + str(R.string.ans_budget_over, over.joinToString(", ") { categoryName(it.categoryId) }),
+                        source,
+                    )
+                }
+            }
             VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
         }
     }
@@ -515,6 +605,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
         val accountId = d.accountId.takeIf { it != 0L } ?: return
         viewModelScope.launch {
+            val warning = budgetWarningFor(d, minor)
             repo.save(
                 TransactionEntity(
                     id = d.id,
@@ -528,7 +619,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
             _draft.value = null
+            warning?.let { _events.emit(it) }
         }
+    }
+
+    /** Предупреждение, если эта операция поднимает расход категории до 80/90/100% месячного лимита. */
+    private fun budgetWarningFor(d: Draft, minor: Long): UiEvent.BudgetWarning? {
+        if (d.type != TxType.EXPENSE) return null
+        val budget = budgets.value.firstOrNull { it.categoryId == d.categoryKey } ?: return null
+        val zone = ZoneId.systemDefault()
+        val month = YearMonth.now()
+        val others = transactions.value.filter { it.id != d.id }
+        val before = BudgetRules.spentInMonth(others, d.categoryKey, month, zone)
+        val txMonth = YearMonth.from(java.time.Instant.ofEpochMilli(d.timestamp).atZone(zone))
+        val after = before + if (txMonth == month) minor else 0L
+        val crossed = BudgetRules.crossed(
+            BudgetRules.level(before, budget.limitMinor), BudgetRules.level(after, budget.limitMinor),
+        ) ?: return null
+        return UiEvent.BudgetWarning(d.categoryKey, crossed, BudgetRules.status(after, budget.limitMinor).percent)
     }
 
     fun deleteDraft() {

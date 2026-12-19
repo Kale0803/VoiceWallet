@@ -95,6 +95,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val catalog = remember(categories) { CategoryCatalog(categories) }
+    val catalogState by androidx.compose.runtime.rememberUpdatedState(catalog)
     val processing by vm.processing.collectAsStateWithLifecycle()
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
     val reply by vm.reply.collectAsStateWithLifecycle()
@@ -139,6 +140,19 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                         duration = SnackbarDuration.Short,
                     )
                     if (result == SnackbarResult.ActionPerformed) vm.restore(event.tx)
+                }
+                is UiEvent.BudgetWarning -> scope.launch {
+                    val name = catalogState.resolve(event.categoryId).let { it.customName
+                        ?: com.example.voicewallet.data.Category.fromKeyOrNull(it.id)?.let { c -> context.getString(c.label) }
+                        ?: it.id }
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(
+                        context.getString(
+                            if (event.level == com.example.voicewallet.domain.BudgetLevel.OVER) R.string.budget_over_warn else R.string.budget_warn,
+                            name, event.percent,
+                        ),
+                        duration = SnackbarDuration.Long,
+                    )
                 }
             }
         }

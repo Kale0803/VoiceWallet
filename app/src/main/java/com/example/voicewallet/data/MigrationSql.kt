@@ -122,6 +122,23 @@ object MigrationSql {
     /** Версия 2 -> 3: таблица категорий со встроенными. Операции не затрагиваются (ссылаются по тому же ключу). */
     fun migrate2to3(): List<String> = listOf(CREATE_CATEGORIES) + defaultCategories()
 
+    /** Версия 3 -> 4: бюджеты по категориям, цели и взносы в цели. Существующие данные не затрагиваются. */
+    fun migrate3to4(): List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS `budgets` (" +
+            "`categoryId` TEXT NOT NULL, `limitMinor` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`categoryId`))",
+        "CREATE TABLE IF NOT EXISTS `goals` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
+            "`targetMinor` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `goal_contributions` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `goalId` INTEGER NOT NULL, " +
+            "`accountId` INTEGER NOT NULL, `amountMinor` INTEGER NOT NULL, `timestamp` INTEGER NOT NULL, " +
+            "FOREIGN KEY(`goalId`) REFERENCES `goals`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT, " +
+            "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "CREATE INDEX IF NOT EXISTS `index_goal_contributions_goalId` ON `goal_contributions` (`goalId`)",
+        "CREATE INDEX IF NOT EXISTS `index_goal_contributions_accountId` ON `goal_contributions` (`accountId`)",
+    )
+
     /** Схема для новой установки (Room создаёт таблицы сам; здесь — только стартовые данные). */
     fun seedForFreshInstall(now: Long): List<String> = defaultAccounts(now) + defaultCategories()
 

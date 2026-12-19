@@ -1,7 +1,7 @@
 package com.example.voicewallet.domain
 
 /** Что изменило баланс счёта. Нужно для истории баланса и аналитики. */
-enum class LedgerKind { INCOME, EXPENSE, TRANSFER_IN, TRANSFER_OUT, ADJUSTMENT }
+enum class LedgerKind { INCOME, EXPENSE, TRANSFER_IN, TRANSFER_OUT, ADJUSTMENT, GOAL_CONTRIBUTION }
 
 /**
  * Одна строка «журнала» конкретного счёта: насколько и почему изменился его баланс.
@@ -49,7 +49,9 @@ object BalanceCalculator {
         transfersIn: Long,
         transfersOut: Long,
         adjustments: Long,
-    ): Long = initial + income - expense + transfersIn - transfersOut + adjustments
+        /** Сумма, переведённая в цели (со знаком: пополнение +, возврат −). */
+        goalContributions: Long = 0,
+    ): Long = initial + income - expense + transfersIn - transfersOut + adjustments - goalContributions
 
     /** Разница корректировки: на сколько нужно изменить текущий баланс, чтобы получить [newBalance]. */
     fun adjustmentDelta(currentBalance: Long, newBalance: Long): Long = newBalance - currentBalance
