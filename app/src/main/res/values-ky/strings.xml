@@ -210,4 +210,8 @@
     <string name="an_vs_prev_title">Мурунку мезгилге салыштырмалуу</string>
     <string name="an_was">Мурун: %1$s %2$s</string>
     <string name="an_chart_max">Масштаб: %1$s %2$s чейин</string>
+    <string name="ai_status">ЖИ менен категория</string>
+    <string name="ai_on">Прокси ыңгайланган</string>
+    <string name="ai_off">Өчүк (жергиликтүү эрежелер)</string>
+    <string name="offline_note">Акча эсебин жүргүзүү, эсептер, бюджеттер жана аналитика интернетсиз толук иштейт. Интернет милдеттүү эмес ЖИ категориясы үчүн гана керек.</string>
 </resources>

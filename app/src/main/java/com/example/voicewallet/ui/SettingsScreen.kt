@@ -63,6 +63,17 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
         SettingRow(stringResource(R.string.currency)) {
             Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
         }
+        SettingRow(stringResource(R.string.ai_status)) {
+            Text(
+                stringResource(if (BuildConfig.AI_PROXY_URL.isNotBlank()) R.string.ai_on else R.string.ai_off),
+                color = cs.onSurfaceVariant,
+            )
+        }
+        Text(
+            stringResource(R.string.offline_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
         SettingRow(stringResource(R.string.version)) {
             Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
         }

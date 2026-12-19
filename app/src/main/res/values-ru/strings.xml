@@ -220,4 +220,8 @@
     <string name="an_vs_prev_title">По сравнению с прошлым периодом</string>
     <string name="an_was">Было: %1$s %2$s</string>
     <string name="an_chart_max">Масштаб: до %1$s %2$s</string>
+    <string name="ai_status">ИИ-категоризация</string>
+    <string name="ai_on">Прокси настроен</string>
+    <string name="ai_off">Выключена (локальные правила)</string>
+    <string name="offline_note">Учёт денег, счета, бюджеты и аналитика работают полностью офлайн. Интернет нужен только для необязательной ИИ-категоризации.</string>
 </resources>

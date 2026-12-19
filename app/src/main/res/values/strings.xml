@@ -220,4 +220,8 @@
     <string name="an_vs_prev_title">Compared with the previous period</string>
     <string name="an_was">Before: %1$s %2$s</string>
     <string name="an_chart_max">Scale: up to %1$s %2$s</string>
+    <string name="ai_status">AI categorization</string>
+    <string name="ai_on">Proxy configured</string>
+    <string name="ai_off">Off (local rules)</string>
+    <string name="offline_note">Tracking money, accounts, budgets and analytics work fully offline. The internet is only used for optional AI categorization.</string>
 </resources>

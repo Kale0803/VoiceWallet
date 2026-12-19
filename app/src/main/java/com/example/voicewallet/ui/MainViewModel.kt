@@ -99,6 +99,8 @@ data class AnalyticsUi(val current: AnalyticsResult = AnalyticsResult(), val pre
 
 sealed interface UiEvent {
     data class Deleted(val tx: TransactionEntity) : UiEvent
+    /** Неожиданная ошибка при выполнении действия; данные не изменены или откатились транзакцией. */
+    data object Failure : UiEvent
     data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
 }
 
@@ -149,17 +151,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         categories.value.filter { it.type == type && it.id != exceptId }.map { categoryName(it.id) }
 
     fun createCategory(name: String, type: TxType, iconKey: String, colorArgb: Long, onResult: (OpResult<String>) -> Unit = {}) {
-        viewModelScope.launch { onResult(categoryRepo.create(name, type, iconKey, colorArgb, namesOfType(type))) }
+        launchSafe { onResult(categoryRepo.create(name, type, iconKey, colorArgb, namesOfType(type))) }
     }
 
     fun editCategory(cat: CategoryEntity, name: String?, iconKey: String, colorArgb: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
-        viewModelScope.launch {
+        launchSafe {
             onResult(categoryRepo.edit(cat.id, name, iconKey, colorArgb, namesOfType(cat.type, exceptId = cat.id)))
         }
     }
 
     fun setCategoryHidden(id: String, hidden: Boolean, onResult: (OpResult<Unit>) -> Unit = {}) {
-        viewModelScope.launch { onResult(categoryRepo.setHidden(id, hidden)) }
+        launchSafe { onResult(categoryRepo.setHidden(id, hidden)) }
     }
 
     // ---- бюджеты и цели ----
@@ -177,23 +179,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
-        viewModelScope.launch { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
+        launchSafe { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
     }
 
     fun removeBudget(categoryId: String) {
-        viewModelScope.launch { budgetRepo.remove(categoryId) }
+        launchSafe { budgetRepo.remove(categoryId) }
     }
 
     val goals: StateFlow<List<GoalProgress>> = goalRepo.observeProgress()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun createGoal(name: String, targetMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
-        viewModelScope.launch { onResult(goalRepo.create(name, targetMinor)) }
+        launchSafe { onResult(goalRepo.create(name, targetMinor)) }
     }
 
     /** [amountMinor] > 0 — пополнить цель со счёта, < 0 — вернуть деньги на счёт. */
     fun contributeToGoal(goalId: Long, accountId: Long, amountMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
-        viewModelScope.launch { onResult(goalRepo.contribute(goalId, accountId, amountMinor)) }
+        launchSafe { onResult(goalRepo.contribute(goalId, accountId, amountMinor)) }
     }
 
     // ---- аналитика ----
@@ -265,23 +267,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     fun createAccount(name: String, type: AccountType, initialBalanceMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
-        viewModelScope.launch { onResult(accountRepo.createAccount(name, type, initialBalanceMinor)) }
+        launchSafe { onResult(accountRepo.createAccount(name, type, initialBalanceMinor)) }
     }
 
     fun renameAccount(id: Long, name: String, onResult: (OpResult<Unit>) -> Unit = {}) {
-        viewModelScope.launch { onResult(accountRepo.renameAccount(id, name)) }
+        launchSafe { onResult(accountRepo.renameAccount(id, name)) }
     }
 
     fun archiveAccount(id: Long, archived: Boolean = true) {
-        viewModelScope.launch { accountRepo.setArchived(id, archived) }
+        launchSafe { accountRepo.setArchived(id, archived) }
     }
 
     fun adjustBalance(accountId: Long, newBalanceMinor: Long, reason: String?) {
-        viewModelScope.launch { accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }
+        launchSafe { accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }
     }
 
     fun transfer(fromId: Long, toId: Long, amountMinor: Long, note: String = "", onResult: (OpResult<Long>) -> Unit = {}) {
-        viewModelScope.launch { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
+        launchSafe { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
     }
 
     /** Журнал изменения баланса счёта (покупки, доходы, переводы, корректировки). */
@@ -331,7 +333,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val events: SharedFlow<UiEvent> = _events.asSharedFlow()
 
     init {
-        viewModelScope.launch {
+        launchSafe {
             voice.finalResults.collect { submitPhrase(it, TxSource.VOICE) }
         }
     }
@@ -373,6 +375,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _pending.value = null
     }
 
+    /**
+     * Запуск с защитой: сбой БД или другая ошибка не роняет приложение, а показывается сообщением.
+     * Отмена корутины пробрасывается как обычно.
+     */
+    private fun launchSafe(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.emit(UiEvent.Failure)
+            }
+        }
+    }
+
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     private fun accountName(a: AccountEntity): String = a.customName ?: when (a.systemKey) {
@@ -409,7 +427,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * не сохраняет денежные операции без подтверждения пользователем.
      */
     fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
-        viewModelScope.launch {
+        launchSafe {
             _processing.value = true
             try {
                 handle(text, source)
@@ -556,7 +574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newManualDraft(type: TxType = TxType.EXPENSE) {
-        viewModelScope.launch {
+        launchSafe {
             _draft.value = Draft(
                 type = type,
                 categoryKey = Category.defaultFor(type).key,
@@ -604,7 +622,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
         // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
         val accountId = d.accountId.takeIf { it != 0L } ?: return
-        viewModelScope.launch {
+        launchSafe {
             val warning = budgetWarningFor(d, minor)
             repo.save(
                 TransactionEntity(
@@ -649,14 +667,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- удаление и отмена ----
 
     fun delete(tx: TransactionEntity) {
-        viewModelScope.launch {
+        launchSafe {
             repo.delete(tx)
             _events.emit(UiEvent.Deleted(tx))
         }
     }
 
     fun restore(tx: TransactionEntity) {
-        viewModelScope.launch { repo.restore(tx) }
+        launchSafe { repo.restore(tx) }
     }
 
     override fun onCleared() {

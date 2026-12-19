@@ -4,6 +4,7 @@ import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TxType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,9 +17,16 @@ import java.net.URL
 class ProxyCategorizer private constructor(
     private val endpoint: String,
     private val token: String,
+    private val isOnline: () -> Boolean,
 ) : Categorizer {
 
-    override suspend fun categorize(text: String, type: TxType): CategoryGuess? =
+    override suspend fun categorize(text: String, type: TxType): CategoryGuess? {
+        // Без сети не ждём таймаутов: сразу возвращаем null, и приложение работает на локальных правилах.
+        if (!isOnline()) return null
+        return withTimeoutOrNull(TOTAL_TIMEOUT_MS) { request(text, type) }
+    }
+
+    private suspend fun request(text: String, type: TxType): CategoryGuess? =
         withContext(Dispatchers.IO) {
             runCatching {
                 val body = JSONObject().put("text", text.trim().take(MAX_TEXT)).put("type", type.name)
@@ -45,12 +53,13 @@ class ProxyCategorizer private constructor(
 
     companion object {
         private const val MAX_TEXT = 200
+        private const val TOTAL_TIMEOUT_MS = 6_000L
 
         /** null, если прокси не настроен или адрес не HTTPS. Открытый http не используем никогда. */
-        fun createOrNull(baseUrl: String, token: String): ProxyCategorizer? {
+        fun createOrNull(baseUrl: String, token: String, isOnline: () -> Boolean = { true }): ProxyCategorizer? {
             val base = baseUrl.trim().trimEnd('/')
             if (base.isEmpty() || token.isBlank() || !base.startsWith("https://")) return null
-            return ProxyCategorizer("$base/v1/categorize", token)
+            return ProxyCategorizer("$base/v1/categorize", token, isOnline)
         }
     }
 }

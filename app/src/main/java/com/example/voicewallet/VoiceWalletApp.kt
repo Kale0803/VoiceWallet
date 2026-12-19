@@ -9,6 +9,7 @@ import com.example.voicewallet.data.AppSettings
 import com.example.voicewallet.data.BudgetRepository
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
+import com.example.voicewallet.data.NetworkStatus
 import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.HybridCategorizer
 import com.example.voicewallet.domain.ProxyCategorizer
@@ -27,10 +28,11 @@ class AppContainer(context: Context) {
     val budgetRepository = BudgetRepository(db)
     val goalRepository = GoalRepository(db, accountRepository)
     val settings = AppSettings(context)
+    private val network = NetworkStatus(context)
 
     val categorizer = HybridCategorizer(
         rules = RuleCategorizer(),
-        llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN),
+        llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() },
     )
 }
 
