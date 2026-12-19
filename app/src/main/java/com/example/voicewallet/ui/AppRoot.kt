@@ -274,7 +274,6 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             }
             }
             }
-            }
         }
 
         val activeAccounts = accounts.filter { !it.account.isArchived }
