@@ -214,11 +214,11 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
             },
         ) { padding ->
-            Row(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
             if (wide) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.padding(top = padding.calculateTopPadding()),
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = padding.calculateTopPadding()),
                 ) {
                     tabs.forEach { (icon, label, index) ->
                         NavigationRailItem(
@@ -230,7 +230,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            // Ширина NavigationRail по умолчанию — 80dp.
+            Box(Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) {
                 when (tab) {
                     0 -> HomeScreen(
