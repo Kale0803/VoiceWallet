@@ -11,7 +11,7 @@ import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.HybridCategorizer
-import com.example.voicewallet.domain.LlmCategorizer
+import com.example.voicewallet.domain.ProxyCategorizer
 import com.example.voicewallet.domain.RuleCategorizer
 
 /** Простой ручной DI-контейнер. При росте проекта можно заменить на Hilt. */
@@ -30,9 +30,7 @@ class AppContainer(context: Context) {
 
     val categorizer = HybridCategorizer(
         rules = RuleCategorizer(),
-        llm = BuildConfig.ANTHROPIC_API_KEY
-            .takeIf { it.isNotBlank() }
-            ?.let { LlmCategorizer(it, BuildConfig.LLM_MODEL) },
+        llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN),
     )
 }
 

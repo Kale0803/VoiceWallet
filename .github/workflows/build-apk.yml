@@ -25,6 +25,9 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Proxy server tests
+        run: cd server && npm test
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 

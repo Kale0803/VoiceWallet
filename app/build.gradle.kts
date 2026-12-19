@@ -31,8 +31,10 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "ANTHROPIC_API_KEY", "\"${localProps.getProperty("anthropic.apiKey", "")}\"")
-        buildConfigField("String", "LLM_MODEL", "\"claude-haiku-5-5\"")
+        // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
+        // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
+        buildConfigField("String", "AI_PROXY_URL", "\"${localProps.getProperty("ai.proxyUrl", "")}\"")
+        buildConfigField("String", "AI_APP_TOKEN", "\"${localProps.getProperty("ai.appToken", "")}\"")
     }
 
     // Фиксированный ключ подписи, чтобы новые сборки ставились поверх старых.
