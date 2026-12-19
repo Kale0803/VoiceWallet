@@ -36,8 +36,9 @@ class ScreenshotTest {
     private val out = File("build/screenshots").apply { mkdirs() }
 
     private fun shot(name: String) {
+        // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
+        rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1500)
-        rule.waitForIdle()
         val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
