@@ -237,4 +237,18 @@
     <string name="ans_draft_ready">Check the details and confirm the entry.</string>
     <string name="ai_privacy_on">Assistant understands free-form phrases with AI. Only the phrase and account names are sent to your proxy, never balances or history.</string>
     <string name="ai_user_off">AI assistant is turned off. Local rules only.</string>
+    <string name="assistant_title">AI assistant</string>
+    <string name="assistant_mode_ai">Understands free-form speech</string>
+    <string name="assistant_mode_local">Offline mode: simple commands</string>
+    <string name="assistant_clear">Clear chat</string>
+    <string name="assistant_input_hint">Type or say a command</string>
+    <string name="assistant_send">Send</string>
+    <string name="assistant_empty_title">How can I help?</string>
+    <string name="assistant_empty_sub">Add expenses, move money between accounts, or ask about your spending. I only work inside this app.</string>
+    <string name="assistant_badge_ai">AI</string>
+    <string name="assistant_badge_local">Local</string>
+    <string name="sug_add">coffee 250 from Simbank</string>
+    <string name="sug_spent">how much did I spend this month</string>
+    <string name="sug_transfer">transfer 1000 from cash to MBank</string>
+    <string name="sug_budget">how much is left in my budget</string>
 </resources>

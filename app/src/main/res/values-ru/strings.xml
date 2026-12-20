@@ -237,4 +237,18 @@
     <string name="ans_draft_ready">Проверьте данные и подтвердите операцию.</string>
     <string name="ai_privacy_on">Помощник понимает свободную речь с помощью ИИ. На ваш прокси уходят только фраза и названия счетов, но не балансы и история.</string>
     <string name="ai_user_off">ИИ-помощник выключен. Работают только локальные правила.</string>
+    <string name="assistant_title">ИИ-помощник</string>
+    <string name="assistant_mode_ai">Понимает свободную речь</string>
+    <string name="assistant_mode_local">Офлайн-режим: простые команды</string>
+    <string name="assistant_clear">Очистить диалог</string>
+    <string name="assistant_input_hint">Напишите или скажите команду</string>
+    <string name="assistant_send">Отправить</string>
+    <string name="assistant_empty_title">Чем помочь?</string>
+    <string name="assistant_empty_sub">Добавлю расход, переведу деньги между счетами или отвечу, сколько вы потратили. Я работаю только внутри этого приложения.</string>
+    <string name="assistant_badge_ai">ИИ</string>
+    <string name="assistant_badge_local">Локально</string>
+    <string name="sug_add">кофе 250 с симбанка</string>
+    <string name="sug_spent">сколько я потратил в этом месяце</string>
+    <string name="sug_transfer">переведи 1000 с наличных на мбанк</string>
+    <string name="sug_budget">сколько осталось по бюджету</string>
 </resources>

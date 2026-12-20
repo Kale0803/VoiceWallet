@@ -227,4 +227,18 @@
     <string name="ans_draft_ready">Маалыматтарды текшерип, операцияны ырастаңыз.</string>
     <string name="ai_privacy_on">Жардамчы эркин сүйлөмдөрдү ЖИ менен түшүнөт. Прокси-серверге сүйлөм жана эсептердин аталыштары гана жөнөтүлөт, баланстар жана тарых жөнөтүлбөйт.</string>
     <string name="ai_user_off">ЖИ жардамчы өчүрүлгөн. Жергиликтүү эрежелер гана иштейт.</string>
+    <string name="assistant_title">ЖИ жардамчы</string>
+    <string name="assistant_mode_ai">Эркин сүйлөмдөрдү түшүнөт</string>
+    <string name="assistant_mode_local">Оффлайн режим: жөнөкөй буйруктар</string>
+    <string name="assistant_clear">Диалогду тазалоо</string>
+    <string name="assistant_input_hint">Буйрукту жазыңыз же айтыңыз</string>
+    <string name="assistant_send">Жөнөтүү</string>
+    <string name="assistant_empty_title">Эмне жардам берейин?</string>
+    <string name="assistant_empty_sub">Чыгым кошом, эсептер ортосунда акча котором же канча короттуңуз деп жооп берем. Мен ушул колдонмонун ичинде гана иштейм.</string>
+    <string name="assistant_badge_ai">ЖИ</string>
+    <string name="assistant_badge_local">Жергиликтүү</string>
+    <string name="sug_add">кофе 250 с симбанка</string>
+    <string name="sug_spent">сколько я потратил в этом месяце</string>
+    <string name="sug_transfer">переведи 1000 с наличных на мбанк</string>
+    <string name="sug_budget">сколько осталось по бюджету</string>
 </resources>

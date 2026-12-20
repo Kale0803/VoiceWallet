@@ -106,6 +106,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     // Перевод: null — диалог закрыт; иначе предвыбранный счёт-отправитель (внутри — id или null).
     var transferFrom by remember { mutableStateOf<Long?>(null) }
     var showTransfer by remember { mutableStateOf(false) }
+    var showAssistant by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
     val draft by vm.draft.collectAsStateWithLifecycle()
@@ -230,7 +231,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                         ExtendedFloatingActionButton(
                             text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
                             icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
-                            onClick = ::onMicClick,
+                            onClick = { showAssistant = true; onMicClick() },
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             shape = CircleShape,
@@ -297,7 +298,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
 
                 AnimatedVisibility(
-                    visible = tab == 0 && !busy && reply != null,
+                    visible = tab == 0 && !busy && reply != null && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
@@ -308,7 +309,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
 
                 AnimatedVisibility(
-                    visible = tab == 0 && busy,
+                    visible = tab == 0 && busy && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
@@ -324,6 +325,18 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             }
             }
             }
+        }
+
+        if (showAssistant) {
+            AssistantSheet(
+                vm = vm,
+                listening = listening,
+                partial = (voiceState as? VoiceRecognizer.State.Partial)?.text,
+                processing = processing,
+                onMic = ::onMicClick,
+                onStop = vm::stopListening,
+                onDismiss = { showAssistant = false; vm.stopListening() },
+            )
         }
 
         val activeAccounts = accounts.filter { !it.account.isArchived }
