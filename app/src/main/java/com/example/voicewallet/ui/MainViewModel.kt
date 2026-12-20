@@ -477,17 +477,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now()
         var parsed = IntentParser.parse(text, refs, today)
         lastViaAi = false
-        // Локальные правила не поняли фразу -> спрашиваем ИИ (если включён, есть сеть и прокси). Иначе остаёмся офлайн.
-        if (parsed is VoiceIntent.Unknown && settings.aiAssistant) {
-            val ai = container.assistant?.interpret(
+        // Локальные правила не поняли фразу или не нашли в ней сумму -> спрашиваем ИИ (если он включён и настроен).
+        // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
+        val assistant = container.assistant
+        if (assistant != null && settings.aiAssistant && IntentParser.needsHelp(parsed)) {
+            val ai = assistant.interpret(
                 text = text,
                 lang = if (_lang.value == VoiceLang.EN) "en" else "ru",
                 today = today,
                 accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
             )
-            if (ai != null && ai !is VoiceIntent.Unknown) {
-                parsed = ai
-                lastViaAi = true
+            when {
+                ai == null -> addChat(fromUser = false, text = str(R.string.ans_ai_unavailable), ai = false)
+                ai !is VoiceIntent.Unknown -> {
+                    parsed = ai
+                    lastViaAi = true
+                }
             }
         }
         val intent = parsed

@@ -1,7 +1,12 @@
 package com.example.voicewallet.domain
 
 import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
@@ -95,48 +100,73 @@ interface IntentSource {
  * ИИ-помощник через собственный прокси (см. server/, эндпоинт /v1/assist). Ключа Claude в приложении нет.
  * Наружу уходит только фраза, язык, сегодняшняя дата и названия счетов. Без сумм на счетах, баланса и истории.
  */
-class ProxyAssistant private constructor(
+class ProxyAssistant internal constructor(
     private val endpoint: String,
     private val token: String,
     private val isOnline: () -> Boolean,
+    private val totalTimeoutMs: Long = TOTAL_TIMEOUT_MS,
 ) : IntentSource {
 
+    /** null — ответа нет (нет сети, таймаут, не 2xx, битый ответ). Это не то же самое, что [VoiceIntent.Unknown] («ИИ не понял»). */
     override suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent? {
         if (!isOnline() || accounts.isEmpty()) return null
-        return withTimeoutOrNull(TOTAL_TIMEOUT_MS) { request(text, lang, today, accounts) }
+        return withTimeoutOrNull(totalTimeoutMs) { request(text, lang, today, accounts) }
     }
 
     private suspend fun request(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val body = JSONObject()
-                    .put("text", text.trim().take(MAX_TEXT))
-                    .put("lang", lang)
-                    .put("today", today.toString())
-                    .put(
-                        "accounts",
-                        JSONArray(accounts.take(20).map { a ->
-                            JSONObject().put("id", a.id).put("names", JSONArray(a.names.map { it.take(40) }.take(8)))
-                        }),
-                    )
-                val conn = URL(endpoint).openConnection() as HttpURLConnection
-                try {
+            val body = JSONObject()
+                .put("text", text.trim().take(MAX_TEXT))
+                .put("lang", lang)
+                .put("today", today.toString())
+                .put(
+                    "accounts",
+                    JSONArray(accounts.take(20).map { a ->
+                        JSONObject().put("id", a.id).put("names", JSONArray(a.names.map { it.take(40) }.take(8)))
+                    }),
+                )
+            val conn = URL(endpoint).openConnection() as HttpURLConnection
+            try {
+                // Блокирующее чтение само по себе не прерывается отменой корутины, поэтому
+                // при отмене (в том числе по общему таймауту) соединение закрывается принудительно.
+                abortOnCancel(conn) {
                     conn.requestMethod = "POST"
-                    conn.connectTimeout = 4_000
-                    conn.readTimeout = 10_000
+                    conn.connectTimeout = CONNECT_TIMEOUT_MS
+                    conn.readTimeout = READ_TIMEOUT_MS
                     conn.doOutput = true
                     conn.setRequestProperty("content-type", "application/json")
                     conn.setRequestProperty("x-app-token", token)
                     conn.outputStream.use { it.write(body.toString().toByteArray()) }
-                    if (conn.responseCode !in 200..299) return@runCatching null
+                    if (conn.responseCode !in 200..299) return@abortOnCancel null
                     val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).optJSONObject("intent")
-                        ?: return@runCatching null
+                        ?: return@abortOnCancel null
                     AiIntentMapper.map(json.toDto(), accounts.map { it.id }.toSet(), today)
-                } finally {
-                    conn.disconnect()
                 }
-            }.getOrNull()
+            } catch (e: CancellationException) {
+                throw e // отмену и таймаут нельзя проглатывать
+            } catch (e: Exception) {
+                null
+            } finally {
+                conn.disconnect()
+            }
         }
+
+    /** Выполняет блокирующий [block]; если корутину отменили, закрывает [conn], и блокирующий вызов падает сразу. */
+    private suspend fun <T> abortOnCancel(conn: HttpURLConnection, block: () -> T): T = coroutineScope {
+        // UNDISPATCHED: сторож гарантированно запущен до начала блокирующего вызова
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                conn.disconnect()
+            }
+        }
+        try {
+            block()
+        } finally {
+            watcher.cancel()
+        }
+    }
 
     private fun JSONObject.toDto() = AiIntentDto(
         action = optString("action", "unknown"),
@@ -158,7 +188,9 @@ class ProxyAssistant private constructor(
 
     companion object {
         private const val MAX_TEXT = 300
-        private const val TOTAL_TIMEOUT_MS = 9_000L
+        const val TOTAL_TIMEOUT_MS = 9_000L
+        private const val CONNECT_TIMEOUT_MS = 4_000
+        private const val READ_TIMEOUT_MS = 8_000
 
         /** null, если прокси не настроен или адрес не HTTPS. */
         fun createOrNull(baseUrl: String, token: String, isOnline: () -> Boolean = { true }): ProxyAssistant? {

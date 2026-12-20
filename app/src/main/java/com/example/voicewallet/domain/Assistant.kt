@@ -121,6 +121,19 @@ enum class Period {
 
 object IntentParser {
 
+    /**
+     * Локальный разбор «не уверен»: фраза не распознана или в денежной операции нет суммы
+     * (например, сумма названа словами: «кофе пятьсот»). Тогда стоит спросить ИИ, если он доступен.
+     * Если ИИ недоступен, остаётся локальный результат: приложение попросит недостающее у пользователя.
+     */
+    fun needsHelp(intent: VoiceIntent): Boolean = when (intent) {
+        VoiceIntent.Unknown -> true
+        is VoiceIntent.AddTransaction -> intent.amountMinor == null
+        is VoiceIntent.Transfer -> intent.amountMinor == null
+        is VoiceIntent.AdjustBalance -> intent.newBalanceMinor == null
+        else -> false
+    }
+
     private val addVerbs = Regex("(?<![\\p{L}])(добавь|добавить|запиши|записать|внеси|занеси|add|record|log|enter)(?![\\p{L}])")
     private val fillerOn = Regex("(?<![\\p{L}])(на|for|on)(?![\\p{L}])")
     private val prepositionBeforeAccount = Regex("(?<![\\p{L}])(с|со|на|в|по|через|из|from|with|in|by|on|using|via|to)\\s*$")
@@ -176,12 +189,12 @@ object IntentParser {
         }
 
         // 6. Сколько потрачено
-        if (has("сколько", "how") && has("потрат", "трат", "расход", "spent", "spend")) {
+        if (has("сколько", "how") && has("потрат", "трат", "расход", "заплат", "оплат", "spent", "spend", "paid")) {
             return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
         }
 
         // 7. Баланс: общий или конкретного счёта
-        if (hasQuestion && !has("потрат", "spent", "spend")) {
+        if (hasQuestion && !has("потрат", "заплат", "оплат", "spent", "spend", "paid")) {
             val account = AccountMatcher.summarize(hits)
             return if (account == AccountMatch.NotMentioned) VoiceIntent.QueryTotalBalance
             else VoiceIntent.QueryAccountBalance(account)
@@ -254,8 +267,8 @@ object IntentParser {
         "this", "все", "всё", "время", "all", "time", "за", "в", "на", "for", "on", "in", "of", "the",
     )
     private val fillerWords = listOf(
-        "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "денег", "деньги", "how", "much",
-        "many", "did", "do", "i", "we", "spend", "spent", "money", "мои", "мой", "my", "у", "меня", "сейчас",
+        "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "заплатил", "заплатила", "заплат",
+        "оплат", "денег", "деньги", "how", "much", "many", "did", "do", "i", "we", "spend", "spent", "paid", "money", "мои", "мой", "my", "у", "меня", "сейчас",
     )
 
     fun period(text: String): Period = when {

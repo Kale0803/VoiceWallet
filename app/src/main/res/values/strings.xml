@@ -162,6 +162,7 @@
     <string name="ans_compare_same">%1$s: %2$s, %3$s: %4$s. The same amount.</string>
     <string name="ans_budget_none">No monthly budget is set yet.</string>
     <string name="ans_unknown">I did not understand. Try: “spent 500 on lunch from Cash”, “transfer 1000 from MBank to Cash”, “what is my balance”.</string>
+    <string name="ans_ai_unavailable">The AI assistant is unavailable right now (no network or the proxy did not respond). I used the local rules, so please check the amount.</string>
     <string name="phrase_today">today</string>
     <string name="phrase_week">this week</string>
     <string name="phrase_month">this month</string>

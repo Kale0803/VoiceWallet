@@ -147,6 +147,36 @@ class AssistantTest {
 
     @Test fun blankIsUnknown() = assertEquals(VoiceIntent.Unknown, parse("   "))
 
+    // ---- когда спрашивать ИИ ----
+
+    @Test fun completeLocalIntentsDoNotNeedAi() {
+        for (phrase in listOf("кофе 500", "сколько у меня денег", "переведи 1000 с мбанка на наличные", "сколько осталось по бюджету")) {
+            assertTrue(phrase, !IntentParser.needsHelp(parse(phrase)))
+        }
+    }
+
+    @Test fun blankOrAmountlessPhrasesNeedAi() {
+        assertTrue(IntentParser.needsHelp(parse("   ")))
+        // сумма словами локально не разбирается: пусть попробует ИИ
+        assertTrue(IntentParser.needsHelp(parse("кофе пятьсот")))
+        assertTrue(IntentParser.needsHelp(parse("переведи с наличных на мбанк")))
+        assertTrue(IntentParser.needsHelp(parse("измени баланс наличных")))
+    }
+
+    @Test fun amountlessPhraseStillFallsBackToLocalDraft() {
+        // если ИИ недоступен, остаётся черновик, где сумму введёт пользователь
+        val i = parse("кофе пятьсот") as VoiceIntent.AddTransaction
+        assertEquals(null, i.amountMinor)
+        assertEquals("Кофе пятьсот", i.note)
+    }
+
+    @Test fun howMuchPaidIsASpendingQuestionNotBalance() {
+        val q = parse("сколько я заплатил за кофе") as VoiceIntent.QuerySpent
+        assertEquals("кофе", q.categoryText)
+        assertEquals(Period.THIS_MONTH, q.period)
+        assertEquals(Period.THIS_WEEK, (parse("how much have I paid this week") as VoiceIntent.QuerySpent).period)
+    }
+
     // ---- движок запросов ----
 
     private fun ms(d: LocalDate) = d.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
