@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "414446294171",
+    "project_id": "voicewallet-16550",
+    "storage_bucket": "voicewallet-16550.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:414446294171:android:aa0d7240a7f3dc09bc223e",
+        "android_client_info": {
+          "package_name": "com.example.VoiceWallet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBPGtiRi8m5VhqfOTM2sLsjr3lhzxkoVug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:414446294171:android:25d40df85b48e600bc223e",
+        "android_client_info": {
+          "package_name": "com.example.voicewallet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBPGtiRi8m5VhqfOTM2sLsjr3lhzxkoVug"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
