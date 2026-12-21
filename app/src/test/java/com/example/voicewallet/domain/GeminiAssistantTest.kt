@@ -8,8 +8,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.time.LocalDate
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class GeminiAssistantTest {
     private val today = LocalDate.of(2026, 12, 22)
     private val accounts = listOf(AiAccount(1, listOf("наличные")), AiAccount(2, listOf("simbank", "симбанк")))
