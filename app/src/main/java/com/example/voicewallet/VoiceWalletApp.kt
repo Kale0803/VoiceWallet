@@ -3,6 +3,7 @@ package com.example.voicewallet
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
+import kotlinx.coroutines.flow.first
 import com.example.voicewallet.data.AccountRepository
 import com.example.voicewallet.data.AppDatabase
 import com.example.voicewallet.data.AppSettings
@@ -12,6 +13,7 @@ import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.NetworkStatus
 import com.example.voicewallet.data.TransactionRepository
+import com.example.voicewallet.domain.HistoryCategorizer
 import com.example.voicewallet.domain.HybridCategorizer
 import com.example.voicewallet.domain.IntentSource
 import com.example.voicewallet.domain.ProxyAssistant
@@ -38,6 +40,10 @@ class AppContainer(context: Context) {
     val assistant: IntentSource? = ProxyAssistant.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() }
 
     val categorizer = HybridCategorizer(
+        history = HistoryCategorizer(
+            history = { repository.observeAll().first() },
+            categories = { categoryRepository.observeAll().first() },
+        ),
         rules = RuleCategorizer(),
         llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() },
     )

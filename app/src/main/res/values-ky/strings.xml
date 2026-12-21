@@ -36,6 +36,7 @@
     <string name="note">Сүрөттөмө</string>
     <string name="note_hint">Сүрөттөмө кошуңуз</string>
     <string name="category">Категория</string>
+    <string name="auto_history">Категория мурунку операцияларыңыздын негизинде тандалды</string>
     <string name="auto_rules">Категория автоматтык түрдө тандалды</string>
     <string name="auto_llm">Категорияны жасалма акыл тандады</string>
     <string name="auto_default">Категория аныкталган жок — тандаңыз</string>

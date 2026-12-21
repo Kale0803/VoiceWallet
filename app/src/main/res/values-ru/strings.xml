@@ -43,6 +43,7 @@
     <string name="note">Описание</string>
     <string name="note_hint">Добавьте описание</string>
     <string name="category">Категория</string>
+    <string name="auto_history">Категория подобрана по вашим прошлым операциям</string>
     <string name="auto_rules">Категория подобрана автоматически</string>
     <string name="auto_llm">Категория подобрана ИИ</string>
     <string name="auto_default">Категория не распознана — выберите</string>

@@ -659,7 +659,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     type = intent.type,
                     amount = intent.amountMinor?.let { Money.plain(it) }.orEmpty(),
                     note = note,
-                    categoryKey = guess.category.key,
+                    categoryKey = guess.key,
                     accountId = accountId,
                     source = source,
                     timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,

@@ -43,6 +43,7 @@
     <string name="note">Note</string>
     <string name="note_hint">Add a note</string>
     <string name="category">Category</string>
+    <string name="auto_history">Category picked from your past transactions</string>
     <string name="auto_rules">Category picked automatically</string>
     <string name="auto_llm">Category picked by AI</string>
     <string name="auto_default">Category not recognized — please pick</string>

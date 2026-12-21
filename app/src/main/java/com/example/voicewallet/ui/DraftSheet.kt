@@ -242,6 +242,7 @@ fun DraftSheet(
             }
 
             when (draft.autoSource) {
+                CategoryGuess.Source.HISTORY -> AutoHint(R.string.auto_history)
                 CategoryGuess.Source.RULES -> AutoHint(R.string.auto_rules)
                 CategoryGuess.Source.LLM -> AutoHint(R.string.auto_llm)
                 CategoryGuess.Source.DEFAULT -> AutoHint(R.string.auto_default)
