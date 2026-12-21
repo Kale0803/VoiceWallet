@@ -37,7 +37,9 @@ object HistoryLearner {
      */
     fun guess(note: String, type: TxType, history: List<TransactionEntity>, usable: (String) -> Boolean): String? {
         val target = normalize(note)
-        if (target.isEmpty()) return null
+        val words = stems(note)
+        // Заметка из одних чисел и коротких слов («250», «за») ничего не говорит о категории.
+        if (target.isEmpty() || words.isEmpty()) return null
         val rows = history.asSequence()
             .filter { it.type == type && it.note.isNotBlank() && usable(it.categoryKey) }
             .sortedByDescending { it.timestamp }
@@ -52,8 +54,6 @@ object HistoryLearner {
             return exact.first { counts.getValue(it.first.categoryKey) == best }.first.categoryKey
         }
 
-        val words = stems(note)
-        if (words.isEmpty()) return null
         val score = HashMap<String, Int>()
         for (word in words) {
             val weights = HashMap<String, Int>()
