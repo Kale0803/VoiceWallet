@@ -70,3 +70,16 @@ jobs:
             --title "Latest build" \
             --notes "Debug APK, built from commit ${{ github.sha }}" \
             --target ${{ github.sha }}
+
+      - name: Publish preview APK from the feature branch
+        if: github.ref == 'refs/heads/feature/voicewallet-modernization' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk VoiceWallet-preview.apk
+          gh release delete preview --yes --cleanup-tag || true
+          gh release create preview VoiceWallet-preview.apk \
+            --prerelease \
+            --title "Preview build (feature/voicewallet-modernization)" \
+            --notes "Debug APK from the feature branch, commit ${{ github.sha }}. Does not replace the 'latest' release from main." \
+            --target ${{ github.sha }}
