@@ -157,17 +157,16 @@ class AssistantTest {
 
     @Test fun blankOrAmountlessPhrasesNeedAi() {
         assertTrue(IntentParser.needsHelp(parse("   ")))
-        // сумма словами локально не разбирается: пусть попробует ИИ
-        assertTrue(IntentParser.needsHelp(parse("кофе пятьсот")))
+        assertTrue(IntentParser.needsHelp(parse("кофе"))) // суммы нет ни цифрами, ни словами
         assertTrue(IntentParser.needsHelp(parse("переведи с наличных на мбанк")))
         assertTrue(IntentParser.needsHelp(parse("измени баланс наличных")))
     }
 
     @Test fun amountlessPhraseStillFallsBackToLocalDraft() {
         // если ИИ недоступен, остаётся черновик, где сумму введёт пользователь
-        val i = parse("кофе пятьсот") as VoiceIntent.AddTransaction
+        val i = parse("кофе") as VoiceIntent.AddTransaction
         assertEquals(null, i.amountMinor)
-        assertEquals("Кофе пятьсот", i.note)
+        assertEquals("Кофе", i.note)
     }
 
     @Test fun howMuchPaidIsASpendingQuestionNotBalance() {
@@ -210,5 +209,47 @@ class AssistantTest {
     @Test fun monthComparison() {
         assertEquals(90_000L, QueryEngine.monthExpense(data, YearMonth.of(2026, 12), zone))
         assertEquals(70_000L, QueryEngine.monthExpense(data, YearMonth.of(2026, 11), zone))
+    }
+
+    // ---- числа словами и кыргызский ----
+
+    @Test fun spokenAmountIsUnderstoodLocallyWithoutAi() {
+        val i = parse("кофе пятьсот") as VoiceIntent.AddTransaction
+        assertEquals(50_000L, i.amountMinor)
+        assertTrue(!IntentParser.needsHelp(i))
+        val t = parse("переведи двести пятьдесят сом с наличных на мбанк") as VoiceIntent.Transfer
+        assertEquals(25_000L, t.amountMinor)
+    }
+
+    @Test fun kyrgyzSpending() {
+        val a = parse("кечээ такси эки жүз элүү сом сарптадым") as VoiceIntent.AddTransaction
+        assertEquals(TxType.EXPENSE, a.type)
+        assertEquals(25_000L, a.amountMinor)
+        assertEquals(1, a.daysAgo)
+        val inc = parse("маяна элүү миң сом түштү") as VoiceIntent.AddTransaction
+        assertEquals(TxType.INCOME, inc.type)
+        assertEquals(5_000_000L, inc.amountMinor)
+    }
+
+    @Test fun kyrgyzQuestions() {
+        assertEquals(VoiceIntent.QuerySpent(Period.TODAY, null), parse("бүгүн канча сарптадым"))
+        assertEquals(VoiceIntent.QuerySpent(Period.LAST_MONTH, null), parse("өткөн айда канча сарптадым"))
+        assertEquals(VoiceIntent.QuerySpent(Period.THIS_WEEK, null), parse("бул апта канча чыгым"))
+        assertEquals(VoiceIntent.QueryTotalBalance, parse("баланс канча"))
+        assertEquals(VoiceIntent.QueryTotalBalance, parse("эсепте канча калды"))
+        assertEquals(VoiceIntent.QueryBudgetLeft, parse("бюджет канча калды"))
+    }
+
+    @Test fun kyrgyzTransferKeepsOrderOfAccounts() {
+        val t = parse("мбанктан накталайга бир миң сом которуп бер") as VoiceIntent.Transfer
+        assertEquals(100_000L, t.amountMinor)
+        assertEquals(AccountMatch.Found(mb), t.from)
+        assertEquals(AccountMatch.Found(cash), t.to)
+    }
+
+    @Test fun russianWordsThatLookKyrgyzAreNotMisread() {
+        // «который» не должен включать перевод, «он» не должно становиться числом
+        val a = parse("кофе который он купил 200") as VoiceIntent.AddTransaction
+        assertEquals(20_000L, a.amountMinor)
     }
 }

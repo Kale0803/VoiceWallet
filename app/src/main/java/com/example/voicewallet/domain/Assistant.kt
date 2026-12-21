@@ -46,7 +46,7 @@ data class AccountHit(val accountId: Long, val start: Int, val end: Int)
 object AccountAliases {
     /** Как называют встроенные счета в речи (основы слов, чтобы ловить падежи: «наличными», «мбанка»). */
     fun forSystemKey(key: String?): List<String> = when (key) {
-        "cash" -> listOf("наличн", "налом", "наличк", "кэш", "кеш", "cash", "накта")
+        "cash" -> listOf("наличн", "налом", "наличк", "кэш", "кеш", "cash", "накта", "накталай")
         "simbank" -> listOf("симбанк", "сим банк", "simbank", "sim bank")
         "optima" -> listOf("оптим", "optima")
         "mbank" -> listOf("мбанк", "м банк", "эмбанк", "эм банк", "mbank", "m bank")
@@ -123,7 +123,7 @@ object IntentParser {
 
     /**
      * Локальный разбор «не уверен»: фраза не распознана или в денежной операции нет суммы
-     * (например, сумма названа словами: «кофе пятьсот»). Тогда стоит спросить ИИ, если он доступен.
+     * (ни цифрами, ни словами: «кофе»). Тогда стоит спросить ИИ, если он доступен.
      * Если ИИ недоступен, остаётся локальный результат: приложение попросит недостающее у пользователя.
      */
     fun needsHelp(intent: VoiceIntent): Boolean = when (intent) {
@@ -134,7 +134,7 @@ object IntentParser {
         else -> false
     }
 
-    private val addVerbs = Regex("(?<![\\p{L}])(добавь|добавить|запиши|записать|внеси|занеси|add|record|log|enter)(?![\\p{L}])")
+    private val addVerbs = Regex("(?<![\\p{L}])(добавь|добавить|запиши|записать|внеси|занеси|add|record|log|enter|кош|жаз)(?![\\p{L}])")
     private val fillerOn = Regex("(?<![\\p{L}])(на|for|on)(?![\\p{L}])")
     private val prepositionBeforeAccount = Regex("(?<![\\p{L}])(с|со|на|в|по|через|из|from|with|in|by|on|using|via|to)\\s*$")
 
@@ -151,10 +151,10 @@ object IntentParser {
         val hits = AccountMatcher.findHits(text, accounts)
         val words = tokens(text)
         fun has(vararg stems: String) = words.any { w -> stems.any { w.startsWith(it) } }
-        val hasQuestion = has("сколько", "how", "какой", "каков", "what", "покажи", "show", "баланс", "balance", "остат")
+        val hasQuestion = has("сколько", "how", "какой", "каков", "what", "покажи", "show", "баланс", "balance", "остат", "канча", "көрсөт", "калд", "калг")
 
         // 1. Корректировка баланса: «измени баланс наличных на 10 тысяч»
-        if (has("измен", "поменя", "установ", "исправ", "обнов", "set", "change", "update", "correct") &&
+        if (has("измен", "поменя", "установ", "исправ", "обнов", "set", "change", "update", "correct", "өзгөрт", "оңдо", "орнот") &&
             has("баланс", "balance")
         ) {
             val rest = removeSpans(text, hits)
@@ -162,13 +162,13 @@ object IntentParser {
         }
 
         // 2. Перевод между счетами
-        if (has("перевед", "перевод", "перевест", "перекин", "transfer") || (has("move") && has("to"))) {
+        if (has("перевед", "перевод", "перевест", "перекин", "transfer", "которуу", "которуп", "которду", "которгон", "өткөр") || (has("move") && has("to"))) {
             val (from, to) = splitTransfer(text, hits)
             return VoiceIntent.Transfer(PhraseParser.parse(removeSpans(text, hits)).amountMinor, from, to)
         }
 
         // 3. Сравнение месяцев
-        if (has("сравни", "compare")) {
+        if (has("сравни", "compare", "салыштыр")) {
             val found = monthMentions(words, today)
             val (a, b) = when (found.size) {
                 0 -> today.let { YearMonth.from(it).minusMonths(1) to YearMonth.from(it) }
@@ -179,22 +179,22 @@ object IntentParser {
         }
 
         // 4. Остаток бюджета
-        if (has("бюджет", "budget") && (hasQuestion || has("осталось", "left", "remain"))) {
+        if (has("бюджет", "budget") && (hasQuestion || has("осталось", "left", "remain", "калд", "калг"))) {
             return VoiceIntent.QueryBudgetLeft
         }
 
         // 5. Крупнейшие расходы
-        if (has("больш", "крупн", "biggest", "largest", "top", "самые") && has("расход", "трат", "expens", "spend", "purchas")) {
+        if (has("больш", "крупн", "biggest", "largest", "top", "самые", "чоң") && has("расход", "трат", "expens", "spend", "purchas", "чыгым", "сарп")) {
             return VoiceIntent.QueryTopExpenses(period(text))
         }
 
         // 6. Сколько потрачено
-        if (has("сколько", "how") && has("потрат", "трат", "расход", "заплат", "оплат", "spent", "spend", "paid")) {
+        if (has("сколько", "how", "канча") && has("потрат", "трат", "расход", "заплат", "оплат", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
             return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
         }
 
         // 7. Баланс: общий или конкретного счёта
-        if (hasQuestion && !has("потрат", "заплат", "оплат", "spent", "spend", "paid")) {
+        if (hasQuestion && !has("потрат", "заплат", "оплат", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
             val account = AccountMatcher.summarize(hits)
             return if (account == AccountMatch.NotMentioned) VoiceIntent.QueryTotalBalance
             else VoiceIntent.QueryAccountBalance(account)
@@ -265,17 +265,19 @@ object IntentParser {
     private val periodWords = listOf(
         "сегодня", "today", "недел", "week", "месяц", "month", "прошл", "last", "этот", "этом", "эту", "этой",
         "this", "все", "всё", "время", "all", "time", "за", "в", "на", "for", "on", "in", "of", "the",
+        "бүгүн", "апта", "ай", "айда", "айдын", "өткөн", "ушул", "бул", "үчүн", "убак", "бардык",
     )
     private val fillerWords = listOf(
         "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "заплатил", "заплатила", "заплат",
         "оплат", "денег", "деньги", "how", "much", "many", "did", "do", "i", "we", "spend", "spent", "paid", "money", "мои", "мой", "my", "у", "меня", "сейчас",
+        "канча", "мен", "менин", "акча", "чыгым", "сарп", "төлө", "харж",
     )
 
     fun period(text: String): Period = when {
-        Regex("(?<![\\p{L}])(сегодня|today)(?![\\p{L}])").containsMatchIn(text) -> Period.TODAY
-        Regex("прошл\\p{L}*\\s+месяц|last\\s+month").containsMatchIn(text) -> Period.LAST_MONTH
-        Regex("недел|(?<![\\p{L}])week").containsMatchIn(text) -> Period.THIS_WEEK
-        Regex("все?\\s*врем|всё\\s*врем|all\\s+time|за\\s+вс[её](?![\\p{L}])").containsMatchIn(text) -> Period.ALL
+        Regex("(?<![\\p{L}])(сегодня|today|бүгүн)(?![\\p{L}])").containsMatchIn(text) -> Period.TODAY
+        Regex("прошл\\p{L}*\\s+месяц|last\\s+month|өткөн\\s+ай").containsMatchIn(text) -> Period.LAST_MONTH
+        Regex("недел|апта|(?<![\\p{L}])week").containsMatchIn(text) -> Period.THIS_WEEK
+        Regex("все?\\s*врем|всё\\s*врем|all\\s+time|за\\s+вс[её](?![\\p{L}])|бардык\\s+убак").containsMatchIn(text) -> Period.ALL
         else -> Period.THIS_MONTH
     }
 

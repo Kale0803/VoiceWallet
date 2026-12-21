@@ -33,6 +33,7 @@
     <string name="voice_unavailable">Распознавание речи недоступно на этом устройстве</string>
     <string name="mic_permission_denied">Для голосового ввода нужен доступ к микрофону</string>
     <string name="recognition_error">Не удалось распознать речь (код %1$d). Попробуйте ещё раз.</string>
+    <string name="recognition_lang_unavailable">Этот язык распознавания недоступен на устройстве. Переключитесь на RU или EN.</string>
 
     <string name="deleted">Операция удалена</string>
     <string name="undo">Отменить</string>

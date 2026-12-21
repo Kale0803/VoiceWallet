@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class VoiceLang(val tag: String, val label: String) {
     RU("ru-RU", "RU"),
     EN("en-US", "EN"),
+
+    /** Кыргызский: распознаётся не на каждом устройстве (зависит от службы речи); при отказе приложение так и скажет. */
+    KY("ky-KG", "KY"),
 }
 
 /**

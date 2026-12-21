@@ -28,6 +28,7 @@
     <string name="voice_unavailable">Бул түзмөктө сүйлөөнү таануу жеткиликсиз</string>
     <string name="mic_permission_denied">Үн менен киргизүү үчүн микрофонго уруксат керек</string>
     <string name="recognition_error">Сүйлөөнү тануу мүмкүн болгон жок (код %1$d). Кайра аракет кылыңыз.</string>
+    <string name="recognition_lang_unavailable">Бул тилде таануу түзмөктө жеткиликсиз. RU же EN тандаңыз.</string>
     <string name="deleted">Операция өчүрүлдү</string>
     <string name="undo">Кайтаруу</string>
     <string name="new_transaction">Жаңы операция</string>

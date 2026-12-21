@@ -189,7 +189,10 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         val s = voiceState
         if (s is VoiceRecognizer.State.Error) {
             vm.voice.stop()
-            snackbar.showSnackbar(context.getString(R.string.recognition_error, s.code))
+            // 12 и 13: язык распознавания не поддерживается или недоступен на этом устройстве (ERROR_LANGUAGE_*)
+            val msg = if (s.code == 12 || s.code == 13) context.getString(R.string.recognition_lang_unavailable)
+            else context.getString(R.string.recognition_error, s.code)
+            snackbar.showSnackbar(msg)
         }
     }
 

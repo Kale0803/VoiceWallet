@@ -55,7 +55,8 @@ test('validateAssistRequest accepts a normal request and rejects bad ones', () =
   assert.equal(validateAssistRequest(okReq).ok, true);
   assert.equal(validateAssistRequest({ ...okReq, text: '' }).ok, false);
   assert.equal(validateAssistRequest({ ...okReq, text: 'x'.repeat(301) }).ok, false);
-  assert.equal(validateAssistRequest({ ...okReq, lang: 'ky' }).ok, false);
+  assert.equal(validateAssistRequest({ ...okReq, lang: 'ky' }).ok, true);
+  assert.equal(validateAssistRequest({ ...okReq, lang: 'de' }).ok, false);
   assert.equal(validateAssistRequest({ ...okReq, today: 'вчера' }).ok, false);
   assert.equal(validateAssistRequest({ ...okReq, accounts: [] }).ok, false);
   assert.equal(validateAssistRequest({ ...okReq, accounts: [{ id: -1, names: [] }] }).ok, false);

@@ -18,8 +18,8 @@ data class ParsedPhrase(
  * Разбирает распознанную фразу ("вчера такси 1 200", "salary 50 thousand")
  * на тип операции, сумму, дату и описание. Чистый Kotlin, без Android-зависимостей.
  *
- * Ограничение: числа словами ("двести пятьдесят") не поддерживаются — Android
- * SpeechRecognizer обычно сам возвращает цифры.
+ * Числа словами ("двести пятьдесят", "эки жүз элүү") переводятся в цифры в [NumberWords];
+ * Android SpeechRecognizer обычно и сам возвращает цифры.
  */
 object PhraseParser {
 
@@ -32,29 +32,31 @@ object PhraseParser {
     )
 
     private val dateRegex = Regex(
-        """(?<![\p{L}])(позавчера|вчера|сегодня|yesterday|today)(?![\p{L}])"""
+        """(?<![\p{L}])(позавчера|вчера|сегодня|yesterday|today|бүрсүгүнү|кечээ|бүгүн)(?![\p{L}])"""
     )
 
     private val incomeStems = listOf(
         "получил", "заработал", "зарплат", "аванс", "доход", "пришл", "пришё",
         "начислил", "премия", "премию", "кэшбэк", "кешбэк", "вернули", "возврат", "подарили",
         "received", "earned", "salary", "income", "refund", "cashback", "paycheck",
+        "киреше", "маяна", "түшт", "сыйлык",
     )
 
     private val expenseStems = listOf(
         "потратил", "купил", "заплатил", "оплатил", "spent", "bought", "paid",
+        "сарптад", "төлөд", "сатып", "харжад", "чыгым",
     )
 
     fun parse(raw: String): ParsedPhrase {
-        val text = raw.trim().lowercase()
+        val text = NumberWords.normalize(raw.trim().lowercase())
         val words = text.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
         val isIncome = words.any { w -> incomeStems.any { w.startsWith(it) } } &&
             words.none { w -> expenseStems.any { w.startsWith(it) } }
 
         val daysAgo = when {
-            "позавчера" in text -> 2
-            "вчера" in text || "yesterday" in text -> 1
+            "позавчера" in text || "бүрсүгүнү" in text -> 2
+            "вчера" in text || "yesterday" in text || "кечээ" in text -> 1
             else -> 0
         }
 

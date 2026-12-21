@@ -33,6 +33,7 @@
     <string name="voice_unavailable">Speech recognition is not available on this device</string>
     <string name="mic_permission_denied">Microphone permission is required for voice input</string>
     <string name="recognition_error">Could not recognize speech (code %1$d). Try again.</string>
+    <string name="recognition_lang_unavailable">This speech language is not available on this device. Switch to RU or EN.</string>
 
     <string name="deleted">Transaction deleted</string>
     <string name="undo">Undo</string>

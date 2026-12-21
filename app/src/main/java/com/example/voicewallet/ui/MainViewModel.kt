@@ -344,7 +344,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _lang = MutableStateFlow(
         when (Locale.getDefault().language) {
-            "ru", "ky" -> VoiceLang.RU // в Кыргызстане голосом чаще говорят по-русски; разбор команд знает только ru и en
+            "ru", "ky" -> VoiceLang.RU // по умолчанию русский: он распознаётся надёжнее; кыргызский включается вручную
             else -> VoiceLang.EN
         }
     )
@@ -548,6 +548,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun speechLocale(): Locale = when (_lang.value) {
         VoiceLang.RU -> Locale("ru", "RU")
         VoiceLang.EN -> Locale.US
+        VoiceLang.KY -> Locale("ky", "KG")
     }
 
     private val _chat = MutableStateFlow<List<ChatMessage>>(emptyList())
@@ -623,7 +624,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (assistant != null && settings.aiAssistant && IntentParser.needsHelp(parsed)) {
             val ai = assistant.interpret(
                 text = text,
-                lang = if (_lang.value == VoiceLang.EN) "en" else "ru",
+                lang = when (_lang.value) {
+                    VoiceLang.EN -> "en"
+                    VoiceLang.KY -> "ky"
+                    VoiceLang.RU -> "ru"
+                },
                 today = today,
                 accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
             )
