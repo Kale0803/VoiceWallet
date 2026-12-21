@@ -7,6 +7,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Firebase (Gemini) включается, только если рядом лежит app/google-services.json. Без него приложение собирается и работает как раньше.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Опциональный ключ для LLM-фолбэка категоризации. Кладётся в local.properties:
 //   anthropic.apiKey=sk-ant-...
 // ВНИМАНИЕ: ключ, зашитый в APK, можно извлечь. Для релиза используйте свой прокси-бэкенд.
@@ -89,6 +94,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.coroutines.android)
+    implementation(libs.firebase.ai)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

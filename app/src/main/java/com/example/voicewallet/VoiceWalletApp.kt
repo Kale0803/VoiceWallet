@@ -16,6 +16,7 @@ import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.HistoryCategorizer
 import com.example.voicewallet.domain.HybridCategorizer
 import com.example.voicewallet.domain.IntentSource
+import com.example.voicewallet.domain.FirebaseGemini
 import com.example.voicewallet.domain.ProxyAssistant
 import com.example.voicewallet.domain.ProxyCategorizer
 import com.example.voicewallet.domain.RuleCategorizer
@@ -36,8 +37,10 @@ class AppContainer(context: Context) {
     val settings = AppSettings(context)
     private val network = NetworkStatus(context)
 
-    /** ИИ-разбор свободной речи. null, если прокси не настроен: тогда работают только локальные правила. */
-    val assistant: IntentSource? = ProxyAssistant.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() }
+    /** ИИ-разбор свободной речи: свой прокси, если настроен, иначе Gemini через Firebase, если он подключён. Иначе null: только локальные правила. */
+    val assistant: IntentSource? =
+        ProxyAssistant.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() }
+            ?: FirebaseGemini.createOrNull(context) { network.isOnline() }
 
     val categorizer = HybridCategorizer(
         history = HistoryCategorizer(

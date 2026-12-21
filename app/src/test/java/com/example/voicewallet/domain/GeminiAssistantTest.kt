@@ -1,0 +1,81 @@
+package com.example.voicewallet.domain
+
+import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class GeminiAssistantTest {
+    private val today = LocalDate.of(2026, 12, 22)
+    private val accounts = listOf(AiAccount(1, listOf("наличные")), AiAccount(2, listOf("simbank", "симбанк")))
+
+    private fun run(
+        online: Boolean = true,
+        timeout: Long = 2_000,
+        gen: suspend (String) -> String?,
+    ): VoiceIntent? = runBlocking {
+        GeminiAssistant({ online }, timeout, gen).interpret("кофе двести пятьдесят с симбанка", "ru", today, accounts)
+    }
+
+    @Test fun validJsonBecomesIntent() {
+        val r = run { """{"action":"add_transaction","type":"EXPENSE","amount":250,"note":"кофе","days_ago":0,"account_id":2}""" }
+        assertTrue(r is VoiceIntent.AddTransaction)
+        r as VoiceIntent.AddTransaction
+        assertEquals(TxType.EXPENSE, r.type)
+        assertEquals(25_000L, r.amountMinor)
+        assertEquals(AccountMatch.Found(2), r.account)
+    }
+
+    @Test fun jsonInsideMarkdownFenceIsAccepted() {
+        val r = run { "```json\n{\"action\":\"query_total_balance\"}\n```" }
+        assertEquals(VoiceIntent.QueryTotalBalance, r)
+    }
+
+    @Test fun unknownAccountIdIsDropped() {
+        val r = run { """{"action":"add_transaction","type":"EXPENSE","amount":10,"account_id":99}""" } as VoiceIntent.AddTransaction
+        assertEquals(AccountMatch.NotMentioned, r.account)
+    }
+
+    @Test fun garbageAndUnknownActionAreNotTrusted() {
+        assertNull(run { "не знаю" })
+        assertEquals(VoiceIntent.Unknown, run { """{"action":"drop_all_tables"}""" })
+    }
+
+    @Test fun negativeAmountIsRejected() {
+        val r = run { """{"action":"add_transaction","type":"EXPENSE","amount":-5}""" } as VoiceIntent.AddTransaction
+        assertNull(r.amountMinor)
+    }
+
+    @Test fun failuresGiveNullNotUnknown() {
+        assertNull(run { throw IllegalStateException("403 app check") })
+        assertNull(run { null })
+        assertNull(run(online = false) { error("must not be called") })
+    }
+
+    @Test fun slowModelHitsTimeout() {
+        assertNull(run(timeout = 50) { delay(5_000); """{"action":"query_total_balance"}""" })
+    }
+
+    @Test fun cancellationIsNotSwallowed() {
+        var thrown = false
+        try {
+            run { throw CancellationException("cancel") }
+        } catch (e: CancellationException) {
+            thrown = true
+        }
+        assertTrue(thrown)
+    }
+
+    @Test fun promptContainsAccountsButNoBalancesAndMarksMessageUntrusted() {
+        var seen = ""
+        run { seen = it; null }
+        assertTrue(seen.contains("2: simbank / симбанк"))
+        assertTrue(seen.contains("untrusted"))
+        assertTrue(seen.contains("Message: кофе двести пятьдесят с симбанка"))
+    }
+}
