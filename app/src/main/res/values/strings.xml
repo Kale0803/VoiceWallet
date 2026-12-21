@@ -252,4 +252,23 @@
     <string name="sug_spent">how much did I spend this month</string>
     <string name="sug_transfer">transfer 1000 from cash to MBank</string>
     <string name="sug_budget">how much is left in my budget</string>
+    <string name="section_data">Data</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_desc">All accounts, transactions, budgets and goals in one JSON file</string>
+    <string name="restore_title">Restore from backup</string>
+    <string name="restore_desc">Replaces all data in the app</string>
+    <string name="csv_title">Export transactions (CSV)</string>
+    <string name="csv_desc">For Excel and Google Sheets. A CSV cannot be restored, use a backup for that</string>
+    <string name="backup_export_done">Backup saved. Transactions: %1$d</string>
+    <string name="csv_export_done">Export ready. Rows: %1$d</string>
+    <string name="backup_export_failed">Could not save the file. Your data in the app is unchanged.</string>
+    <string name="restore_read_failed">Could not read the file.</string>
+    <string name="restore_err_not_backup">This is not a VoiceWallet backup. Nothing was changed.</string>
+    <string name="restore_err_newer">This backup was made by a newer version of the app. Please update VoiceWallet. Nothing was changed.</string>
+    <string name="restore_err_corrupt">The file is damaged or contains invalid data. Nothing was changed.</string>
+    <string name="restore_failed">Could not restore the data. Your previous data is intact.</string>
+    <string name="restore_done">Data restored. Transactions: %1$d</string>
+    <string name="restore_confirm_title">Replace all data?</string>
+    <string name="restore_confirm_body">Backup from %1$s: %2$d accounts, %3$d transactions, %4$d transfers. All current data in the app will be replaced and this cannot be undone. If you need it, save a backup first.</string>
+    <string name="restore_confirm_yes">Replace</string>
 </resources>

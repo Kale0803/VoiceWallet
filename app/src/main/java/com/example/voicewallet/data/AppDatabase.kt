@@ -26,6 +26,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun budgetDao(): BudgetDao
     abstract fun goalDao(): GoalDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         /** Версия 1 -> 2: счета, переводы, корректировки. Старые операции уходят на счёт «Наличные». */

@@ -1,13 +1,20 @@
 package com.example.voicewallet.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.data.BackupCodec
+import com.example.voicewallet.data.BackupData
+import com.example.voicewallet.data.BackupDecode
+import com.example.voicewallet.data.BackupError
+import com.example.voicewallet.data.BackupSummary
 import com.example.voicewallet.data.BudgetEntity
+import com.example.voicewallet.data.CsvExport
 import com.example.voicewallet.data.GoalProgress
 import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.CategoryEntity
@@ -54,7 +61,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -63,6 +72,9 @@ import java.util.Calendar
 import java.util.Locale
 
 const val DAY_MS = 24L * 60 * 60 * 1000
+
+/** Копия весит килобайты или единицы мегабайт; всё, что больше, точно не она. */
+private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
 
 /** Черновик операции в форме подтверждения (новая или редактируемая). */
 data class Draft(
@@ -106,7 +118,12 @@ sealed interface UiEvent {
     /** Неожиданная ошибка при выполнении действия; данные не изменены или откатились транзакцией. */
     data object Failure : UiEvent
     data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
+    /** Короткое сообщение пользователю (результат экспорта, восстановления). */
+    data class Notice(val text: String) : UiEvent
 }
+
+/** Проверенная копия, ждущая подтверждения: до него текущие данные не трогаются. */
+data class RestorePrompt(val data: BackupData, val summary: BackupSummary)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -392,6 +409,129 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 _events.emit(UiEvent.Failure)
             }
+        }
+    }
+
+    // ---------- резервная копия и экспорт ----------
+
+    private val backupRepo = container.backupRepository
+    private val _restorePrompt = MutableStateFlow<RestorePrompt?>(null)
+    val restorePrompt: StateFlow<RestorePrompt?> = _restorePrompt.asStateFlow()
+
+    private fun notice(resId: Int, vararg args: Any) {
+        viewModelScope.launch { _events.emit(UiEvent.Notice(str(resId, *args))) }
+    }
+
+    private fun writeTo(uri: Uri, bytes: ByteArray) {
+        val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no stream")
+        out.use { it.write(bytes) }
+    }
+
+    /** Читает не больше [MAX_BACKUP_BYTES]; больший файл точно не наша копия. null — слишком большой. */
+    private fun readFrom(uri: Uri): ByteArray? {
+        val input = getApplication<Application>().contentResolver.openInputStream(uri) ?: throw java.io.IOException("no stream")
+        return input.use {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = it.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > MAX_BACKUP_BYTES) return@use null
+            }
+            out.toByteArray()
+        }
+    }
+
+    fun exportBackup(uri: Uri) {
+        launchSafe {
+            val count = try {
+                withContext(Dispatchers.IO) {
+                    val data = backupRepo.snapshot()
+                    writeTo(uri, BackupCodec.encode(data, System.currentTimeMillis(), backupRepo.dbVersion()).toByteArray(Charsets.UTF_8))
+                    data.transactions.size
+                }
+            } catch (e: java.io.IOException) {
+                notice(R.string.backup_export_failed)
+                return@launchSafe
+            }
+            notice(R.string.backup_export_done, count)
+        }
+    }
+
+    fun exportCsv(uri: Uri) {
+        launchSafe {
+            val rows = try {
+                withContext(Dispatchers.IO) {
+                    val data = backupRepo.snapshot()
+                    val names = data.categories.associate { c ->
+                        c.id to (c.customName ?: Category.fromKeyOrNull(c.id)?.let { str(it.label) } ?: c.id)
+                    }
+                    val csv = CsvExport.build(
+                        data = data,
+                        zone = ZoneId.systemDefault(),
+                        accountName = { a -> accountName(a) },
+                        categoryName = { key -> names[key] ?: key },
+                    )
+                    writeTo(uri, (CsvExport.BOM + csv).toByteArray(Charsets.UTF_8))
+                    data.transactions.size + data.transfers.size + data.adjustments.size + data.contributions.size
+                }
+            } catch (e: java.io.IOException) {
+                notice(R.string.backup_export_failed)
+                return@launchSafe
+            }
+            notice(R.string.csv_export_done, rows)
+        }
+    }
+
+    /** Шаг 1 восстановления: читаем и полностью проверяем файл. Данные не меняются, пока пользователь не подтвердит. */
+    fun prepareRestore(uri: Uri) {
+        launchSafe {
+            val bytes = try {
+                withContext(Dispatchers.IO) { readFrom(uri) }
+            } catch (e: java.io.IOException) {
+                notice(R.string.restore_read_failed)
+                return@launchSafe
+            }
+            val decoded = if (bytes == null) BackupDecode.Err(BackupError.NOT_A_BACKUP)
+            else withContext(Dispatchers.Default) { BackupCodec.decode(bytes.toString(Charsets.UTF_8)) }
+            when (decoded) {
+                is BackupDecode.Ok -> _restorePrompt.value = RestorePrompt(decoded.data, decoded.summary)
+                is BackupDecode.Err -> notice(
+                    when (decoded.error) {
+                        BackupError.NOT_A_BACKUP -> R.string.restore_err_not_backup
+                        BackupError.NEWER_FORMAT -> R.string.restore_err_newer
+                        BackupError.CORRUPT -> R.string.restore_err_corrupt
+                    },
+                )
+            }
+        }
+    }
+
+    fun cancelRestore() {
+        _restorePrompt.value = null
+    }
+
+    /** Шаг 2: заменяем все данные. Одна транзакция: при любой ошибке прежние данные остаются. */
+    fun confirmRestore() {
+        val prompt = _restorePrompt.value ?: return
+        _restorePrompt.value = null
+        launchSafe {
+            try {
+                withContext(Dispatchers.IO) { backupRepo.restore(prompt.data) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                notice(R.string.restore_failed)
+                return@launchSafe
+            }
+            // Всё, что в памяти ссылалось на старые данные, сбрасываем.
+            _draft.value = null
+            _pending.value = null
+            _filter.value = TxFilter()
+            _datePreset.value = DatePreset.ALL
+            _analyticsAccount.value = null
+            clearChat()
+            notice(R.string.restore_done, prompt.summary.transactions)
         }
     }
 

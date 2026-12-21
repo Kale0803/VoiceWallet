@@ -6,6 +6,7 @@ import androidx.room.Room
 import com.example.voicewallet.data.AccountRepository
 import com.example.voicewallet.data.AppDatabase
 import com.example.voicewallet.data.AppSettings
+import com.example.voicewallet.data.BackupRepository
 import com.example.voicewallet.data.BudgetRepository
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
@@ -29,6 +30,7 @@ class AppContainer(context: Context) {
     val categoryRepository = CategoryRepository(db)
     val budgetRepository = BudgetRepository(db)
     val goalRepository = GoalRepository(db, accountRepository)
+    val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
     private val network = NetworkStatus(context)
 

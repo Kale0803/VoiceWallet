@@ -163,6 +163,10 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(context.getString(R.string.err_generic))
                 }
+                is UiEvent.Notice -> scope.launch {
+                    snackbar.currentSnackbarData?.dismiss()
+                    snackbar.showSnackbar(event.text, duration = SnackbarDuration.Long)
+                }
                 is UiEvent.BudgetWarning -> scope.launch {
                     val name = catalogState.resolve(event.categoryId).let { it.customName
                         ?: com.example.voicewallet.data.Category.fromKeyOrNull(it.id)?.let { c -> context.getString(c.label) }

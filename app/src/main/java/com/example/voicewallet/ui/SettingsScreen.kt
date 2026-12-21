@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,6 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
@@ -28,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -53,6 +59,37 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
     val cs = MaterialTheme.colorScheme
     var showCategories by remember { mutableStateOf(false) }
     if (showCategories) CategoriesSheet(vm, onDismiss = { showCategories = false })
+
+    // Системные окна выбора файла: разрешения на память не нужны, файл выбирает сам пользователь.
+    val stamp = java.time.LocalDate.now().toString()
+    val backupSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) vm.exportBackup(uri)
+    }
+    val csvSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) vm.exportCsv(uri)
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.prepareRestore(uri)
+    }
+    val restorePrompt by vm.restorePrompt.collectAsStateWithLifecycle()
+    restorePrompt?.let { prompt ->
+        val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(prompt.summary.exportedAt))
+        AlertDialog(
+            onDismissRequest = vm::cancelRestore,
+            title = { Text(stringResource(R.string.restore_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.restore_confirm_body,
+                        date, prompt.summary.accounts, prompt.summary.transactions, prompt.summary.transfers,
+                    ),
+                )
+            },
+            confirmButton = { TextButton(onClick = vm::confirmRestore) { Text(stringResource(R.string.restore_confirm_yes), color = cs.error) } },
+            dismissButton = { TextButton(onClick = vm::cancelRestore) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
 
     Column(
         Modifier
@@ -106,6 +143,33 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
             SettingRow(stringResource(R.string.currency), icon = Icons.Rounded.AccountBalanceWallet) {
                 Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
             }
+        }
+
+        SectionLabel(stringResource(R.string.section_data))
+        SettingsCard {
+            SettingRow(
+                stringResource(R.string.backup_title),
+                icon = Icons.Rounded.Backup,
+                subtitle = stringResource(R.string.backup_desc),
+                chevron = true,
+                onClick = { backupSaver.launch("voicewallet-backup-$stamp.json") },
+            ) {}
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(
+                stringResource(R.string.restore_title),
+                icon = Icons.Rounded.Restore,
+                subtitle = stringResource(R.string.restore_desc),
+                chevron = true,
+                onClick = { restorePicker.launch(arrayOf("*/*")) },
+            ) {}
+            HorizontalDivider(color = cs.outlineVariant)
+            SettingRow(
+                stringResource(R.string.csv_title),
+                icon = Icons.Rounded.TableChart,
+                subtitle = stringResource(R.string.csv_desc),
+                chevron = true,
+                onClick = { csvSaver.launch("voicewallet-operations-$stamp.csv") },
+            ) {}
         }
 
         SectionLabel(stringResource(R.string.section_about))

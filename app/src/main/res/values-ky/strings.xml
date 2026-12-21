@@ -242,4 +242,23 @@
     <string name="sug_spent">сколько я потратил в этом месяце</string>
     <string name="sug_transfer">переведи 1000 с наличных на мбанк</string>
     <string name="sug_budget">сколько осталось по бюджету</string>
+    <string name="section_data">Маалыматтар</string>
+    <string name="backup_title">Резервдик көчүрмө</string>
+    <string name="backup_desc">Бардык эсептер, операциялар, бюджеттер жана максаттар бир JSON файлында</string>
+    <string name="restore_title">Көчүрмөдөн калыбына келтирүү</string>
+    <string name="restore_desc">Колдонмодогу бардык маалыматты алмаштырат</string>
+    <string name="csv_title">Операцияларды экспорттоо (CSV)</string>
+    <string name="csv_desc">Excel жана Google Таблицалар үчүн. CSV файлынан калыбына келтирүү мүмкүн эмес, ал үчүн көчүрмө бар</string>
+    <string name="backup_export_done">Көчүрмө сакталды. Операциялар: %1$d</string>
+    <string name="csv_export_done">Экспорт даяр. Саптар: %1$d</string>
+    <string name="backup_export_failed">Файлды сактоо мүмкүн болгон жок. Колдонмодогу маалымат өзгөргөн жок.</string>
+    <string name="restore_read_failed">Файлды окуу мүмкүн болгон жок.</string>
+    <string name="restore_err_not_backup">Бул VoiceWallet көчүрмөсү эмес. Эч нерсе өзгөргөн жок.</string>
+    <string name="restore_err_newer">Көчүрмө колдонмонун жаңыраак версиясында жасалган. VoiceWallet жаңыртыңыз. Эч нерсе өзгөргөн жок.</string>
+    <string name="restore_err_corrupt">Файл бузулган же туура эмес маалымат бар. Эч нерсе өзгөргөн жок.</string>
+    <string name="restore_failed">Маалыматты калыбына келтирүү мүмкүн болгон жок. Мурунку маалымат сакталды.</string>
+    <string name="restore_done">Маалымат калыбына келтирилди. Операциялар: %1$d</string>
+    <string name="restore_confirm_title">Бардык маалымат алмаштырылсынбы?</string>
+    <string name="restore_confirm_body">%1$s күнүндөгү көчүрмө: эсептер %2$d, операциялар %3$d, которуулар %4$d. Колдонмодогу азыркы бардык маалымат алмаштырылат, муну артка кайтаруу мүмкүн эмес. Керек болсо, алгач көчүрмөсүн сактап алыңыз.</string>
+    <string name="restore_confirm_yes">Алмаштыруу</string>
 </resources>
