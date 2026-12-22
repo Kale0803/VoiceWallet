@@ -92,4 +92,10 @@ class GeminiAssistantTest {
         ok.interpret("баланс", "ru", today, accounts)
         assertNull(ok.lastError)
     }
+
+    @Test fun restResponseTextSkipsThoughtsAndSignatures() {
+        val json = """{"candidates":[{"content":{"parts":[{"text":"hidden","thought":true},{"text":"{\"action\":\"query_total_balance\"}","thoughtSignature":"abc"}]}}]}"""
+        assertEquals("{\"action\":\"query_total_balance\"}", FirebaseGemini.extractText(json))
+        assertNull(FirebaseGemini.extractText("""{"candidates":[]}"""))
+    }
 }
