@@ -55,7 +55,7 @@ class GeminiAssistant(
     companion object {
         private const val MAX_TEXT = 300
         const val TOTAL_TIMEOUT_MS = 30_000L
-        private const val DIAG_TIMEOUT_MS = 6_000L
+        private const val DIAG_TIMEOUT_MS = 10_000L
 
         internal val ACTIONS = listOf(
             "add_transaction", "transfer", "adjust_balance", "query_total_balance", "query_account_balance",
