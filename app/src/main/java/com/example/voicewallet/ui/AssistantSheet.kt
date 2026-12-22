@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.material3.TextField
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -7,7 +8,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +45,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -106,7 +105,7 @@ fun AssistantSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = cs.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = SheetShape,
     ) {
         Column(
             Modifier
@@ -127,7 +126,7 @@ fun AssistantSheet(
                             Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(if (aiActive) cs.primary else cs.onSurfaceVariant),
+                                .background(if (aiActive) appColors.incomeFill else cs.onSurfaceVariant),
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(
@@ -172,12 +171,13 @@ fun AssistantSheet(
 
             // Ввод
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
-                OutlinedTextField(
+                TextField(
                     value = input,
                     onValueChange = { input = it.take(300) },
                     placeholder = { Text(stringResource(R.string.assistant_input_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
+                    shape = CircleShape,
+                    colors = appFieldColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { send() }),
                     modifier = Modifier.weight(1f),
@@ -234,16 +234,7 @@ private fun EmptyAssistant(onPick: (String) -> Unit) {
         Spacer(Modifier.height(20.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             suggestions.forEach { s ->
-                Text(
-                    "«$s»",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = cs.onSurface,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .appCard(RoundedCornerShape(16.dp))
-                        .clickable { onPick(s) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                )
+                Pill("«$s»", selected = false, onClick = { onPick(s) })
             }
         }
     }
@@ -261,8 +252,7 @@ private fun Bubble(m: ChatMessage) {
         Column(
             Modifier
                 .widthIn(max = 320.dp)
-                .clip(shape)
-                .then(if (m.fromUser) Modifier.background(cs.primary) else Modifier.appCard(shape))
+                .then(if (m.fromUser) Modifier.background(cs.primary, shape) else Modifier.appCard(shape))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(
@@ -295,7 +285,6 @@ private fun LiveBubble(text: String, fromUser: Boolean = true) {
             modifier = Modifier
                 .widthIn(max = 320.dp)
                 .alpha(a)
-                .clip(RoundedCornerShape(20.dp))
                 .appCard(RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
@@ -325,10 +314,10 @@ internal fun AssistantOrb(active: Boolean, size: androidx.compose.ui.unit.Dp) {
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(cs.primary, cs.tertiary))),
+                .background(Brush.linearGradient(appColors.accent)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(size * 0.5f))
+            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(size * 0.5f))
         }
     }
 }

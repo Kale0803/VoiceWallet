@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -101,20 +101,20 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 top = padding.calculateTopPadding() + 8.dp,
                 bottom = padding.calculateBottomPadding() + 24.dp,
             ),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+        ScreenHeader(stringResource(R.string.settings_title), modifier = Modifier.padding(horizontal = 4.dp))
 
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
             SettingRow(stringResource(R.string.voice_language), icon = Icons.Rounded.Mic) { LangPill(lang, vm::setLang) }
-            HorizontalDivider(color = cs.outlineVariant)
+            RowDivider()
             SettingRow(
                 stringResource(R.string.voice_replies),
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 subtitle = stringResource(R.string.voice_replies_desc),
             ) { Switch(checked = voiceReplies, onCheckedChange = vm::setVoiceReplies) }
-            HorizontalDivider(color = cs.outlineVariant)
+            RowDivider()
             val aiEnabled by vm.aiEnabled.collectAsStateWithLifecycle()
             SettingRow(
                 stringResource(R.string.ai_status),
@@ -139,7 +139,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 chevron = true,
                 onClick = { showCategories = true },
             ) { Text(stringResource(R.string.edit_category), color = cs.primary) }
-            HorizontalDivider(color = cs.outlineVariant)
+            RowDivider()
             SettingRow(stringResource(R.string.currency), icon = Icons.Rounded.AccountBalanceWallet) {
                 Text(stringResource(R.string.currency_value), color = cs.onSurfaceVariant)
             }
@@ -154,7 +154,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 chevron = true,
                 onClick = { backupSaver.launch("voicewallet-backup-$stamp.json") },
             ) {}
-            HorizontalDivider(color = cs.outlineVariant)
+            RowDivider()
             SettingRow(
                 stringResource(R.string.restore_title),
                 icon = Icons.Rounded.Restore,
@@ -162,7 +162,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 chevron = true,
                 onClick = { restorePicker.launch(arrayOf("*/*")) },
             ) {}
-            HorizontalDivider(color = cs.outlineVariant)
+            RowDivider()
             SettingRow(
                 stringResource(R.string.csv_title),
                 icon = Icons.Rounded.TableChart,
@@ -181,20 +181,21 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(cs.primary.copy(alpha = 0.10f))
-                .padding(14.dp),
+                .padding(top = 8.dp)
+                .clip(CardShape)
+                .background(cs.primaryContainer)
+                .padding(16.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Icon(Icons.Rounded.Shield, null, tint = cs.primary, modifier = Modifier.size(22.dp))
+            Icon(Icons.Rounded.Shield, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(stringResource(R.string.offline_note), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.offline_note), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     stringResource(R.string.manual_note),
                     style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
+                    color = cs.onPrimaryContainer.copy(alpha = 0.8f),
                 )
             }
         }
@@ -204,16 +205,22 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
 @Composable
 private fun SectionLabel(text: String) {
     Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 6.dp, top = 8.dp),
     )
 }
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().appCard(RoundedCornerShape(20.dp))) { content() }
+    Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape)) { content() }
+}
+
+/** Разделитель начинается там же, где текст строки: значки образуют отдельную колонку. */
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(modifier = Modifier.padding(start = 66.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -230,12 +237,13 @@ private fun SettingRow(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = cs.primary, modifier = Modifier.size(24.dp))
+            IconBadge(icon, cs.primary, size = 38.dp)
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

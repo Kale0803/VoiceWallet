@@ -1,15 +1,10 @@
 package com.example.voicewallet.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,34 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.voicewallet.R
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.domain.FinanceRules
 import com.example.voicewallet.domain.Money
-
-@Composable
-private fun MoneyField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    allowNegative: Boolean = false,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { v ->
-            onValueChange(v.filter { it.isDigit() || it == '.' || it == ',' || (allowNegative && it == '-') })
-        },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
 
 @Composable
 fun accountTypeLabel(type: AccountType): String = stringResource(
@@ -69,33 +43,21 @@ fun AdjustBalanceDialog(
     var reason by remember { mutableStateOf("") }
     val parsed = Money.toMinor(text)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.change_balance) + " · " + item.account.displayName()) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    stringResource(R.string.adjust_current, Money.format(item.balanceMinor)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                MoneyField(text, { text = it }, stringResource(R.string.actual_balance), allowNegative = true)
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { reason = it },
-                    label = { Text(stringResource(R.string.reason_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { parsed?.let { onConfirm(it, reason) } }, enabled = parsed != null) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    FormSheet(
+        title = stringResource(R.string.change_balance) + " · " + item.account.displayName(),
+        confirmLabel = stringResource(R.string.confirm),
+        confirmEnabled = parsed != null,
+        onConfirm = { parsed?.let { onConfirm(it, reason) } },
+        onDismiss = onDismiss,
+    ) {
+        Text(
+            stringResource(R.string.adjust_current, Money.format(item.balanceMinor)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AmountField(text, { text = it }, allowNegative = true, label = stringResource(R.string.actual_balance))
+        AppTextField(value = reason, onValueChange = { reason = it }, label = stringResource(R.string.reason_hint))
+    }
 }
 
 /**
@@ -127,51 +89,31 @@ fun TransferDialog(
     val valid = from != null && to != null &&
         FinanceRules.validateTransfer(from!!, to!!, minor, fromArchived = false, toArchived = false) == null
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.transfer)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.from_account), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accounts.forEach { a ->
-                        FilterChip(
-                            selected = from == a.account.id,
-                            onClick = {
-                                from = a.account.id
-                                if (to == from) to = null
-                            },
-                            label = { Text(a.account.displayName()) },
-                        )
-                    }
+    FormSheet(
+        title = stringResource(R.string.transfer),
+        confirmLabel = stringResource(R.string.confirm),
+        confirmEnabled = valid,
+        onConfirm = { onConfirm(from!!, to!!, minor, note) },
+        onDismiss = onDismiss,
+    ) {
+        Text(stringResource(R.string.from_account), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            accounts.forEach { a ->
+                AccountPill(a.account, selected = from == a.account.id) {
+                    from = a.account.id
+                    if (to == from) to = null
                 }
-                Text(stringResource(R.string.to_account), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accounts.filter { it.account.id != from }.forEach { a ->
-                        FilterChip(
-                            selected = to == a.account.id,
-                            onClick = { to = a.account.id },
-                            label = { Text(a.account.displayName()) },
-                        )
-                    }
-                }
-                MoneyField(amount, { amount = it }, stringResource(R.string.amount))
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text(stringResource(R.string.note)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(from!!, to!!, minor, note) }, enabled = valid) {
-                Text(stringResource(R.string.confirm))
+        }
+        Text(stringResource(R.string.to_account), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            accounts.filter { it.account.id != from }.forEach { a ->
+                AccountPill(a.account, selected = to == a.account.id) { to = a.account.id }
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+        AmountField(amount, { amount = it }, label = stringResource(R.string.amount))
+        AppTextField(value = note, onValueChange = { note = it }, label = stringResource(R.string.note))
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -186,38 +128,22 @@ fun AddAccountDialog(
     val initialMinor = if (initial.isBlank()) 0L else Money.toMinor(initial)
     val valid = FinanceRules.normalizeName(name) != null && initialMinor != null
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_account)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.account_name)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(stringResource(R.string.account_type), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccountType.entries.forEach { t ->
-                        FilterChip(
-                            selected = type == t,
-                            onClick = { type = t },
-                            label = { Text(accountTypeLabel(t)) },
-                        )
-                    }
-                }
-                MoneyField(initial, { initial = it }, stringResource(R.string.initial_balance), allowNegative = true)
+    FormSheet(
+        title = stringResource(R.string.add_account),
+        confirmLabel = stringResource(R.string.save),
+        confirmEnabled = valid,
+        onConfirm = { onConfirm(name, type, initialMinor ?: 0L) },
+        onDismiss = onDismiss,
+    ) {
+        AppTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.account_name))
+        Text(stringResource(R.string.account_type), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AccountType.entries.forEach { t ->
+                Pill(accountTypeLabel(t), selected = type == t, onClick = { type = t })
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(name, type, initialMinor ?: 0L) }, enabled = valid) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        }
+        AmountField(initial, { initial = it }, allowNegative = true, label = stringResource(R.string.initial_balance))
+    }
 }
 
 @Composable
@@ -227,25 +153,15 @@ fun RenameAccountDialog(
     onConfirm: (String) -> Unit,
 ) {
     var name by remember { mutableStateOf(current) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.rename)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.account_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = FinanceRules.normalizeName(name) != null) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    FormSheet(
+        title = stringResource(R.string.rename),
+        confirmLabel = stringResource(R.string.save),
+        confirmEnabled = FinanceRules.normalizeName(name) != null,
+        onConfirm = { onConfirm(name) },
+        onDismiss = onDismiss,
+    ) {
+        AppTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.account_name))
+    }
 }
 
 @Composable

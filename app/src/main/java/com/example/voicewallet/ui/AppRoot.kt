@@ -444,6 +444,8 @@ private fun SpeakButton(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val indication = LocalIndication.current
     val colors = appColors.accent
+    // На узком экране остаётся только круг с микрофоном, чтобы не закрывать действия под ним.
+    val narrow = isNarrowScreen()
     Row(
         Modifier
             .pressScale(source, 0.94f)
@@ -452,12 +454,14 @@ private fun SpeakButton(onClick: () -> Unit) {
             .background(Brush.linearGradient(colors))
             .clickable(source, indication, role = Role.Button, onClick = onClick)
             .heightIn(min = 60.dp)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = if (narrow) 18.dp else 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input), tint = Color.White)
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        if (!narrow) {
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium, color = Color.White)
+        }
     }
 }
 

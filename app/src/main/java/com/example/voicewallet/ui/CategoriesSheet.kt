@@ -21,14 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,8 +71,8 @@ fun CategoriesSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = cs.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = cs.background,
+        shape = SheetShape,
     ) {
         Column(
             Modifier
@@ -87,13 +84,13 @@ fun CategoriesSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             Text(stringResource(R.string.categories_title), style = MaterialTheme.typography.titleLarge)
             TypeToggle(type, { type = it })
 
+            Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
             categories.filter { it.type == type }.sortedBy { it.sortOrder }.forEach { cat ->
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
                         .clickable { editing = cat }
-                        .padding(vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CategoryIcon(cat, size = 40.dp)
@@ -116,11 +113,14 @@ fun CategoriesSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                 }
             }
 
-            FilledTonalButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.add_category))
             }
+
+            SecondaryButton(
+                stringResource(R.string.add_category),
+                onClick = { creating = true },
+                modifier = Modifier.fillMaxWidth(),
+                icon = Icons.Rounded.Add,
+            )
         }
     }
 
@@ -156,86 +156,73 @@ private fun CategoryEditDialog(
     // Для встроенной пустое поле = вернуть название по умолчанию; для новой имя обязательно.
     val canSave = !isNew || CategoryRules.normalizeName(name) != null
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(if (isNew) R.string.add_category else R.string.edit_category)) },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it; error = null },
-                    label = { Text(stringResource(R.string.category_name)) },
-                    placeholder = { if (defaultName != null) Text(defaultName) },
-                    singleLine = true,
-                    isError = error != null,
-                    supportingText = { error?.let { Text(errorText(it)) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CATEGORY_ICONS.forEach { (key, icon) ->
-                        Surface(
-                            onClick = { iconKey = key },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (iconKey == key) Color(color).copy(alpha = 0.18f) else cs.surfaceContainer,
-                            border = if (iconKey == key) BorderStroke(1.5.dp, Color(color)) else null,
-                        ) {
-                            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                                Icon(icon, contentDescription = null, tint = if (iconKey == key) Color(color) else cs.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CATEGORY_COLORS.forEach { c ->
-                        Box(
-                            Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(c))
-                                .clickable { color = c },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (color == c) Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White))
-                        }
-                    }
-                }
-                if (category != null) {
-                    val canHide = CategoryRules.canHide(category.id)
-                    TextButton(
-                        onClick = {
-                            vm.setCategoryHidden(category.id, !category.isHidden) { r ->
-                                if (r is OpResult.Err) error = r.error else onDismiss()
-                            }
-                        },
-                        enabled = category.isHidden || canHide,
-                    ) {
-                        Text(stringResource(if (category.isHidden) R.string.category_show else R.string.category_hide))
-                    }
-                    if (!canHide) {
-                        Text(
-                            stringResource(R.string.category_protected),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
+    FormSheet(
+        title = stringResource(if (isNew) R.string.add_category else R.string.edit_category),
+        confirmLabel = stringResource(R.string.save),
+        confirmEnabled = canSave,
+        onConfirm = {
+            val onResult: (OpResult<*>) -> Unit = { r ->
+                if (r is OpResult.Err) error = r.error else onDismiss()
+            }
+            if (category == null) vm.createCategory(name, type, iconKey, color, onResult)
+            else vm.editCategory(category, name.ifBlank { null }, iconKey, color, onResult)
+        },
+        onDismiss = onDismiss,
+    ) {
+        AppTextField(
+            value = name,
+            onValueChange = { name = it; error = null },
+            label = stringResource(R.string.category_name),
+            placeholder = defaultName,
+            error = error?.let { errorText(it) },
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CATEGORY_ICONS.forEach { (key, icon) ->
+                Surface(
+                    onClick = { iconKey = key },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (iconKey == key) Color(color).copy(alpha = 0.18f) else cs.surfaceContainer,
+                    border = if (iconKey == key) BorderStroke(1.5.dp, Color(color)) else null,
+                ) {
+                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = if (iconKey == key) Color(color) else cs.onSurfaceVariant)
                     }
                 }
             }
-        },
-        confirmButton = {
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CATEGORY_COLORS.forEach { c ->
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color(c))
+                        .clickable { color = c },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (color == c) Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White))
+                }
+            }
+        }
+        if (category != null) {
+            val canHide = CategoryRules.canHide(category.id)
             TextButton(
-                enabled = canSave,
                 onClick = {
-                    val onResult: (OpResult<*>) -> Unit = { r ->
+                    vm.setCategoryHidden(category.id, !category.isHidden) { r ->
                         if (r is OpResult.Err) error = r.error else onDismiss()
                     }
-                    if (category == null) vm.createCategory(name, type, iconKey, color, onResult)
-                    else vm.editCategory(category, name.ifBlank { null }, iconKey, color, onResult)
                 },
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+                enabled = category.isHidden || canHide,
+            ) {
+                Text(stringResource(if (category.isHidden) R.string.category_show else R.string.category_hide))
+            }
+            if (!canHide) {
+                Text(
+                    stringResource(R.string.category_protected),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -150,7 +152,7 @@ open class ScreenshotTest {
     @Test fun assistant() {
         seed()
         waitForData()
-        click(text(R.string.speak))
+        rule.onAllNodesWithContentDescription(text(R.string.voice_input)).onFirst().performClick()
         shot("8-assistant")
     }
 
@@ -163,6 +165,8 @@ open class ScreenshotTest {
     }
 
     @Test fun emptyHome() {
+        // База может остаться от соседнего теста, поэтому очищаем операции явно.
+        runBlocking { app.container.repository.let { repo -> repo.observeAll().first().forEach { repo.delete(it) } } }
         settle()
         shot("0-empty")
     }

@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -70,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,6 +87,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Payments
 
 /* Общие элементы интерфейса. Все экраны собираются из них, чтобы выглядеть одинаково. */
+
+/** Узкий телефон: подписи и крупные кнопки нужно упрощать. */
+@Composable
+fun isNarrowScreen(): Boolean = LocalConfiguration.current.screenWidthDp < 360
 
 /** Лёгкое «вдавливание» при нажатии. */
 @Composable
@@ -229,7 +236,9 @@ fun SegmentedControl(
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelLarge,
+                    // На узких экранах четыре подписи не помещаются крупным кеглем.
+                    style = if (LocalConfiguration.current.screenWidthDp < 360) MaterialTheme.typography.labelMedium
+                    else MaterialTheme.typography.labelLarge,
                     color = color,
                     maxLines = 1,
                     softWrap = false,
@@ -454,6 +463,7 @@ fun FormSheet(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     extra: (@Composable () -> Unit)? = null,
+    showCancel: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -476,8 +486,10 @@ fun FormSheet(
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
                 PrimaryButton(confirmLabel, onConfirm, Modifier.fillMaxWidth(), enabled = confirmEnabled)
                 extra?.invoke()
-                TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (showCancel) {
+                    TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
@@ -507,4 +519,59 @@ fun AccountBadge(account: AccountEntity, modifier: Modifier = Modifier, size: Dp
             Text(account.displayName().take(1).uppercase(), style = MaterialTheme.typography.titleMedium, color = color)
         }
     }
+}
+
+/** Крупная сумма по центру: главное поле любой денежной формы. */
+@Composable
+fun AmountField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    allowNegative: Boolean = false,
+    label: String? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.displayMedium.copy(textAlign = TextAlign.Center, color = color)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(CardShape)
+            .background(cs.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (label != null) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = { v ->
+                onValueChange(v.filter { it.isDigit() || it == '.' || it == ',' || (allowNegative && it == '-') })
+            },
+            textStyle = style,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            cursorBrush = SolidColor(cs.primary),
+            modifier = modifier.fillMaxWidth(),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.Center) {
+                    if (value.isEmpty()) Text("0", style = style, color = cs.onSurfaceVariant.copy(alpha = 0.4f))
+                    inner()
+                }
+            },
+        )
+        Text(stringResource(R.string.currency_symbol), style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant)
+    }
+}
+
+/** Выбор счёта «таблеткой» с цветной точкой счёта. */
+@Composable
+fun AccountPill(account: AccountEntity, selected: Boolean, onClick: () -> Unit) {
+    Pill(
+        account.displayName(),
+        selected = selected,
+        onClick = onClick,
+        leading = { Box(Modifier.size(8.dp).background(account.accent(), CircleShape)) },
+    )
 }

@@ -1,47 +1,56 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
@@ -53,11 +62,12 @@ import com.example.voicewallet.domain.AnalyticsPeriod
 import com.example.voicewallet.domain.BudgetLevel
 import com.example.voicewallet.domain.FinanceError
 import com.example.voicewallet.domain.GoalRules
+import com.example.voicewallet.domain.MonthPoint
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.OpResult
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.abs
 
 @Composable
 private fun planningError(e: FinanceError): String = stringResource(
@@ -74,24 +84,16 @@ private fun planningError(e: FinanceError): String = stringResource(
 private fun levelColor(level: BudgetLevel): Color = when (level) {
     BudgetLevel.OK -> MaterialTheme.colorScheme.primary
     BudgetLevel.WARN_80 -> MaterialTheme.colorScheme.tertiary
-    BudgetLevel.WARN_90, BudgetLevel.OVER -> MaterialTheme.colorScheme.error
+    BudgetLevel.WARN_90, BudgetLevel.OVER -> appColors.expense
 }
 
-@Composable
-private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typography.titleMedium)
+private fun amountInput(value: String): String = value.filter { it.isDigit() || it == '.' || it == ',' }
 
-@Composable
-private fun AmountRow(label: String, minor: Long, currency: String, signed: Boolean = false, color: Color = Color.Unspecified) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        val sign = if (signed && minor > 0) "+" else ""
-        Text("$sign${Money.format(minor)} $currency", style = MaterialTheme.typography.titleMedium, color = color)
-    }
-}
+private fun paneContent(padding: PaddingValues) =
+    PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp)
 
 // ---------------------------------------------------------------- Аналитика
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
     val ui by vm.analytics.collectAsStateWithLifecycle()
@@ -104,69 +106,67 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = paneContent(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnalyticsPeriod.entries.forEach { p ->
-                    FilterChip(
+                    Pill(
+                        stringResource(
+                            when (p) {
+                                AnalyticsPeriod.THIS_MONTH -> R.string.an_p_month
+                                AnalyticsPeriod.LAST_MONTH -> R.string.an_p_last
+                                AnalyticsPeriod.LAST_3_MONTHS -> R.string.an_p_3m
+                                AnalyticsPeriod.THIS_YEAR -> R.string.an_p_year
+                                AnalyticsPeriod.ALL -> R.string.an_p_all
+                            }
+                        ),
                         selected = period == p,
                         onClick = { vm.setAnalyticsPeriod(p) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    when (p) {
-                                        AnalyticsPeriod.THIS_MONTH -> R.string.an_p_month
-                                        AnalyticsPeriod.LAST_MONTH -> R.string.an_p_last
-                                        AnalyticsPeriod.LAST_3_MONTHS -> R.string.an_p_3m
-                                        AnalyticsPeriod.THIS_YEAR -> R.string.an_p_year
-                                        AnalyticsPeriod.ALL -> R.string.an_p_all
-                                    }
-                                )
-                            )
-                        },
                     )
                 }
             }
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                Pill(
+                    stringResource(R.string.an_all_accounts),
                     selected = accountFilter == null,
                     onClick = { vm.setAnalyticsAccount(null) },
-                    label = { Text(stringResource(R.string.an_all_accounts)) },
                 )
                 accounts.forEach { a ->
-                    FilterChip(
+                    Pill(
+                        a.account.displayName(),
                         selected = accountFilter == a.account.id,
                         onClick = { vm.setAnalyticsAccount(a.account.id) },
-                        label = { Text(a.account.displayName()) },
                     )
                 }
             }
         }
         item {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .appCard(RoundedCornerShape(24.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AmountRow(stringResource(R.string.an_income), r.incomeMinor, currency, color = cs.primary)
-                AmountRow(stringResource(R.string.an_expense), r.expenseMinor, currency, color = cs.error)
-                AmountRow(stringResource(R.string.an_difference), r.differenceMinor, currency, signed = true)
-                val prev = ui.previous
+            val prev = ui.previous
+            AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatTile(
+                        Icons.Rounded.ArrowDownward, stringResource(R.string.an_income), r.incomeMinor, currency,
+                        appColors.income, appColors.incomeSoft, Modifier.weight(1f),
+                    )
+                    StatTile(
+                        Icons.Rounded.ArrowUpward, stringResource(R.string.an_expense), r.expenseMinor, currency,
+                        appColors.expense, appColors.expenseSoft, Modifier.weight(1f),
+                    )
+                }
+                AmountRow(stringResource(R.string.an_difference), r.differenceMinor, currency)
+                if (r.adjustmentsMinor != 0L) {
+                    AmountRow(stringResource(R.string.an_adjustments), r.adjustmentsMinor, currency)
+                }
                 if (prev == null) {
                     Text(stringResource(R.string.an_no_prev), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 } else {
-                    Text(stringResource(R.string.an_vs_prev_title), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                    Text(stringResource(R.string.an_vs_prev_title), style = MaterialTheme.typography.titleSmall)
                     ComparisonRow(stringResource(R.string.an_income), r.incomeMinor, prev.incomeMinor, currency, goodWhenUp = true)
                     ComparisonRow(stringResource(R.string.an_expense), r.expenseMinor, prev.expenseMinor, currency, goodWhenUp = false)
-                }
-                if (r.adjustmentsMinor != 0L) {
-                    AmountRow(stringResource(R.string.an_adjustments), r.adjustmentsMinor, currency, signed = true)
                 }
                 Text(
                     stringResource(R.string.an_transfers_note),
@@ -177,101 +177,190 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
         }
 
         if (r.expenseByCategory.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.an_by_category)) }
+            item { PaneSection(stringResource(R.string.an_by_category)) }
             item {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    DonutChart(items = r.expenseByCategory, modifier = Modifier.size(200.dp)) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(stringResource(R.string.an_expense), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                            Text(Money.format(r.expenseMinor), style = MaterialTheme.typography.titleLarge)
-                            Text(currency, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                        }
-                    }
-                }
+                CategoryBreakdown(r.expenseByCategory, r.expenseMinor, stringResource(R.string.an_expense), currency)
             }
-            item { CategoryLegend(r.expenseByCategory.take(6)) }
-            items(r.expenseByCategory, key = { "c_" + it.categoryKey }) { CategoryRow(it, currency) }
         }
 
         if (r.byAccount.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.an_by_account)) }
-            items(r.byAccount, key = { "a_" + it.accountId }) { row ->
-                val acc = accounts.firstOrNull { it.account.id == row.accountId }
-                val share = if (r.expenseMinor > 0) row.expenseMinor.toFloat() / r.expenseMinor else 0f
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(acc?.account?.displayName().orEmpty(), style = MaterialTheme.typography.bodyLarge)
-                        Text("−${Money.format(row.expenseMinor)} $currency", color = cs.error)
-                    }
-                    LinearProgressIndicator(
-                        progress = { share.coerceIn(0f, 1f) },
-                        color = cs.error,
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                    )
-                    if (row.incomeMinor > 0) {
-                        Text("+${Money.format(row.incomeMinor)} $currency", style = MaterialTheme.typography.bodySmall, color = cs.primary)
+            item { PaneSection(stringResource(R.string.an_by_account)) }
+            item {
+                AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    r.byAccount.forEach { row ->
+                        val acc = accounts.firstOrNull { it.account.id == row.accountId }
+                        val share = if (r.expenseMinor > 0) row.expenseMinor.toFloat() / r.expenseMinor else 0f
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            acc?.let { AccountBadge(it.account, size = 40.dp) }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        acc?.account?.displayName().orEmpty(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text("−${Money.format(row.expenseMinor)} $currency", style = MaterialTheme.typography.titleSmall)
+                                }
+                                ProgressBar(share, acc?.account?.accent() ?: cs.primary, height = 5.dp)
+                                if (row.incomeMinor > 0) {
+                                    Text("+${Money.format(row.incomeMinor)} $currency", style = MaterialTheme.typography.bodySmall, color = appColors.income)
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
         if (r.monthly.size > 1) {
-            item { SectionTitle(stringResource(R.string.an_monthly)) }
+            item { PaneSection(stringResource(R.string.an_monthly)) }
             item { MonthlyBars(r.monthly, currency) }
         }
 
         if (r.largest.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.an_largest)) }
-            items(r.largest, key = { "t_" + it.id }) { tx -> TransactionRow(tx, onClick = {}) }
+            item { PaneSection(stringResource(R.string.an_largest)) }
+            item {
+                Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
+                    r.largest.forEach { tx -> TransactionRow(tx, onClick = {}) }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun MonthlyBars(points: List<com.example.voicewallet.domain.MonthPoint>, currency: String) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun PaneSection(title: String) = SectionHeader(title, modifier = Modifier.padding(top = 8.dp))
+
+@Composable
+private fun StatTile(
+    icon: ImageVector,
+    label: String,
+    minor: Long,
+    currency: String,
+    color: Color,
+    background: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(background).padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(4.dp))
+        AnimatedMoney(
+            minor = minor,
+            style = MaterialTheme.typography.titleLarge,
+            color = color,
+            suffix = " $currency",
+        )
+    }
+}
+
+@Composable
+private fun AmountRow(label: String, minor: Long, currency: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        val sign = if (minor > 0) "+" else ""
+        Text("$sign${Money.format(minor)} $currency", style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** Доходы и расходы по месяцам. Нажатие на месяц показывает его суммы. */
+@Composable
+private fun MonthlyBars(points: List<MonthPoint>, currency: String) {
     val cs = MaterialTheme.colorScheme
+    val colors = appColors
     val max = points.maxOf { maxOf(it.incomeMinor, it.expenseMinor) }.coerceAtLeast(1L)
     val locale = Locale.getDefault()
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).background(cs.primary, CircleShape))
-        Text(stringResource(R.string.an_income), style = MaterialTheme.typography.labelMedium)
-        Box(Modifier.size(10.dp).background(cs.error, CircleShape))
-        Text(stringResource(R.string.an_expense), style = MaterialTheme.typography.labelMedium)
+    var selected by remember(points) { mutableIntStateOf(points.lastIndex) }
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(points) {
+        grow.snapTo(0f)
+        grow.animateTo(1f, tween(600))
     }
-    Text(
-        stringResource(R.string.an_chart_max, Money.format(max), currency),
-        style = MaterialTheme.typography.labelSmall,
-        color = cs.onSurfaceVariant,
-    )
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(150.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        points.forEach { pt ->
-            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight((pt.incomeMinor.toFloat() / max).coerceIn(0.01f, 1f))
-                            .background(cs.primary, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    )
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight((pt.expenseMinor.toFloat() / max).coerceIn(0.01f, 1f))
-                            .background(cs.error, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    )
-                }
-                Text(
-                    pt.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale),
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                )
+    val scroll = rememberScrollState()
+    val scrollable = points.size > 8
+    // Длинная история: прокручиваем к свежим месяцам.
+    LaunchedEffect(points.size, scroll.maxValue) { if (scrollable) scroll.scrollTo(scroll.maxValue) }
+
+    AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LegendKey(colors.incomeFill, stringResource(R.string.an_income))
+            Spacer(Modifier.width(16.dp))
+            LegendKey(colors.expenseFill, stringResource(R.string.an_expense))
+        }
+        val point = points[selected.coerceIn(0, points.lastIndex)]
+        val monthTitle = DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(point.month.atDay(1))
+            .replaceFirstChar { it.titlecase(locale) }
+        Column {
+            Text(monthTitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("+${Money.format(point.incomeMinor)} $currency", style = MaterialTheme.typography.titleMedium, color = colors.income)
+                Text("−${Money.format(point.expenseMinor)} $currency", style = MaterialTheme.typography.titleMedium, color = colors.expense)
             }
         }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .then(if (scrollable) Modifier.horizontalScroll(scroll) else Modifier),
+        ) {
+            points.forEachIndexed { index, pt ->
+                val column = if (scrollable) Modifier.width(44.dp) else Modifier.weight(1f)
+                Column(
+                    column
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (index == selected) cs.surfaceContainer else Color.Transparent)
+                        .clickable { selected = index }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Bar(pt.incomeMinor.toFloat() / max * grow.value, colors.incomeFill)
+                        Bar(pt.expenseMinor.toFloat() / max * grow.value, colors.expenseFill)
+                    }
+                    Text(
+                        pt.month.month.getDisplayName(TextStyle.SHORT_STANDALONE, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (index == selected) cs.onSurface else cs.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Text(
+            stringResource(R.string.an_chart_max, Money.format(max), currency),
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Bar(fraction: Float, color: Color) {
+    Box(
+        Modifier
+            .width(11.dp)
+            .fillMaxHeight(fraction.coerceIn(0.01f, 1f))
+            .background(color, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)),
+    )
+}
+
+@Composable
+private fun LegendKey(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(color, CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -280,8 +369,8 @@ private fun ComparisonRow(label: String, current: Long, previous: Long, currency
     val cs = MaterialTheme.colorScheme
     val change = Analytics.changePercent(current, previous)
     val good = change == null || change == 0 || (change > 0) == goodWhenUp
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Column {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(R.string.an_was, Money.format(previous), currency),
@@ -291,8 +380,12 @@ private fun ComparisonRow(label: String, current: Long, previous: Long, currency
         }
         Text(
             if (change == null) "—" else (if (change > 0) "+" else "") + "$change%",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (good) cs.primary else cs.error,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (good) appColors.income else appColors.expense,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(if (good) appColors.incomeSoft else appColors.expenseSoft)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
@@ -309,48 +402,54 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = paneContent(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Button(onClick = { dialogFor = ""; showDialog = true }) { Text(stringResource(R.string.add_budget)) }
-        }
         if (items.isEmpty()) {
-            item { Text(stringResource(R.string.budget_none), color = cs.onSurfaceVariant) }
+            item {
+                EmptyBlock(
+                    icon = Icons.Rounded.Savings,
+                    title = stringResource(R.string.budget_none),
+                    actionLabel = stringResource(R.string.add_budget),
+                    onAction = { dialogFor = ""; showDialog = true },
+                )
+            }
+        } else {
+            item {
+                PrimaryButton(
+                    stringResource(R.string.add_budget),
+                    onClick = { dialogFor = ""; showDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Add,
+                )
+            }
         }
         items(items, key = { it.categoryId }) { item ->
             val st = item.status
             val category = LocalCategories.current.resolve(item.categoryId)
             val color = levelColor(st.level)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .appCard(RoundedCornerShape(20.dp))
-                    .clickable { dialogFor = item.categoryId; showDialog = true }
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            AppCard(
+                Modifier.fillMaxWidth(),
+                onClick = { dialogFor = item.categoryId; showDialog = true },
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CategoryIcon(category, size = 40.dp)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(category.title(), style = MaterialTheme.typography.titleMedium)
                         Text(
                             stringResource(R.string.budget_spent_of, "${Money.format(st.spentMinor)} $currency", "${Money.format(st.limitMinor)} $currency"),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
                         )
                     }
                     Text("${st.percent}%", style = MaterialTheme.typography.titleMedium, color = color)
                 }
-                LinearProgressIndicator(
-                    progress = { (st.percent / 100f).coerceIn(0f, 1f) },
-                    color = color,
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                )
+                ProgressBar(st.percent / 100f, color)
                 Text(
                     if (st.leftMinor >= 0) stringResource(R.string.budget_left, "${Money.format(st.leftMinor)} $currency")
                     else stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency"),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = color,
                 )
             }
@@ -359,7 +458,7 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
 
     if (showDialog) {
         val existing = items.firstOrNull { it.categoryId == dialogFor }
-        BudgetDialog(
+        BudgetForm(
             vm = vm,
             fixedCategoryId = dialogFor?.takeIf { it.isNotEmpty() },
             initialLimitMinor = existing?.status?.limitMinor,
@@ -372,7 +471,7 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BudgetDialog(
+private fun BudgetForm(
     vm: MainViewModel,
     fixedCategoryId: String?,
     initialLimitMinor: Long?,
@@ -387,52 +486,41 @@ private fun BudgetDialog(
     var error by remember { mutableStateOf<FinanceError?>(null) }
     val limit = Money.toMinor(text)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.budgets_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (fixedCategoryId == null) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        choices.forEach { c ->
-                            FilterChip(selected = categoryId == c.id, onClick = { categoryId = c.id }, label = { Text(c.title()) })
-                        }
-                    }
-                } else {
-                    Text(catalog.resolve(fixedCategoryId).title(), style = MaterialTheme.typography.titleMedium)
-                }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' } },
-                    label = { Text(stringResource(R.string.budget_limit)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    FormSheet(
+        title = stringResource(R.string.budgets_title),
+        confirmLabel = stringResource(R.string.save),
+        confirmEnabled = categoryId != null && limit != null && limit > 0,
+        onConfirm = {
+            vm.setBudget(categoryId!!, limit!!) { res ->
+                if (res is OpResult.Err) error = res.error else onDismiss()
             }
         },
-        confirmButton = {
-            TextButton(
-                enabled = categoryId != null && limit != null && limit > 0,
-                onClick = {
-                    vm.setBudget(categoryId!!, limit!!) { res ->
-                        if (res is OpResult.Err) error = res.error else onDismiss()
-                    }
-                },
-            ) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            Row {
-                if (hasBudget) {
-                    TextButton(onClick = { vm.removeBudget(fixedCategoryId!!); onDismiss() }) {
-                        Text(stringResource(R.string.remove))
-                    }
+        onDismiss = onDismiss,
+        extra = if (hasBudget) {
+            {
+                TextButton(onClick = { vm.removeBudget(fixedCategoryId!!); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.remove), color = appColors.expense)
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
-        },
-    )
+        } else null,
+    ) {
+        if (fixedCategoryId == null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                choices.forEach { c ->
+                    Pill(c.title(), selected = categoryId == c.id, onClick = { categoryId = c.id })
+                }
+            }
+        } else {
+            Text(catalog.resolve(fixedCategoryId).title(), style = MaterialTheme.typography.titleMedium)
+        }
+        AppTextField(
+            value = text,
+            onValueChange = { text = amountInput(it) },
+            label = stringResource(R.string.budget_limit),
+            keyboardType = KeyboardType.Decimal,
+        )
+        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    }
 }
 
 // ---------------------------------------------------------------- Цели
@@ -448,91 +536,97 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = paneContent(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Button(onClick = { showNew = true }) { Text(stringResource(R.string.goal_new)) } }
-        item { Text(stringResource(R.string.goal_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
-        if (goals.isEmpty()) item { Text(stringResource(R.string.goal_none), color = cs.onSurfaceVariant) }
+        if (goals.isEmpty()) {
+            item {
+                EmptyBlock(
+                    icon = Icons.Rounded.Flag,
+                    title = stringResource(R.string.goal_none),
+                    actionLabel = stringResource(R.string.goal_new),
+                    onAction = { showNew = true },
+                )
+            }
+        } else {
+            item {
+                PrimaryButton(stringResource(R.string.goal_new), onClick = { showNew = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+            }
+        }
         items(goals, key = { it.goal.id }) { g ->
             val pct = GoalRules.percent(g.savedMinor, g.goal.targetMinor)
             val reached = GoalRules.isReached(g.savedMinor, g.goal.targetMinor)
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .appCard(RoundedCornerShape(20.dp))
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(g.goal.name, style = MaterialTheme.typography.titleMedium)
-                    Text("$pct%", style = MaterialTheme.typography.titleMedium, color = if (reached) cs.primary else cs.onSurface)
-                }
-                LinearProgressIndicator(
-                    progress = { (pct / 100f).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                )
-                Text(
-                    stringResource(R.string.goal_saved_of, "${Money.format(g.savedMinor)} $currency", "${Money.format(g.goal.targetMinor)} $currency"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                )
-                if (reached) Text(stringResource(R.string.goal_reached), color = cs.primary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { contribution = g to false }) { Text(stringResource(R.string.goal_topup)) }
-                    OutlinedButton(onClick = { contribution = g to true }, enabled = g.savedMinor > 0) {
-                        Text(stringResource(R.string.goal_takeback))
+            val accent = if (reached) appColors.income else cs.primary
+            AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Rounded.Flag, accent)
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Text(g.goal.name, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.goal_saved_of, "${Money.format(g.savedMinor)} $currency", "${Money.format(g.goal.targetMinor)} $currency"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
                     }
+                    Text("$pct%", style = MaterialTheme.typography.titleMedium, color = accent)
+                }
+                ProgressBar(pct / 100f, accent)
+                if (reached) Text(stringResource(R.string.goal_reached), style = MaterialTheme.typography.labelLarge, color = appColors.income)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrimaryButton(stringResource(R.string.goal_topup), onClick = { contribution = g to false }, modifier = Modifier.weight(1f))
+                    SecondaryButton(
+                        stringResource(R.string.goal_takeback),
+                        onClick = { contribution = g to true },
+                        enabled = g.savedMinor > 0,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
+        item {
+            Text(
+                stringResource(R.string.goal_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+        }
     }
 
-    if (showNew) NewGoalDialog(vm, onDismiss = { showNew = false })
+    if (showNew) NewGoalForm(vm, onDismiss = { showNew = false })
     contribution?.let { (g, withdraw) ->
-        ContributeDialog(vm, g, withdraw, accounts.filter { !it.account.isArchived }, onDismiss = { contribution = null })
+        ContributeForm(vm, g, withdraw, accounts.filter { !it.account.isArchived }, onDismiss = { contribution = null })
     }
 }
 
 @Composable
-private fun NewGoalDialog(vm: MainViewModel, onDismiss: () -> Unit) {
+private fun NewGoalForm(vm: MainViewModel, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var target by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<FinanceError?>(null) }
     val minor = Money.toMinor(target)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.goal_new)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name, onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.goal_name)) }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = target,
-                    onValueChange = { v -> target = v.filter { it.isDigit() || it == '.' || it == ',' } },
-                    label = { Text(stringResource(R.string.goal_target)) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && minor != null && minor > 0,
-                onClick = { vm.createGoal(name, minor!!) { res -> if (res is OpResult.Err) error = res.error else onDismiss() } },
-            ) { Text(stringResource(R.string.create)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+    FormSheet(
+        title = stringResource(R.string.goal_new),
+        confirmLabel = stringResource(R.string.create),
+        confirmEnabled = name.isNotBlank() && minor != null && minor > 0,
+        onConfirm = { vm.createGoal(name, minor!!) { res -> if (res is OpResult.Err) error = res.error else onDismiss() } },
+        onDismiss = onDismiss,
+    ) {
+        AppTextField(value = name, onValueChange = { name = it }, label = stringResource(R.string.goal_name))
+        AppTextField(
+            value = target,
+            onValueChange = { target = amountInput(it) },
+            label = stringResource(R.string.goal_target),
+            keyboardType = KeyboardType.Decimal,
+        )
+        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ContributeDialog(
+private fun ContributeForm(
     vm: MainViewModel,
     goal: GoalProgress,
     withdraw: Boolean,
@@ -544,42 +638,30 @@ private fun ContributeDialog(
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<FinanceError?>(null) }
     val minor = Money.toMinor(text)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(goal.goal.name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.goal_account), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    accounts.forEach { a ->
-                        FilterChip(
-                            selected = accountId == a.account.id,
-                            onClick = { accountId = a.account.id },
-                            label = { Text(a.account.displayName()) },
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' } },
-                    label = { Text(stringResource(R.string.amount)) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    FormSheet(
+        title = goal.goal.name,
+        confirmLabel = stringResource(if (withdraw) R.string.goal_takeback else R.string.goal_topup),
+        confirmEnabled = accountId != null && minor != null && minor > 0,
+        onConfirm = {
+            val signed = if (withdraw) -minor!! else minor!!
+            vm.contributeToGoal(goal.goal.id, accountId!!, signed) { res ->
+                if (res is OpResult.Err) error = res.error else onDismiss()
             }
         },
-        confirmButton = {
-            TextButton(
-                enabled = accountId != null && minor != null && minor > 0,
-                onClick = {
-                    val signed = if (withdraw) -minor!! else minor!!
-                    vm.contributeToGoal(goal.goal.id, accountId!!, signed) { res ->
-                        if (res is OpResult.Err) error = res.error else onDismiss()
-                    }
-                },
-            ) { Text(stringResource(if (withdraw) R.string.goal_takeback else R.string.goal_topup)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
+        onDismiss = onDismiss,
+    ) {
+        Text(stringResource(R.string.goal_account), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            accounts.forEach { a ->
+                Pill(a.account.displayName(), selected = accountId == a.account.id, onClick = { accountId = a.account.id })
+            }
+        }
+        AppTextField(
+            value = text,
+            onValueChange = { text = amountInput(it) },
+            label = stringResource(R.string.amount),
+            keyboardType = KeyboardType.Decimal,
+        )
+        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    }
 }

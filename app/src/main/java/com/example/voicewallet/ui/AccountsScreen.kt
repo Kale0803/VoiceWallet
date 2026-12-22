@@ -113,14 +113,14 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
                     stringResource(R.string.add_account),
                     onClick = { showAdd = true },
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Rounded.Add,
+                    icon = if (isNarrowScreen()) null else Icons.Rounded.Add,
                 )
                 SecondaryButton(
                     stringResource(R.string.transfer),
                     onClick = { onTransfer(null) },
                     modifier = Modifier.weight(1f),
                     enabled = active.size >= 2,
-                    icon = Icons.Rounded.SwapHoriz,
+                    icon = if (isNarrowScreen()) null else Icons.Rounded.SwapHoriz,
                 )
             }
         }

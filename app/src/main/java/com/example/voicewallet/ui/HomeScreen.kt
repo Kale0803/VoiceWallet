@@ -177,6 +177,7 @@ private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expe
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
     val muted = Color.White.copy(alpha = 0.72f)
+    val narrow = isNarrowScreen()
     HeroCard {
         Text(stringResource(R.string.total_balance), style = MaterialTheme.typography.labelLarge, color = muted)
         Spacer(Modifier.height(4.dp))
@@ -197,11 +198,11 @@ private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expe
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MonthTile(
                 Icons.Rounded.ArrowDownward, Color(0xFF86F0C8),
-                "${stringResource(R.string.income)} · $month", "+${Money.format(income)}", Modifier.weight(1f),
+                if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month", "+${Money.format(income)}", Modifier.weight(1f),
             )
             MonthTile(
                 Icons.Rounded.ArrowUpward, Color(0xFFFFB4BA),
-                "${stringResource(R.string.expense)} · $month", "−${Money.format(expense)}", Modifier.weight(1f),
+                if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month", "−${Money.format(expense)}", Modifier.weight(1f),
             )
         }
     }
