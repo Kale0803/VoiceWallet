@@ -19,18 +19,33 @@ class GeminiAssistant(
     private val generate: suspend (prompt: String) -> String?,
 ) : IntentSource {
 
+    @Volatile
+    override var lastError: String? = null
+        private set
+
     /** null — ответа нет (нет сети, таймаут, отказ сервиса, битый ответ). Это не то же самое, что [VoiceIntent.Unknown]. */
     override suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent? {
-        if (!isOnline() || accounts.isEmpty()) return null
+        lastError = null
+        if (!isOnline()) { lastError = "нет сети"; return null }
+        if (accounts.isEmpty()) return null
         val prompt = buildPrompt(text.trim().take(MAX_TEXT), lang, today, accounts.take(20))
         val answer = try {
             withTimeoutOrNull(totalTimeoutMs) { generate(prompt) }
         } catch (e: CancellationException) {
             throw e // отмену нельзя проглатывать
         } catch (e: Exception) {
-            null
-        } ?: return null
-        val json = extractJson(answer) ?: return null
+            lastError = "${e::class.java.simpleName}: ${e.message.orEmpty().take(300)}"
+            return null
+        }
+        if (answer == null) {
+            lastError = lastError ?: "нет ответа за ${totalTimeoutMs / 1000} с"
+            return null
+        }
+        val json = extractJson(answer)
+        if (json == null) {
+            lastError = "ответ модели не JSON: ${answer.take(120)}"
+            return null
+        }
         return AiIntentMapper.map(json.toAiDto(), accounts.map { it.id }.toSet(), today)
     }
 

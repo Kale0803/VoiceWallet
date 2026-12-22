@@ -164,7 +164,8 @@
     <string name="ans_compare_same">%1$s: %2$s, %3$s: %4$s. Траты одинаковые.</string>
     <string name="ans_budget_none">Месячный бюджет ещё не задан.</string>
     <string name="ans_unknown">Не понял команду. Попробуйте: «потратил 500 на обед с наличных», «переведи 1000 с Мбанка на наличные», «сколько у меня денег».</string>
-    <string name="ans_ai_unavailable">ИИ-помощник сейчас недоступен (нет сети или прокси не отвечает). Фраза разобрана локальными правилами, проверьте сумму.</string>
+    <string name="ans_ai_unavailable">ИИ-помощник сейчас недоступен (нет сети или сервис не ответил). Фраза разобрана локальными правилами, проверьте сумму.</string>
+    <string name="ans_ai_reason">Причина: %1$s</string>
     <string name="phrase_today">сегодня</string>
     <string name="phrase_week">на этой неделе</string>
     <string name="phrase_month">в этом месяце</string>

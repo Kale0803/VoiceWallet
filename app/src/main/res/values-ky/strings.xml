@@ -154,7 +154,8 @@
     <string name="ans_compare_same">%1$s: %2$s, %3$s: %4$s. Чыгым бирдей.</string>
     <string name="ans_budget_none">Айлык бюджет азырынча коюлган жок.</string>
     <string name="ans_unknown">Буйрукту түшүнгөн жокмун. Мисалы: «түшкү тамакка 500 сарптадым накталайдан», «Мбанктан накталайга 1000 которуу», «канча акчам бар».</string>
-    <string name="ans_ai_unavailable">ЖИ-жардамчы азыр жеткиликсиз (тармак жок же прокси жооп бербеди). Сөз айкашы жергиликтүү эрежелер менен талданды, суммасын текшериңиз.</string>
+    <string name="ans_ai_unavailable">ЖИ-жардамчы азыр жеткиликсиз (тармак жок же кызмат жооп бербеди). Сөз айкашы жергиликтүү эрежелер менен талданды, суммасын текшериңиз.</string>
+    <string name="ans_ai_reason">Себеби: %1$s</string>
     <string name="phrase_today">бүгүн</string>
     <string name="phrase_week">ушул жумада</string>
     <string name="phrase_month">ушул айда</string>

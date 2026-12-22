@@ -93,6 +93,9 @@ object AiIntentMapper {
 
 /** Источник намерений для свободной речи. null — не удалось (нет сети, таймаут, отказ): работаем на локальных правилах. */
 interface IntentSource {
+    /** Причина последней неудачи (для показа пользователю), null если её нет или источник её не сообщает. */
+    val lastError: String? get() = null
+
     suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent?
 }
 

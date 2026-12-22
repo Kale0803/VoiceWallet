@@ -633,7 +633,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
             )
             when {
-                ai == null -> addChat(fromUser = false, text = str(R.string.ans_ai_unavailable), ai = false)
+                ai == null -> addChat(
+                    fromUser = false,
+                    text = str(R.string.ans_ai_unavailable) + (assistant.lastError?.let { "\n" + str(R.string.ans_ai_reason, it) } ?: ""),
+                    ai = false,
+                )
                 ai !is VoiceIntent.Unknown -> {
                     parsed = ai
                     lastViaAi = true

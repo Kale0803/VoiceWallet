@@ -83,4 +83,13 @@ class GeminiAssistantTest {
         assertTrue(seen.contains("untrusted"))
         assertTrue(seen.contains("Message: кофе двести пятьдесят с симбанка"))
     }
+
+    @Test fun failureReasonIsReported() = runBlocking {
+        val a = GeminiAssistant({ true }, 2_000) { throw IllegalStateException("App Check token is invalid") }
+        assertNull(a.interpret("кофе", "ru", today, accounts))
+        assertTrue(a.lastError!!.contains("IllegalStateException") && a.lastError!!.contains("App Check"))
+        val ok = GeminiAssistant({ true }, 2_000) { """{"action":"query_total_balance"}""" }
+        ok.interpret("баланс", "ru", today, accounts)
+        assertNull(ok.lastError)
+    }
 }
