@@ -1,6 +1,25 @@
 package com.example.voicewallet.ui
 
 import android.Manifest
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Snackbar
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,15 +58,11 @@ import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -55,7 +70,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -97,11 +111,11 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     // Планшеты и широкие окна: боковая навигация и ограниченная ширина содержимого.
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val tabs = listOf(
-        Triple(Icons.Rounded.Home, R.string.tab_home, 0),
-        Triple(Icons.Rounded.History, R.string.tab_history, 1),
-        Triple(Icons.Rounded.PieChart, R.string.tab_stats, 2),
-        Triple(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
-        Triple(Icons.Rounded.Settings, R.string.tab_settings, 4),
+        TabItem(Icons.Rounded.Home, R.string.tab_home, 0),
+        TabItem(Icons.Rounded.History, R.string.tab_history, 1),
+        TabItem(Icons.Rounded.PieChart, R.string.tab_stats, 2),
+        TabItem(Icons.Rounded.AccountBalanceWallet, R.string.tab_accounts, 3),
+        TabItem(Icons.Rounded.Settings, R.string.tab_settings, 4),
     )
     // Перевод: null — диалог закрыт; иначе предвыбранный счёт-отправитель (внутри — id или null).
     var transferFrom by remember { mutableStateOf<Long?>(null) }
@@ -203,78 +217,31 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     CompositionLocalProvider(LocalCategories provides catalog, LocalAccountNames provides accountNames) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            // Над «Сказать» на главной, чтобы сообщение не перекрывало кнопку.
             snackbarHost = {
-                SnackbarHost(
-                    snackbar,
-                    modifier = Modifier.padding(bottom = if ((tab == 0 || tab == 1) && !busy) 72.dp else 0.dp),
-                )
-            },
-            bottomBar = {
-                if (!wide) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        tabs.forEach { (icon, label, index) ->
-                            NavigationBarItem(
-                                selected = tab == index,
-                                onClick = { tab = index },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                                icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(stringResource(label), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) },
-                            )
-                        }
-                    }
+                SnackbarHost(snackbar) { data ->
+                    Snackbar(
+                        data,
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        actionColor = MaterialTheme.colorScheme.inversePrimary,
+                    )
                 }
             },
-            floatingActionButtonPosition = if (tab == 1) FabPosition.End else FabPosition.Center,
+            bottomBar = {
+                if (!wide) AppNavBar(tabs, selected = tab, onSelect = { tab = it })
+            },
+            floatingActionButtonPosition = FabPosition.End,
             floatingActionButton = {
                 if ((tab == 0 || tab == 1) && !busy) {
-                    val fab: @Composable () -> Unit = {
-                        ExtendedFloatingActionButton(
-                            text = { Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium) },
-                            icon = { Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input)) },
-                            onClick = { showAssistant = true; onMicClick() },
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shape = CircleShape,
-                        )
-                    }
-                    if (tab == 1) {
-                        // На «Истории» подсказка стоит слева от кнопки, а не поверх списка.
-                        Row(
-                            Modifier.width((LocalConfiguration.current.screenWidthDp - 32).dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(R.string.try_hint),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(CircleShape)
-                                    .appCard(CircleShape)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            fab()
-                        }
-                    } else {
-                        fab()
-                    }
+                    SpeakButton(onClick = { showAssistant = true; onMicClick() })
                 }
             },
         ) { padding ->
             Box(Modifier.fillMaxSize()) {
             if (wide) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.align(Alignment.TopStart).padding(top = padding.calculateTopPadding()),
                 ) {
                     tabs.forEach { (icon, label, index) ->
@@ -290,25 +257,36 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             // Ширина NavigationRail по умолчанию — 80dp.
             Box(Modifier.fillMaxSize().padding(start = if (wide) 80.dp else 0.dp), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) {
-                when (tab) {
-                    0 -> HomeScreen(
-                        vm = vm,
-                        padding = padding,
-                        onOpenHistory = { tab = 1 },
-                        onOpenAccounts = { tab = 3 },
-                        onTransfer = { transferFrom = null; showTransfer = true },
-                    )
-                    1 -> HistoryScreen(vm, padding)
-                    2 -> StatsScreen(vm, padding)
-                    3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
-                    else -> SettingsScreen(vm, padding)
+                AnimatedContent(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        (fadeIn(tween(220, delayMillis = 60)) + slideInVertically(tween(280)) { it / 40 }) togetherWith
+                            fadeOut(tween(90))
+                    },
+                    label = "tab",
+                ) { current ->
+                    when (current) {
+                        0 -> HomeScreen(
+                            vm = vm,
+                            padding = padding,
+                            onOpenHistory = { tab = 1 },
+                            onOpenAccounts = { tab = 3 },
+                            onTransfer = { transferFrom = null; showTransfer = true },
+                        )
+                        1 -> HistoryScreen(vm, padding)
+                        2 -> StatsScreen(vm, padding)
+                        3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
+                        else -> SettingsScreen(vm, padding)
+                    }
                 }
 
                 AnimatedVisibility(
                     visible = tab == 0 && !busy && reply != null && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+                        // Выше кнопки «Сказать», чтобы она не закрывала ответ.
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 92.dp),
                     enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut(),
                 ) {
@@ -403,29 +381,107 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     }
 }
 
+private data class TabItem(val icon: ImageVector, val label: Int, val index: Int)
+
+/** Плавающая нижняя панель: значок в «таблетке» и подпись, содержимое уходит под неё с растворением. */
 @Composable
-private fun ReplyCard(text: String, onDismiss: () -> Unit) {
+private fun AppNavBar(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.secondaryContainer,
-        tonalElevation = 4.dp,
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth(),
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(cs.background.copy(alpha = 0f), cs.background)))
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
     ) {
         Row(
-            Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier
+                .fillMaxWidth()
+                .appCard(RoundedCornerShape(28.dp))
+                .padding(horizontal = 4.dp, vertical = 6.dp)
+                .selectableGroup(),
         ) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = cs.onSecondaryContainer,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = onDismiss) {
-                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
-            }
+            tabs.forEach { item -> NavItem(item, selected == item.index) { onSelect(item.index) } }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.NavItem(item: TabItem, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
+    val pill by animateColorAsState(if (selected) cs.primaryContainer else Color.Transparent, label = "navPill")
+    val tint by animateColorAsState(if (selected) cs.primary else cs.onSurfaceVariant, label = "navTint")
+    val pillWidth by animateDpAsState(if (selected) 56.dp else 40.dp, label = "navWidth")
+    Column(
+        Modifier
+            .weight(1f)
+            .pressScale(source, 0.92f)
+            .clip(RoundedCornerShape(20.dp))
+            .selectable(selected = selected, interactionSource = source, indication = indication, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.width(pillWidth).height(30.dp).clip(CircleShape).background(pill), contentAlignment = Alignment.Center) {
+            Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(
+            stringResource(item.label),
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Главное действие приложения: сказать операцию голосом. */
+@Composable
+private fun SpeakButton(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val indication = LocalIndication.current
+    val colors = appColors.accent
+    Row(
+        Modifier
+            .pressScale(source, 0.94f)
+            .shadow(14.dp, CircleShape, ambientColor = colors.last(), spotColor = colors.last())
+            .clip(CircleShape)
+            .background(Brush.linearGradient(colors))
+            .clickable(source, indication, role = Role.Button, onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input), tint = Color.White)
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium, color = Color.White)
+    }
+}
+
+/** Всплывающая панель над кнопкой: ответ помощника или идущая запись. */
+@Composable
+private fun FloatingPanel(content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .shadow(20.dp, shape, ambientColor = Color(0x661B1C3A), spotColor = Color(0x661B1C3A))
+            .appCard(shape)
+            .padding(start = 18.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun ReplyCard(text: String, onDismiss: () -> Unit) {
+    FloatingPanel {
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        IconButton(onClick = onDismiss) {
+            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
         }
     }
 }
@@ -433,39 +489,29 @@ private fun ReplyCard(text: String, onDismiss: () -> Unit) {
 @Composable
 private fun VoicePanel(partial: String?, processing: Boolean, onStop: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = cs.surfaceContainerHigh,
-        tonalElevation = 4.dp,
-        shadowElevation = 12.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PulsingMic(active = !processing)
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(if (processing) R.string.processing else R.string.listening),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    partial ?: stringResource(R.string.say_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            if (processing) {
-                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
-            } else {
-                FilledTonalIconButton(onClick = onStop) {
-                    Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop))
-                }
+    FloatingPanel {
+        PulsingMic(active = !processing)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(if (processing) R.string.processing else R.string.listening),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                partial ?: stringResource(R.string.say_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        if (processing) {
+            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+            Spacer(Modifier.width(8.dp))
+        } else {
+            FilledTonalIconButton(onClick = onStop) {
+                Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.stop))
             }
         }
     }

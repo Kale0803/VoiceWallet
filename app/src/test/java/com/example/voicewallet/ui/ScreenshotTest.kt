@@ -1,12 +1,16 @@
 package com.example.voicewallet.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
+import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
@@ -15,8 +19,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 
 /**
@@ -32,21 +38,46 @@ open class ScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val out = File("build/screenshots").apply { mkdirs() }
+    private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
 
-    private fun shot(name: String) {
+    private fun text(id: Int) = rule.activity.getString(id)
+
+    private fun settle() {
         // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
         rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(1500)
+        repeat(3) {
+            rule.mainClock.advanceTimeBy(600)
+            // Room отвечает из фоновых потоков: даём им закончить.
+            Thread.sleep(100)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        rule.mainClock.advanceTimeBy(600)
+    }
+
+    private fun click(label: String) {
+        settle()
+        rule.onAllNodesWithText(label).onFirst().performClick()
+    }
+
+    private fun shot(name: String) {
+        settle()
         // captureToImage ждёт «тишины» и упирается в таймаут из-за бесконечных анимаций,
         // поэтому рисуем окно напрямую на Bitmap (Robolectric NATIVE это поддерживает).
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bmp))
+        val canvas = Canvas(bmp)
+        view.draw(canvas)
+        // Шторки и диалоги живут в отдельном окне, его дорисовываем поверх.
+        ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.let { dialog ->
+            canvas.save()
+            canvas.translate((view.width - dialog.width) / 2f, (view.height - dialog.height) / 2f)
+            dialog.draw(canvas)
+            canvas.restore()
+        }
         File(out, "$prefix$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun seed() {
-        val app = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
         val repo = app.container.repository
         val now = System.currentTimeMillis()
         val h = 3_600_000L
@@ -64,21 +95,76 @@ open class ScreenshotTest {
             TransactionEntity(type = TxType.INCOME, amountMinor = 50_000_00, categoryKey = "salary", note = "Зарплата", timestamp = now - 28 * h, accountId = 3),
             TransactionEntity(type = TxType.EXPENSE, amountMinor = 7_800_00, categoryKey = "transport", note = "Бензин", timestamp = now - 50 * h, accountId = 2),
         )
-        runBlocking { (rows + recent).forEach { repo.save(it) } }
+        runBlocking {
+            (rows + recent).forEach { repo.save(it) }
+            app.container.budgetRepository.setLimit("food", 5_000_00)
+            app.container.budgetRepository.setLimit("transport", 7_000_00)
+            app.container.goalRepository.create("Отпуск", 120_000_00)
+        }
+    }
+
+    private fun waitForData() {
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun screens() {
         seed()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+        waitForData()
         shot("1-home")
-        rule.onNodeWithText("История").performClick()
+        click(text(R.string.tab_history))
         shot("2-history")
-        rule.onNodeWithText("Отчёты").performClick()
+        click(text(R.string.tab_stats))
         shot("3-stats")
-        rule.onNodeWithText("Счета").performClick()
+        click(text(R.string.tab_accounts))
         shot("4-accounts")
-        rule.onNodeWithText("Ещё").performClick()
+        click(text(R.string.tab_settings))
         shot("5-settings")
+    }
+
+    @Test fun reports() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        shot("31-analytics")
+        click(text(R.string.budgets_title))
+        shot("32-budgets")
+        click(text(R.string.goals_title))
+        shot("33-goals")
+    }
+
+    @Test fun expenseForm() {
+        seed()
+        waitForData()
+        click(text(R.string.action_expense))
+        shot("6-form")
+    }
+
+    @Test fun transferForm() {
+        seed()
+        waitForData()
+        click(text(R.string.transfer))
+        shot("7-transfer")
+    }
+
+    @Test fun assistant() {
+        seed()
+        waitForData()
+        click(text(R.string.speak))
+        shot("8-assistant")
+    }
+
+    @Test fun accountSheet() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_accounts))
+        click(text(R.string.acct_simbank))
+        shot("41-account")
+    }
+
+    @Test fun emptyHome() {
+        settle()
+        shot("0-empty")
     }
 }
 
@@ -88,4 +174,12 @@ open class ScreenshotTest {
 @Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-night-xxhdpi")
 class ScreenshotDarkTest : ScreenshotTest() {
     override val prefix = "dark-"
+}
+
+/** Маленький и узкий телефон: здесь первыми обрезаются подписи и наезжают элементы. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w320dp-h640dp-xhdpi")
+class ScreenshotSmallTest : ScreenshotTest() {
+    override val prefix = "small-"
 }

@@ -3,7 +3,6 @@ package com.example.voicewallet.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,13 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -27,13 +24,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -45,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -79,48 +74,54 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
     val active = accounts.filter { !it.account.isArchived }
     val archived = accounts.filter { it.account.isArchived }
 
-    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 88.dp,
+            bottom = padding.calculateBottomPadding() + 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "title") {
-            Text(
-                stringResource(R.string.accounts_title),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            ScreenHeader(stringResource(R.string.accounts_title), modifier = Modifier.padding(horizontal = 4.dp))
         }
         item(key = "total") {
-            val cs = MaterialTheme.colorScheme
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .appCard(RoundedCornerShape(24.dp))
-                    .padding(20.dp),
-            ) {
+            HeroCard {
                 Text(
                     stringResource(R.string.total_balance),
                     style = MaterialTheme.typography.labelLarge,
-                    color = cs.onSurfaceVariant,
+                    color = Color.White.copy(alpha = 0.72f),
                 )
                 AnimatedMoney(
                     minor = total,
                     style = MaterialTheme.typography.displaySmall,
-                    color = cs.onSurface,
+                    color = Color.White,
                     suffix = " $currency",
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Badge(stringResource(R.string.accounts_count, active.size))
-                    Badge(stringResource(R.string.currency_code))
+                    HeroBadge(stringResource(R.string.accounts_count, active.size))
+                    HeroBadge(stringResource(R.string.currency_code))
                 }
+            }
+        }
+        item(key = "actions") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(
+                    stringResource(R.string.add_account),
+                    onClick = { showAdd = true },
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Add,
+                )
+                SecondaryButton(
+                    stringResource(R.string.transfer),
+                    onClick = { onTransfer(null) },
+                    modifier = Modifier.weight(1f),
+                    enabled = active.size >= 2,
+                    icon = Icons.Rounded.SwapHoriz,
+                )
             }
         }
         val cash = active.filter { it.account.type == AccountType.CASH }
@@ -136,42 +137,10 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
             }
         }
         if (archived.isNotEmpty()) {
-            item(key = "archived-title") {
-                Text(
-                    stringResource(R.string.archived_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-            }
             item(key = "archived-section") {
-                AccountSection(null, archived, currency, dimmed = true) { selectedId = it }
+                AccountSection(stringResource(R.string.archived_title), archived, currency, dimmed = true) { selectedId = it }
             }
         }
-    }
-    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 12.dp, top = 8.dp)) {
-                Button(
-                    onClick = { showAdd = true },
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.add_account), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = { onTransfer(null) },
-                    enabled = active.size >= 2,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).height(48.dp),
-                ) {
-                    Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.transfer), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-    }
     }
 
     if (showAdd) {
@@ -197,41 +166,28 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
 }
 
 @Composable
-private fun Badge(text: String) {
-    val cs = MaterialTheme.colorScheme
+private fun HeroBadge(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = cs.onSurfaceVariant,
+        color = Color.White,
         modifier = Modifier
-            .background(cs.surfaceContainerHigh, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     )
 }
 
-/** Группа счетов в одной карточке: заголовок с количеством и суммой группы, строки через разделители. */
+/** Группа счетов: заголовок с суммой группы и карточка со строками. */
 @Composable
-private fun AccountSection(title: String?, list: List<AccountBalance>, currency: String, dimmed: Boolean = false, onClick: (Long) -> Unit) {
-    val cs = MaterialTheme.colorScheme
+private fun AccountSection(title: String, list: List<AccountBalance>, currency: String, dimmed: Boolean = false, onClick: (Long) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (title != null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
-                    Badge(list.size.toString())
-                }
-                Text(
-                    "${Money.format(list.sumOf { it.balanceMinor })} $currency",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = cs.onSurfaceVariant,
-                )
-            }
-        }
-        Column(Modifier.fillMaxWidth().appCard(RoundedCornerShape(20.dp)).padding(vertical = 4.dp)) {
-            list.forEachIndexed { i, item ->
-                if (i > 0) HorizontalDivider(color = cs.outlineVariant, modifier = Modifier.padding(horizontal = 16.dp))
-                AccountRow(item, dimmed) { onClick(item.account.id) }
-            }
+        SectionHeader(
+            title,
+            // Архивные счета не входят в общий баланс, поэтому их сумму не показываем.
+            trailingText = if (dimmed) null else "${Money.format(list.sumOf { it.balanceMinor })} $currency",
+        )
+        Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
+            list.forEach { item -> AccountRow(item, dimmed) { onClick(item.account.id) } }
         }
     }
 }
@@ -243,32 +199,26 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, onClick: (
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(cs.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(item.account.type.icon(), contentDescription = null, tint = cs.onPrimaryContainer)
-        }
+        AccountBadge(item.account, modifier = Modifier.alpha(if (dimmed) 0.55f else 1f))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 item.account.displayName(),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (dimmed) cs.onSurfaceVariant else cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             val typeLabel = accountTypeLabel(item.account.type)
             if (typeLabel != item.account.displayName()) {
                 Text(typeLabel, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
+        Spacer(Modifier.width(12.dp))
         Text(
             Money.format(item.balanceMinor) + " $currency",
             style = MaterialTheme.typography.titleMedium,
@@ -299,7 +249,7 @@ private fun AccountDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = cs.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = SheetShape,
     ) {
         Column(
             Modifier
@@ -308,32 +258,31 @@ private fun AccountDetailSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(item.account.displayName(), style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AccountBadge(item.account)
+                Spacer(Modifier.width(12.dp))
+                Text(item.account.displayName(), style = MaterialTheme.typography.titleLarge)
+            }
             Text(
                 Money.format(item.balanceMinor) + " $currency",
                 style = MaterialTheme.typography.displaySmall,
             )
 
             if (!item.account.isArchived) {
-                FilledTonalButton(onClick = { showAdjust = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.change_balance))
-                }
+                PrimaryButton(stringResource(R.string.change_balance), onClick = { showAdjust = true }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onTransfer, enabled = canTransfer, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.transfer))
-                    }
-                    OutlinedButton(onClick = { showRename = true }, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.rename))
-                    }
+                    SecondaryButton(stringResource(R.string.transfer), onClick = onTransfer, enabled = canTransfer, modifier = Modifier.weight(1f))
+                    SecondaryButton(stringResource(R.string.rename), onClick = { showRename = true }, modifier = Modifier.weight(1f))
                 }
                 TextButton(onClick = { showArchive = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.archive), color = cs.error)
                 }
             } else {
-                FilledTonalButton(
+                PrimaryButton(
+                    stringResource(R.string.unarchive),
                     onClick = { vm.archiveAccount(item.account.id, archived = false); onDismiss() },
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(stringResource(R.string.unarchive)) }
+                )
             }
 
             Spacer(Modifier.height(4.dp))
@@ -411,7 +360,7 @@ private fun LedgerRow(entry: LedgerEntry, currency: String) {
         Text(
             (if (entry.deltaMinor >= 0) "+" else "−") + Money.format(kotlin.math.abs(entry.deltaMinor)) + " $currency",
             style = MaterialTheme.typography.titleMedium,
-            color = if (entry.deltaMinor >= 0) cs.primary else cs.onSurface,
+            color = if (entry.deltaMinor >= 0) appColors.income else cs.onSurface,
         )
     }
 }
