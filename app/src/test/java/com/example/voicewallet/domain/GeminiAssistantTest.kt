@@ -115,4 +115,10 @@ class GeminiAssistantTest {
         assertTrue(failed.isFailure)
         assertEquals(listOf("a"), tried)
     }
+
+    @Test fun incomeAndFreeReplyAreSupported() {
+        assertEquals(VoiceIntent.QueryIncome(Period.THIS_WEEK), run { """{"action":"query_income","period":"THIS_WEEK"}""" })
+        assertEquals(VoiceIntent.Reply("Привет!"), run { """{"action":"reply","reply":"Привет!"}""" })
+        assertEquals(VoiceIntent.Unknown, run { """{"action":"reply","reply":"  "}""" })
+    }
 }

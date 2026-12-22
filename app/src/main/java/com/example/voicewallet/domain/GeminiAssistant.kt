@@ -59,7 +59,7 @@ class GeminiAssistant(
 
         internal val ACTIONS = listOf(
             "add_transaction", "transfer", "adjust_balance", "query_total_balance", "query_account_balance",
-            "query_spent", "query_top_expenses", "compare_months", "query_budget_left", "unknown",
+            "query_spent", "query_top_expenses", "compare_months", "query_budget_left", "query_income", "reply", "unknown",
         )
         internal val PERIODS = listOf("TODAY", "THIS_WEEK", "THIS_MONTH", "LAST_MONTH", "ALL")
 
@@ -75,10 +75,13 @@ class GeminiAssistant(
                 " \"type\":\"EXPENSE|INCOME\" (add_transaction), \"amount\": number|null, \"note\": short text,",
                 " \"days_ago\": integer>=0 (0=today, 1=yesterday), \"account_id\": id|null,",
                 " \"from_account_id\": id|null, \"to_account_id\": id|null (transfer),",
-                " \"period\": ${PERIODS.joinToString("|")} (query_spent, query_top_expenses), \"category_text\": string|null,",
-                " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months)}",
+                " \"period\": ${PERIODS.joinToString("|")} (query_spent, query_top_expenses, query_income), \"category_text\": string|null,",
+                " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months), \"reply\": string (reply)}",
+                "Understand casual speech, slang and speech-recognition typos, and pick a data action whenever one fits.",
+                "Otherwise (greetings, questions about money habits or about this app) use action \"reply\" with a short answer in the user's language.",
+                "You cannot see balances or history and cannot change data yourself: never invent the user's figures and never claim something was saved.",
                 "Use only account ids from the list. If unsure about an account, use null. If the message is not about this",
-                "app or you cannot map it, use action \"unknown\".",
+                "the message is unintelligible, use action \"unknown\".",
                 "Message: $text",
             ).joinToString("\n")
         }
@@ -107,6 +110,7 @@ class GeminiAssistant(
                 categoryText = s("category_text"),
                 monthA = s("month_a"),
                 monthB = s("month_b"),
+                reply = s("reply"),
             )
         }
     }

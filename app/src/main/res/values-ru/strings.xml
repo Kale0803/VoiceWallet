@@ -155,6 +155,7 @@
     <string name="ans_total">Общий баланс: %1$s. %2$s.</string>
     <string name="ans_account">Баланс «%1$s»: %2$s.</string>
     <string name="ans_spent">Расходы %1$s: %2$s.</string>
+    <string name="ans_income">Доходы %1$s: %2$s.</string>
     <string name="ans_spent_cat">Расходы на «%1$s» %2$s: %3$s.</string>
     <string name="ans_no_category">Не нашёл категорию «%1$s».</string>
     <string name="ans_top">Крупнейшие расходы %1$s:\n%2$s</string>

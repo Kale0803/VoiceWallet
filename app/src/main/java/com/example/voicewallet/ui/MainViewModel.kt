@@ -618,10 +618,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now()
         var parsed = IntentParser.parse(text, refs, today)
         lastViaAi = false
-        // Локальные правила не поняли фразу или не нашли в ней сумму -> спрашиваем ИИ (если он включён и настроен).
+        // Если ИИ включён и настроен, каждую фразу разбирает он; локальный разбор остаётся запасным.
         // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
         val assistant = container.assistant
-        if (assistant != null && settings.aiAssistant && IntentParser.needsHelp(parsed)) {
+        if (assistant != null && settings.aiAssistant) {
             val ai = assistant.interpret(
                 text = text,
                 lang = when (_lang.value) {
@@ -771,6 +771,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+            is VoiceIntent.QueryIncome -> {
+                val income = repo.observeAll().first().filter { it.type == TxType.INCOME }.map { it.copy(type = TxType.EXPENSE) }
+                val sum = QueryEngine.spent(income, intent.period, today, zone)
+                say(str(R.string.ans_income, periodPhrase(intent.period), Money.format(sum)), source)
+            }
+            is VoiceIntent.Reply -> say(intent.text, source)
             VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
         }
     }

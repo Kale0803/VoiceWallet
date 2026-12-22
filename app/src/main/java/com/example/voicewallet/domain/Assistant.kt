@@ -28,6 +28,11 @@ sealed interface VoiceIntent {
     data class QueryTopExpenses(val period: Period) : VoiceIntent
     data class CompareMonths(val first: YearMonth, val second: YearMonth) : VoiceIntent
     data object QueryBudgetLeft : VoiceIntent
+    /** Доходы за период. Приходит только от ИИ. */
+    data class QueryIncome(val period: Period) : VoiceIntent
+
+    /** Свободный ответ ИИ на разговор или вопрос о приложении. Только текст: данных не меняет. */
+    data class Reply(val text: String) : VoiceIntent
     data object Unknown : VoiceIntent
 }
 

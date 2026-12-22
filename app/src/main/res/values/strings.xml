@@ -155,6 +155,7 @@
     <string name="ans_total">Total balance: %1$s. %2$s.</string>
     <string name="ans_account">%1$s balance: %2$s.</string>
     <string name="ans_spent">Spent %1$s: %2$s.</string>
+    <string name="ans_income">Income %1$s: %2$s.</string>
     <string name="ans_spent_cat">Spent on %1$s %2$s: %3$s.</string>
     <string name="ans_no_category">I could not find a category matching “%1$s”.</string>
     <string name="ans_top">Biggest expenses %1$s:\n%2$s</string>

@@ -33,6 +33,7 @@ data class AiIntentDto(
     val categoryText: String? = null,
     val monthA: String? = null,
     val monthB: String? = null,
+    val reply: String? = null,
 )
 
 /**
@@ -86,6 +87,8 @@ object AiIntentMapper {
                 else VoiceIntent.CompareMonths(YearMonth.from(today).minusMonths(1), YearMonth.from(today))
             }
             "query_budget_left" -> VoiceIntent.QueryBudgetLeft
+            "query_income" -> VoiceIntent.QueryIncome(period(dto.period))
+            "reply" -> dto.reply?.trim()?.take(600)?.ifBlank { null }?.let { VoiceIntent.Reply(it) } ?: VoiceIntent.Unknown
             else -> VoiceIntent.Unknown
         }
     }

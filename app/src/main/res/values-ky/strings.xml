@@ -145,6 +145,7 @@
     <string name="ans_total">Жалпы баланс: %1$s. %2$s.</string>
     <string name="ans_account">«%1$s» балансы: %2$s.</string>
     <string name="ans_spent">Чыгым %1$s: %2$s.</string>
+    <string name="ans_income">Киреше %1$s: %2$s.</string>
     <string name="ans_spent_cat">«%1$s» боюнча чыгым %2$s: %3$s.</string>
     <string name="ans_no_category">«%1$s» категориясы табылган жок.</string>
     <string name="ans_top">Эң чоң чыгымдар %1$s:\n%2$s</string>
