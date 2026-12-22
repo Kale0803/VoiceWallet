@@ -16,6 +16,8 @@ import java.time.LocalDate
 class GeminiAssistant(
     private val isOnline: () -> Boolean,
     private val totalTimeoutMs: Long = TOTAL_TIMEOUT_MS,
+    /** Необязательная проверка «почему молчит»: вызывается только после таймаута, её текст добавляется к причине. */
+    private val diagnose: (suspend () -> String)? = null,
     private val generate: suspend (prompt: String) -> String?,
 ) : IntentSource {
 
@@ -38,7 +40,8 @@ class GeminiAssistant(
             return null
         }
         if (answer == null) {
-            lastError = lastError ?: "нет ответа за ${totalTimeoutMs / 1000} с"
+            val hint = runCatching { withTimeoutOrNull(DIAG_TIMEOUT_MS) { diagnose?.invoke() } }.getOrNull()
+            lastError = lastError ?: ("нет ответа за ${totalTimeoutMs / 1000} с" + (hint?.let { " ($it)" } ?: ""))
             return null
         }
         val json = extractJson(answer)
@@ -51,7 +54,8 @@ class GeminiAssistant(
 
     companion object {
         private const val MAX_TEXT = 300
-        const val TOTAL_TIMEOUT_MS = 12_000L
+        const val TOTAL_TIMEOUT_MS = 30_000L
+        private const val DIAG_TIMEOUT_MS = 6_000L
 
         internal val ACTIONS = listOf(
             "add_transaction", "transfer", "adjust_balance", "query_total_balance", "query_account_balance",

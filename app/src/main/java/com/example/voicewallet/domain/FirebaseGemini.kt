@@ -6,6 +6,9 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.installations.FirebaseInstallations
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /** Подключение [GeminiAssistant] к Firebase AI Logic. Работает, только если в сборку включён google-services.json. */
 object FirebaseGemini {
@@ -23,6 +26,14 @@ object FirebaseGemini {
                 temperature = 0f
             },
         )
-        return GeminiAssistant(isOnline) { prompt -> model.generateContent(prompt).text }
+        return GeminiAssistant(isOnline, diagnose = { installationsStatus() }) { prompt -> model.generateContent(prompt).text }
+    }
+
+    /** Firebase Installations нужен любому запросу к Firebase AI. Если он зависает или падает, это видно по тексту. */
+    private suspend fun installationsStatus(): String = suspendCancellableCoroutine { cont ->
+        FirebaseInstallations.getInstance().id.addOnCompleteListener { t ->
+            val text = if (t.isSuccessful) "Installations: ok" else "Installations: ${t.exception?.javaClass?.simpleName}: ${t.exception?.message.orEmpty().take(200)}"
+            if (cont.isActive) cont.resume(text)
+        }
     }
 }
