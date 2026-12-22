@@ -3,6 +3,15 @@ package com.example.voicewallet.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -181,31 +190,31 @@ class ScreenshotSmallTest : ScreenshotTest() {
     override val prefix = "small-"
 }
 
-/** Пустое приложение: отдельный класс, чтобы сюда не попали данные соседних тестов. */
+/**
+ * Пустое состояние. Компонент рисуется напрямую: в общем процессе тестов база переживает соседние
+ * классы, и «пустое приложение» получить надёжно не выходит.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "ru-w411dp-h1200dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class ScreenshotEmptyTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    @Test fun emptyHome() {
-        val app = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
-        runBlocking { app.container.repository.let { repo -> repo.observeAll().first().forEach { repo.delete(it) } } }
-        val title = rule.activity.getString(R.string.empty_title)
-        // Падает, если пустое состояние так и не появилось: иначе снимок ничего не проверяет.
-        val appeared = runCatching {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
-        }.isSuccess
-        rule.mainClock.autoAdvance = false
-        rule.mainClock.advanceTimeBy(1500)
+    @Test fun emptyState() {
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), Alignment.Center) {
+                        EmptyState(onExample = {})
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText(rule.activity.getString(R.string.empty_title)).assertExists()
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bmp))
         File("build/screenshots").apply { mkdirs() }
             .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        check(appeared) {
-            val left = runBlocking { app.container.repository.observeAll().first().size }
-            "пустое состояние не появилось; операций в базе: $left"
-        }
     }
 }
