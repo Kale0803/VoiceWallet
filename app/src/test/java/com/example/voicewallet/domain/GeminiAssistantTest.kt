@@ -98,4 +98,21 @@ class GeminiAssistantTest {
         assertEquals("{\"action\":\"query_total_balance\"}", FirebaseGemini.extractText(json))
         assertNull(FirebaseGemini.extractText("""{"candidates":[]}"""))
     }
+
+    @Test fun overloadedModelFallsBackButSetupErrorsDoNot() = runBlocking {
+        val tried = mutableListOf<String>()
+        val r = FirebaseGemini.firstAvailable(listOf("a", "b")) { m ->
+            tried += m
+            if (m == "a") throw java.io.IOException("HTTP 429 overloaded") else m
+        }
+        assertEquals("b", r)
+        assertEquals(listOf("a", "b"), tried)
+
+        tried.clear()
+        val failed = runCatching {
+            FirebaseGemini.firstAvailable(listOf("a", "b")) { m -> tried += m; throw java.io.IOException("HTTP 403 key blocked") }
+        }
+        assertTrue(failed.isFailure)
+        assertEquals(listOf("a"), tried)
+    }
 }

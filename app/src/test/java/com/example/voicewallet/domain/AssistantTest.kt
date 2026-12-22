@@ -252,4 +252,9 @@ class AssistantTest {
         val a = parse("кофе который он купил 200") as VoiceIntent.AddTransaction
         assertEquals(20_000L, a.amountMinor)
     }
+
+    @Test fun moneyGoneIsASpendingQuestionNotBalance() {
+        val r = IntentParser.parse("сколько у меня ушло на еду", emptyList(), java.time.LocalDate.of(2026, 12, 22))
+        org.junit.Assert.assertTrue(r is VoiceIntent.QuerySpent)
+    }
 }

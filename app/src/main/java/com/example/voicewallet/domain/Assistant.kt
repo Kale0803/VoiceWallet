@@ -189,12 +189,12 @@ object IntentParser {
         }
 
         // 6. Сколько потрачено
-        if (has("сколько", "how", "канча") && has("потрат", "трат", "расход", "заплат", "оплат", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
+        if (has("сколько", "how", "канча") && has("потрат", "трат", "расход", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
             return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
         }
 
         // 7. Баланс: общий или конкретного счёта
-        if (hasQuestion && !has("потрат", "заплат", "оплат", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
+        if (hasQuestion && !has("потрат", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
             val account = AccountMatcher.summarize(hits)
             return if (account == AccountMatch.NotMentioned) VoiceIntent.QueryTotalBalance
             else VoiceIntent.QueryAccountBalance(account)
@@ -269,7 +269,7 @@ object IntentParser {
     )
     private val fillerWords = listOf(
         "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "заплатил", "заплатила", "заплат",
-        "оплат", "денег", "деньги", "how", "much", "many", "did", "do", "i", "we", "spend", "spent", "paid", "money", "мои", "мой", "my", "у", "меня", "сейчас",
+        "оплат", "ушло", "ушли", "денег", "деньги", "how", "much", "many", "did", "do", "i", "we", "spend", "spent", "paid", "money", "мои", "мой", "my", "у", "меня", "сейчас",
         "канча", "мен", "менин", "акча", "чыгым", "сарп", "төлө", "харж",
     )
 

@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.security.MessageDigest
 
@@ -22,9 +23,10 @@ import java.security.MessageDigest
  * Работает, только если в сборку включён google-services.json.
  */
 object FirebaseGemini {
-    const val MODEL = "gemini-3.5-flash"
-    private const val CONNECT_TIMEOUT_MS = 5_000
-    private const val READ_TIMEOUT_MS = 25_000
+    /** Сначала лёгкая модель (для разбора фразы её достаточно, отвечает быстрее), при перегрузке или таймауте вторая. */
+    private val MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.5-flash")
+    private const val CONNECT_TIMEOUT_MS = 8_000
+    private const val READ_TIMEOUT_MS = 14_000
 
     /** true, если Firebase инициализирован (плагин google-services нашёл google-services.json при сборке). */
     fun isAvailable(context: Context): Boolean = FirebaseApp.getApps(context).isNotEmpty()
@@ -32,12 +34,29 @@ object FirebaseGemini {
     fun createOrNull(context: Context, isOnline: () -> Boolean): GeminiAssistant? {
         if (!isAvailable(context)) return null
         val app = context.applicationContext
-        return GeminiAssistant(isOnline) { prompt -> generate(app, prompt) }
+        return GeminiAssistant(isOnline) { prompt -> firstAvailable(MODELS) { model -> generate(app, model, prompt) } }
     }
 
-    private suspend fun generate(context: Context, prompt: String): String? = withContext(Dispatchers.IO) {
+    /** Пробует модели по очереди. Дальше идём только при временных сбоях; ошибки настройки (403, 400) сразу наружу. */
+    internal suspend fun <T> firstAvailable(models: List<String>, call: suspend (String) -> T): T {
+        var last: IOException? = null
+        for (model in models) {
+            try {
+                return call(model)
+            } catch (e: IOException) {
+                if (!isTemporary(e)) throw e
+                last = e
+            }
+        }
+        throw last ?: IOException("нет моделей")
+    }
+
+    private fun isTemporary(e: IOException): Boolean =
+        e is SocketTimeoutException || listOf("HTTP 404", "HTTP 429", "HTTP 500", "HTTP 503").any { e.message.orEmpty().startsWith(it) }
+
+    private suspend fun generate(context: Context, model: String, prompt: String): String? = withContext(Dispatchers.IO) {
         val options = FirebaseApp.getInstance().options
-        val url = URL("https://firebasevertexai.googleapis.com/v1beta/projects/${options.projectId}/models/$MODEL:generateContent")
+        val url = URL("https://firebasevertexai.googleapis.com/v1beta/projects/${options.projectId}/models/$model:generateContent")
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0))
@@ -65,7 +84,10 @@ object FirebaseGemini {
                     conn.outputStream.use { it.write(body.toString().toByteArray()) }
                     val code = conn.responseCode
                     val text = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    if (code !in 200..299) throw IOException("HTTP $code ${text.replace(Regex("\\s+"), " ").take(300)}")
+                    if (code !in 200..299) {
+                        val message = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text)
+                        throw IOException("HTTP $code ${message.take(160)}")
+                    }
                     extractText(text)
                 } finally {
                     watcher.cancel()
