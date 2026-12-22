@@ -163,13 +163,6 @@ open class ScreenshotTest {
         click(text(R.string.acct_simbank))
         shot("41-account")
     }
-
-    @Test fun emptyHome() {
-        // База может остаться от соседнего теста, поэтому очищаем операции явно.
-        runBlocking { app.container.repository.let { repo -> repo.observeAll().first().forEach { repo.delete(it) } } }
-        settle()
-        shot("0-empty")
-    }
 }
 
 /** Те же экраны в тёмной теме: именно её описывают макеты. */
@@ -186,4 +179,27 @@ class ScreenshotDarkTest : ScreenshotTest() {
 @Config(sdk = [34], qualifiers = "ru-w320dp-h640dp-xhdpi")
 class ScreenshotSmallTest : ScreenshotTest() {
     override val prefix = "small-"
+}
+
+/** Пустое приложение: отдельный класс, чтобы сюда не попали данные соседних тестов. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h1200dp-xxhdpi")
+class ScreenshotEmptyTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun emptyHome() {
+        val app = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+        runBlocking { app.container.repository.let { repo -> repo.observeAll().first().forEach { repo.delete(it) } } }
+        val title = rule.activity.getString(R.string.empty_title)
+        // Падает, если пустое состояние так и не появилось: иначе снимок ничего не проверяет.
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(1500)
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").apply { mkdirs() }
+            .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }

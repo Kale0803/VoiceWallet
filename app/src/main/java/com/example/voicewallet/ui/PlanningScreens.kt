@@ -253,7 +253,7 @@ private fun StatTile(
         Spacer(Modifier.height(4.dp))
         AnimatedMoney(
             minor = minor,
-            style = MaterialTheme.typography.titleLarge,
+            style = if (isNarrowScreen()) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
             color = color,
             suffix = " $currency",
         )
