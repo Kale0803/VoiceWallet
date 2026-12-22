@@ -24,7 +24,7 @@ class GeminiAssistantTest {
         timeout: Long = 2_000,
         gen: suspend (String) -> String?,
     ): VoiceIntent? = runBlocking {
-        GeminiAssistant({ online }, timeout, gen).interpret("кофе двести пятьдесят с симбанка", "ru", today, accounts)
+        GeminiAssistant({ online }, timeout, generate = gen).interpret("кофе двести пятьдесят с симбанка", "ru", today, accounts)
     }
 
     @Test fun validJsonBecomesIntent() {
