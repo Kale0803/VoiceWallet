@@ -64,7 +64,6 @@ fun DraftSheet(
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val cs = MaterialTheme.colorScheme
     val currency = stringResource(R.string.currency_symbol)
     val amountValid = (Money.toMinor(draft.amount) ?: 0) > 0
