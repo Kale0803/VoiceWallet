@@ -193,7 +193,9 @@ class ScreenshotEmptyTest {
         runBlocking { app.container.repository.let { repo -> repo.observeAll().first().forEach { repo.delete(it) } } }
         val title = rule.activity.getString(R.string.empty_title)
         // Падает, если пустое состояние так и не появилось: иначе снимок ничего не проверяет.
-        rule.waitUntil(10_000) { rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        val appeared = runCatching {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        }.isSuccess
         rule.mainClock.autoAdvance = false
         rule.mainClock.advanceTimeBy(1500)
         val view = rule.activity.window.decorView
@@ -201,5 +203,9 @@ class ScreenshotEmptyTest {
         view.draw(Canvas(bmp))
         File("build/screenshots").apply { mkdirs() }
             .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        check(appeared) {
+            val left = runBlocking { app.container.repository.observeAll().first().size }
+            "пустое состояние не появилось; операций в базе: $left"
+        }
     }
 }
