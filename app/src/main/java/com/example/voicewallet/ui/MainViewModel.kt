@@ -152,6 +152,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
 
+    /** true, когда база прочитана: до этого экраны показывают заглушки, а не «пусто». */
+    val ready: StateFlow<Boolean> = combine(repo.observeAll(), accountRepo.observeBalances()) { _, _ -> true }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     // ---- категории ----
 
     val categories: StateFlow<List<CategoryEntity>> = categoryRepo.observeAll()

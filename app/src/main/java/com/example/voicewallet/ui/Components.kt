@@ -1,7 +1,7 @@
 package com.example.voicewallet.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,7 +13,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,46 +33,15 @@ import com.example.voicewallet.voice.VoiceLang
 /** Переключатель «Расход / Доход». */
 @Composable
 fun TypeToggle(type: TxType, onChange: (TxType) -> Unit, modifier: Modifier = Modifier) {
-    val cs = MaterialTheme.colorScheme
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(cs.surfaceContainer)
-            .padding(4.dp),
-    ) {
-        listOf(TxType.EXPENSE to R.string.expense, TxType.INCOME to R.string.income).forEach { (t, label) ->
-            val selected = type == t
-            val isExpense = t == TxType.EXPENSE
-            val bg by animateColorAsState(
-                when {
-                    !selected -> Color.Transparent
-                    isExpense -> cs.errorContainer
-                    else -> cs.primaryContainer
-                },
-                label = "toggleBg",
-            )
-            val fg by animateColorAsState(
-                when {
-                    !selected -> cs.onSurfaceVariant
-                    isExpense -> cs.onErrorContainer
-                    else -> cs.onPrimaryContainer
-                },
-                label = "toggleFg",
-            )
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(bg)
-                    .clickable { onChange(t) }
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(label), color = fg, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
+    val expense = type == TxType.EXPENSE
+    SegmentedControl(
+        labels = listOf(stringResource(R.string.expense), stringResource(R.string.income)),
+        selected = if (expense) 0 else 1,
+        onSelect = { onChange(if (it == 0) TxType.EXPENSE else TxType.INCOME) },
+        modifier = modifier,
+        indicator = if (expense) appColors.expenseSoft else appColors.incomeSoft,
+        selectedContent = if (expense) appColors.expense else appColors.income,
+    )
 }
 
 /** Компактный переключатель языка голоса «RU | EN». */
@@ -105,7 +78,10 @@ fun LangPill(lang: VoiceLang, onChange: (VoiceLang) -> Unit, modifier: Modifier 
     }
 }
 
-/** Сумма, плавно «докручивающаяся» до нового значения. */
+/**
+ * Сумма, плавно «докручивающаяся» до нового значения. Анимируется доля пути, а не сама сумма:
+ * конечное значение всегда точное, даже если оно не помещается во Float.
+ */
 @Composable
 fun AnimatedMoney(
     minor: Long,
@@ -115,11 +91,20 @@ fun AnimatedMoney(
     prefix: String = "",
     suffix: String = "",
 ) {
-    val animated by animateFloatAsState(minor.toFloat(), tween(600), label = "money")
-    Text(
-        "$prefix${Money.format(animated.toLong())}$suffix",
-        style = style,
-        color = color,
-        modifier = modifier,
-    )
+    var from by remember { mutableLongStateOf(minor) }
+    var to by remember { mutableLongStateOf(minor) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(minor) {
+        if (minor != to) {
+            from = to
+            to = minor
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(600))
+        }
+    }
+    val shown = if (progress.value >= 1f) to else from + ((to - from) * progress.value.toDouble()).toLong()
+    val text = "$prefix${Money.format(shown)}$suffix"
+    // Очень большие суммы уменьшаем, чтобы они оставались в одну строку.
+    val fitted = if (text.length > 13) style.copy(fontSize = style.fontSize * 0.78f) else style
+    Text(text, style = fitted, color = color, modifier = modifier, maxLines = 1, softWrap = false)
 }
