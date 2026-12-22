@@ -6,9 +6,10 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.installations.FirebaseInstallations
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Подключение [GeminiAssistant] к Firebase AI Logic. Работает, только если в сборку включён google-services.json. */
 object FirebaseGemini {
@@ -29,11 +30,19 @@ object FirebaseGemini {
         return GeminiAssistant(isOnline, diagnose = { installationsStatus() }) { prompt -> model.generateContent(prompt).text }
     }
 
-    /** Firebase Installations нужен любому запросу к Firebase AI. Если он зависает или падает, это видно по тексту. */
-    private suspend fun installationsStatus(): String = suspendCancellableCoroutine { cont ->
-        FirebaseInstallations.getInstance().id.addOnCompleteListener { t ->
-            val text = if (t.isSuccessful) "Installations: ok" else "Installations: ${t.exception?.javaClass?.simpleName}: ${t.exception?.message.orEmpty().take(200)}"
-            if (cont.isActive) cont.resume(text)
+    /** Достаёт ли телефон до серверов Google, нужных Firebase AI: любой HTTP-код значит «достаёт», исключение показывается как есть. */
+    private suspend fun installationsStatus(): String = withContext(Dispatchers.IO) {
+        listOf("firebaseinstallations.googleapis.com", "firebasevertexai.googleapis.com").joinToString("; ") { host ->
+            runCatching {
+                val c = URL("https://$host/").openConnection() as HttpURLConnection
+                try {
+                    c.connectTimeout = 2_500
+                    c.readTimeout = 2_500
+                    "$host HTTP ${c.responseCode}"
+                } finally {
+                    c.disconnect()
+                }
+            }.getOrElse { "$host ${it.javaClass.simpleName}" }
         }
     }
 }
