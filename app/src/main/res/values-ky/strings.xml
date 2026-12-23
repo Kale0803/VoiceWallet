@@ -167,7 +167,7 @@
     <string name="kind_goal">Максатка салым</string>
     <string name="ans_budget_left">Айлык бюджеттердин калдыгы: %1$s.</string>
     <string name="ans_budget_over">Лимит ашты: %1$s.</string>
-    <string name="budgets_title">Бюджеттер</string>
+    <string name="budgets_title">Бюджет</string>
     <string name="goals_title">Максаттар</string>
     <string name="analytics_title">Аналитика</string>
     <string name="overview_title">Серептөө</string>
