@@ -300,4 +300,6 @@
     <string name="ai_err_timeout">нет ответа за</string>
     <string name="ai_err_bad">непонятный ответ ИИ</string>
     <string name="theme_system">Системная</string>
+    <string name="back">Назад</string>
+    <string name="budget_empty_sub">Задайте месячный лимит на категорию, чтобы видеть остаток.</string>
 </resources>

@@ -179,7 +179,8 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
         if (r.expenseByCategory.isNotEmpty()) {
             item { PaneSection(stringResource(R.string.an_by_category)) }
             item {
-                CategoryBreakdown(r.expenseByCategory, r.expenseMinor, stringResource(R.string.an_expense), currency)
+                // Кольцо уже есть на «Обзоре»: здесь достаточно списка с долями.
+                CategoryBreakdown(r.expenseByCategory, r.expenseMinor, stringResource(R.string.an_expense), currency, showChart = false)
             }
         }
 
@@ -410,18 +411,22 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
                 EmptyBlock(
                     icon = Icons.Rounded.Savings,
                     title = stringResource(R.string.budget_none),
+                    subtitle = stringResource(R.string.budget_empty_sub),
                     actionLabel = stringResource(R.string.add_budget),
                     onAction = { dialogFor = ""; showDialog = true },
                 )
             }
         } else {
             item {
-                PrimaryButton(
-                    stringResource(R.string.add_budget),
-                    onClick = { dialogFor = ""; showDialog = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = Icons.Rounded.Add,
-                )
+                val spent = items.sumOf { it.status.spentMinor }
+                val limit = items.sumOf { it.status.limitMinor }
+                AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        stringResource(R.string.budget_spent_of, "${Money.format(spent)} $currency", "${Money.format(limit)} $currency"),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    ProgressBar(if (limit > 0) spent.toFloat() / limit else 0f, if (spent > limit) appColors.expense else cs.primary)
+                }
             }
         }
         items(items, key = { it.categoryId }) { item ->
@@ -451,6 +456,16 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
                     else stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency"),
                     style = MaterialTheme.typography.labelLarge,
                     color = color,
+                )
+            }
+        }
+        if (items.isNotEmpty()) {
+            item {
+                SecondaryButton(
+                    stringResource(R.string.add_budget),
+                    onClick = { dialogFor = ""; showDialog = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Add,
                 )
             }
         }
@@ -544,13 +559,10 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                 EmptyBlock(
                     icon = Icons.Rounded.Flag,
                     title = stringResource(R.string.goal_none),
+                    subtitle = stringResource(R.string.goal_note),
                     actionLabel = stringResource(R.string.goal_new),
                     onAction = { showNew = true },
                 )
-            }
-        } else {
-            item {
-                PrimaryButton(stringResource(R.string.goal_new), onClick = { showNew = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
             }
         }
         items(goals, key = { it.goal.id }) { g ->
@@ -574,15 +586,21 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                 if (reached) Text(stringResource(R.string.goal_reached), style = MaterialTheme.typography.labelLarge, color = appColors.income)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton(stringResource(R.string.goal_topup), onClick = { contribution = g to false }, modifier = Modifier.weight(1f))
-                    SecondaryButton(
-                        stringResource(R.string.goal_takeback),
-                        onClick = { contribution = g to true },
-                        enabled = g.savedMinor > 0,
-                        modifier = Modifier.weight(1f),
-                    )
+                    // Пока в цели пусто, забирать нечего.
+                    if (g.savedMinor > 0) {
+                        SecondaryButton(
+                            stringResource(R.string.goal_takeback),
+                            onClick = { contribution = g to true },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }
+        if (goals.isNotEmpty()) {
+            item {
+                SecondaryButton(stringResource(R.string.goal_new), onClick = { showNew = true }, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.Add)
+            }
         item {
             Text(
                 stringResource(R.string.goal_note),
@@ -591,6 +609,7 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
+        }
         }
     }
 

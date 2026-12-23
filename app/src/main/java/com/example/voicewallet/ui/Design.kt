@@ -135,7 +135,7 @@ fun AppCard(
     )
 }
 
-/** «Карта кошелька»: градиент и крупные круги. Текст внутри белый. */
+/** «Карта кошелька»: спокойный градиент. Текст внутри белый. */
 @Composable
 fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = appColors.hero
@@ -146,10 +146,6 @@ fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
             .shadow(18.dp, shape, clip = false, ambientColor = colors.last(), spotColor = colors.last())
             .clip(shape)
             .background(Brush.linearGradient(colors))
-            .drawBehind {
-                drawCircle(Color.White.copy(alpha = 0.07f), size.width * 0.42f, Offset(size.width * 0.98f, -size.height * 0.05f))
-                drawCircle(Color.White.copy(alpha = 0.05f), size.width * 0.26f, Offset(size.width * 0.74f, size.height * 0.02f))
-            }
             .padding(22.dp),
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
@@ -275,6 +271,7 @@ fun Pill(
             .selectable(selected = selected, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides content) {
             if (leading != null) {

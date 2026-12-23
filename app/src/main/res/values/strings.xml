@@ -300,4 +300,6 @@
     <string name="ai_err_timeout">no response in time:</string>
     <string name="ai_err_bad">unreadable AI response</string>
     <string name="theme_system">System</string>
+    <string name="back">Back</string>
+    <string name="budget_empty_sub">Set a monthly limit for a category to see how much is left.</string>
 </resources>

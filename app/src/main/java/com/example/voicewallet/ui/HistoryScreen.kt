@@ -68,7 +68,7 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 96.dp,
+            bottom = padding.calculateBottomPadding() + 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -76,7 +76,6 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
             ScreenHeader(
                 stringResource(R.string.history_title),
                 modifier = Modifier.padding(horizontal = 20.dp),
-                subtitle = stringResource(R.string.try_hint),
             )
         }
         item(key = "search") {

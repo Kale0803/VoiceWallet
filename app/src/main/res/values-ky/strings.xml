@@ -290,4 +290,6 @@
     <string name="ai_err_timeout">жооп келген жок:</string>
     <string name="ai_err_bad">ЖИ жообу түшүнүксүз</string>
     <string name="theme_system">Системалык</string>
+    <string name="back">Артка</string>
+    <string name="budget_empty_sub">Калдыкты көрүү үчүн категорияга айлык лимит коюңуз.</string>
 </resources>

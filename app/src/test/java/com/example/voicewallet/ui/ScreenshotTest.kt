@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
@@ -128,7 +129,9 @@ open class ScreenshotTest {
         shot("3-stats")
         click(text(R.string.tab_accounts))
         shot("4-accounts")
-        click(text(R.string.tab_settings))
+        click(text(R.string.tab_home))
+        settle()
+        rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         shot("5-settings")
     }
 

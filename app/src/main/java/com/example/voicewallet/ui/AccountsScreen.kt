@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,7 @@ fun AccountType.icon(): ImageVector = when (this) {
     AccountType.WALLET, AccountType.OTHER -> Icons.Rounded.AccountBalanceWallet
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromId: Long?) -> Unit) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -101,9 +104,10 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
                     suffix = " $currency",
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroBadge(stringResource(R.string.accounts_count, active.size))
-                    HeroBadge(stringResource(R.string.currency_code))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val cashSum = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
+                    HeroBadge("${stringResource(R.string.cash_label)} ${Money.format(cashSum)}")
+                    HeroBadge("${stringResource(R.string.banks_label)} ${Money.format(active.sumOf { it.balanceMinor } - cashSum)}")
                 }
             }
         }

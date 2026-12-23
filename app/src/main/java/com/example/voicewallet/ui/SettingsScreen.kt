@@ -1,9 +1,9 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.heightIn
 import android.app.Activity
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalContext
 import com.example.voicewallet.data.AppLanguage
 import com.example.voicewallet.data.ThemeMode
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -59,7 +58,7 @@ import com.example.voicewallet.BuildConfig
 import com.example.voicewallet.R
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
+fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit) {
     val lang by vm.lang.collectAsStateWithLifecycle()
     val voiceReplies by vm.voiceReplies.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
@@ -109,7 +108,12 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
             ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ScreenHeader(stringResource(R.string.settings_title), modifier = Modifier.padding(horizontal = 4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+            ScreenHeader(stringResource(R.string.settings_title), modifier = Modifier.padding(start = 4.dp))
+        }
 
         SectionLabel(stringResource(R.string.section_appearance))
         SettingsCard {
@@ -118,38 +122,44 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
             val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
             val themeMode by vm.themeMode.collectAsStateWithLifecycle()
             ChoiceRow(stringResource(R.string.app_language)) {
-                AppLanguage.entries.forEach { l ->
-                    val label = when (l) {
-                        AppLanguage.SYSTEM -> stringResource(R.string.option_system)
-                        AppLanguage.RU -> "Русский"
-                        AppLanguage.EN -> "English"
-                        AppLanguage.KY -> "Кыргызча"
+                // Две равные колонки: ровно на любой ширине и при длинных подписях.
+                AppLanguage.entries.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { l ->
+                            val label = when (l) {
+                                AppLanguage.SYSTEM -> stringResource(R.string.option_system)
+                                AppLanguage.RU -> "Русский"
+                                AppLanguage.EN -> "English"
+                                AppLanguage.KY -> "Кыргызча"
+                            }
+                            Pill(label, selected = l == appLanguage, modifier = Modifier.weight(1f), onClick = {
+                                if (l != appLanguage) { vm.setAppLanguage(l); activity?.recreate() }
+                            })
+                        }
                     }
-                    Pill(label, selected = l == appLanguage, onClick = {
-                        if (l != appLanguage) { vm.setAppLanguage(l); activity?.recreate() }
-                    })
                 }
             }
             RowDivider()
             ChoiceRow(stringResource(R.string.theme)) {
-                ThemeMode.entries.forEach { m ->
-                    val label = stringResource(
+                val labels = ThemeMode.entries.map { m ->
+                    stringResource(
                         when (m) {
                             ThemeMode.SYSTEM -> R.string.theme_system
                             ThemeMode.LIGHT -> R.string.theme_light
                             ThemeMode.DARK -> R.string.theme_dark
                         },
                     )
-                    Pill(label, selected = m == themeMode, onClick = {
-                        if (m != themeMode) { vm.setThemeMode(m); activity?.recreate() }
-                    })
                 }
+                SegmentedControl(labels, selected = themeMode.ordinal, onSelect = { i ->
+                    val m = ThemeMode.entries[i]
+                    if (m != themeMode) { vm.setThemeMode(m); activity?.recreate() }
+                })
             }
         }
 
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
-            SettingRow(stringResource(R.string.voice_language), icon = Icons.Rounded.Mic) { LangPill(lang, vm::setLang) }
+            ChoiceRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
             RowDivider()
             SettingRow(
                 stringResource(R.string.voice_replies),
@@ -220,36 +230,23 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .clip(CardShape)
-                .background(cs.primaryContainer)
-                .padding(16.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(Icons.Rounded.Shield, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(stringResource(R.string.offline_note), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer)
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.manual_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onPrimaryContainer.copy(alpha = 0.8f),
-                )
-            }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.Shield, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(
+                stringResource(R.string.offline_note) + "\n" + stringResource(R.string.manual_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChoiceRow(label: String, choices: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
+        choices()
     }
 }
 

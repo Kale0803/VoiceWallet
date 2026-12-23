@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
@@ -60,7 +61,9 @@ class AppearanceTest {
 
     @Test
     fun languageAndThemeSwitchInPlaceAndPersist() {
-        click("Ещё", scroll = false) // вкладка настроек
+        settle()
+        rule.onNodeWithContentDescription("Настройки").performClick() // значок на главной
+        settle()
 
         click("English")
         assertTrue(shown("Appearance"))

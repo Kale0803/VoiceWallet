@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.TextField
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -169,6 +171,13 @@ fun AssistantSheet(
             }
             Spacer(Modifier.height(8.dp))
 
+            if (chat.isNotEmpty() && !listening && !processing) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions().forEach { Pill(it, selected = false, onClick = { vm.submitPhrase(it) }) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
             // Ввод
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 12.dp)) {
                 TextField(
@@ -206,22 +215,24 @@ fun AssistantSheet(
     }
 }
 
+@Composable
+private fun suggestions(): List<String> = listOf(
+    stringResource(R.string.sug_add),
+    stringResource(R.string.sug_spent),
+    stringResource(R.string.sug_transfer),
+    stringResource(R.string.sug_budget),
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyAssistant(onPick: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val suggestions = listOf(
-        stringResource(R.string.sug_add),
-        stringResource(R.string.sug_spent),
-        stringResource(R.string.sug_transfer),
-        stringResource(R.string.sug_budget),
-    )
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AssistantOrb(active = false, size = 88.dp)
+        AssistantOrb(active = false, size = 64.dp)
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.assistant_empty_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(6.dp))
@@ -233,7 +244,7 @@ private fun EmptyAssistant(onPick: (String) -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            suggestions.forEach { s ->
+            suggestions().forEach { s ->
                 Pill("«$s»", selected = false, onClick = { onPick(s) })
             }
         }

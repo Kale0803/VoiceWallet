@@ -33,11 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,15 +63,14 @@ import kotlin.math.roundToInt
 
 /** Вкладка «Статистика»: обзор месяца, аналитика, бюджеты и цели. */
 @Composable
-fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
-    var section by rememberSaveable { mutableIntStateOf(0) }
+fun StatsScreen(vm: MainViewModel, padding: PaddingValues, section: Int, onSection: (Int) -> Unit) {
     val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title)
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp)) {
-        ScreenHeader(stringResource(R.string.stats_title), modifier = Modifier.padding(horizontal = 20.dp))
+        ScreenHeader(stringResource(R.string.tab_stats), modifier = Modifier.padding(horizontal = 20.dp))
         SegmentedControl(
             labels = titles.map { stringResource(it) },
             selected = section,
-            onSelect = { section = it },
+            onSelect = onSection,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
         val inner = PaddingValues(top = 0.dp, bottom = padding.calculateBottomPadding())
@@ -182,6 +179,7 @@ internal fun CategoryBreakdown(
     totalLabel: String,
     currency: String,
     modifier: Modifier = Modifier,
+    showChart: Boolean = true,
     footer: @Composable () -> Unit = {},
 ) {
     var selected by remember(items) { mutableStateOf<String?>(null) }
@@ -191,10 +189,10 @@ internal fun CategoryBreakdown(
     val toggle: (String) -> Unit = { key -> selected = if (selected == key) null else key }
 
     Column(
-        modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(top = 20.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(top = if (showChart) 20.dp else 4.dp, bottom = if (showChart) 12.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        DonutChart(items = items, modifier = Modifier.size(216.dp), selectedKey = selected, onSelect = toggle) {
+        if (showChart) DonutChart(items = items, modifier = Modifier.size(192.dp), selectedKey = selected, onSelect = toggle) {
             Column(Modifier.padding(horizontal = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     picked?.let { catalog.resolve(it.categoryKey).title() } ?: totalLabel,
@@ -217,7 +215,7 @@ internal fun CategoryBreakdown(
         }
         footer()
         if (items.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            if (showChart) Spacer(Modifier.height(12.dp))
             items.forEach { item ->
                 CategoryRow(item, currency, selected = item.categoryKey == selected) { toggle(item.categoryKey) }
             }

@@ -1,5 +1,8 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Settings
+import com.example.voicewallet.domain.BudgetLevel
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -56,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
 import com.example.voicewallet.data.AccountBalance
-import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.Money
@@ -72,16 +74,19 @@ fun HomeScreen(
     onOpenHistory: () -> Unit,
     onOpenAccounts: () -> Unit,
     onTransfer: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenBudgets: () -> Unit,
 ) {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
     val total by vm.totalBalance.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val ready by vm.ready.collectAsStateWithLifecycle()
+    val budgets by vm.budgetItems.collectAsStateWithLifecycle()
+    // Напоминаем только о бюджете, который уже на пределе; самый заполненный из них.
+    val alert = budgets.filter { it.status.level != BudgetLevel.OK }.maxByOrNull { it.status.percent }
 
     val active = accounts.filter { !it.account.isArchived }
-    val cash = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
-    val banks = active.filter { it.account.type != AccountType.CASH }.sumOf { it.balanceMinor }
     val recent = remember(txs) { txs.take(5) }
     val side = Modifier.padding(horizontal = 16.dp)
 
@@ -89,11 +94,11 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 96.dp,
+            bottom = padding.calculateBottomPadding() + 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(key = "header") { HomeHeader(side) }
+        item(key = "header") { HomeHeader(onOpenSettings, side) }
 
         if (!ready && txs.isEmpty()) {
             item(key = "skeleton") {
@@ -106,22 +111,11 @@ fun HomeScreen(
         }
 
         item(key = "balance") {
-            Box(side) { BalanceCard(total, cash, banks, summary.income, summary.expense) }
-        }
-
-        item(key = "accounts") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                items(active, key = { it.account.id }) { item ->
-                    AccountTile(item, onClick = onOpenAccounts)
-                }
-            }
+            Box(side) { BalanceCard(total, summary.income, summary.expense) }
         }
 
         item(key = "quick") {
-            Row(side.fillMaxWidth()) {
+            Row(side.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickAction(
                     Icons.Rounded.Remove, stringResource(R.string.action_expense),
                     appColors.expense, appColors.expenseSoft, Modifier.weight(1f),
@@ -136,6 +130,21 @@ fun HomeScreen(
                     enabled = active.size >= 2,
                     onClick = onTransfer,
                 )
+            }
+        }
+
+        if (alert != null) {
+            item(key = "budget-alert") { Box(side) { BudgetAlert(alert, onOpenBudgets) } }
+        }
+
+        item(key = "accounts") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                items(active, key = { it.account.id }) { item ->
+                    AccountTile(item, onClick = onOpenAccounts)
+                }
             }
         }
 
@@ -159,21 +168,51 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(modifier: Modifier = Modifier) {
+private fun HomeHeader(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val today = LocalDate.now()
     val date = remember(today) {
         DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today)
             .replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
-    Column(modifier.padding(horizontal = 4.dp)) {
-        Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+    Row(modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+        }
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+        }
+    }
+}
+
+@Composable
+private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
+    val category = LocalCategories.current.resolve(item.categoryId)
+    val currency = stringResource(R.string.currency_symbol)
+    val st = item.status
+    val color = if (st.level == BudgetLevel.WARN_80) MaterialTheme.colorScheme.tertiary else appColors.expense
+    AppCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CategoryIcon(category, size = 36.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(category.title(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (st.leftMinor >= 0) stringResource(R.string.budget_left, "${Money.format(st.leftMinor)} $currency")
+                    else stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = color,
+                )
+            }
+            Text("${st.percent}%", style = MaterialTheme.typography.titleSmall, color = color)
+        }
+        Spacer(Modifier.height(10.dp))
+        ProgressBar(st.percent / 100f, color, height = 5.dp)
     }
 }
 
 /** Главная цифра приложения: общий баланс и движение денег за текущий месяц. */
 @Composable
-private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expense: Long) {
+private fun BalanceCard(total: Long, income: Long, expense: Long) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
     val muted = Color.White.copy(alpha = 0.72f)
@@ -187,14 +226,7 @@ private fun BalanceCard(total: Long, cash: Long, banks: Long, income: Long, expe
             color = Color.White,
             suffix = " $currency",
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "${stringResource(R.string.cash_label)} ${Money.format(cash)} · " +
-                "${stringResource(R.string.banks_label)} ${Money.format(banks)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-        )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MonthTile(
                 Icons.Rounded.ArrowDownward, Color(0xFF86F0C8),
@@ -242,21 +274,23 @@ private fun MonthTile(icon: ImageVector, tint: Color, label: String, value: Stri
 @Composable
 private fun AccountTile(item: AccountBalance, onClick: () -> Unit) {
     AppCard(
-        modifier = Modifier.width(148.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         onClick = onClick,
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(start = 10.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
     ) {
-        AccountBadge(item.account, size = 36.dp)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            item.account.displayName(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(Money.format(item.balanceMinor), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AccountBadge(item.account, size = 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    item.account.displayName(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Text(Money.format(item.balanceMinor), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -275,16 +309,17 @@ private fun QuickAction(
     Column(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
-            .pressScale(source, 0.92f)
+            .pressScale(source, 0.94f)
+            .appCard(RoundedCornerShape(20.dp))
             .clip(RoundedCornerShape(20.dp))
             .clickable(source, indication, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(56.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
     }
 }

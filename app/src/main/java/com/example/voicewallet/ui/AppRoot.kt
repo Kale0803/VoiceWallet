@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import androidx.activity.compose.BackHandler
 import android.Manifest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
@@ -58,7 +59,6 @@ import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -108,6 +108,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var statsSection by rememberSaveable { mutableIntStateOf(0) }
     // Планшеты и широкие окна: боковая навигация и ограниченная ширина содержимого.
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val tabs = listOf(
@@ -165,6 +166,13 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) vm.startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
+
+    fun openAssistant() {
+        showAssistant = true
+        onMicClick()
+    }
+
+    BackHandler(enabled = tab != 0) { tab = 0 }
 
     // «Операция удалена · Отменить»
     LaunchedEffect(Unit) {
@@ -242,13 +250,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 }
             },
             bottomBar = {
-                if (!wide) AppNavBar(tabs, selected = tab, onSelect = { tab = it })
-            },
-            floatingActionButtonPosition = FabPosition.End,
-            floatingActionButton = {
-                if ((tab == 0 || tab == 1) && !busy) {
-                    SpeakButton(onClick = { showAssistant = true; onMicClick() })
-                }
+                // Настройки на телефоне открываются значком на главной: в панели четыре раздела и микрофон.
+                if (!wide) AppNavBar(tabs.filter { it.index != 4 }, selected = tab, onSelect = { tab = it }, onMic = ::openAssistant)
             },
         ) { padding ->
             Box(Modifier.fillMaxSize()) {
@@ -257,6 +260,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.align(Alignment.TopStart).padding(top = padding.calculateTopPadding()),
                 ) {
+                    MicButton(::openAssistant)
+                    Spacer(Modifier.height(8.dp))
                     tabs.forEach { (icon, label, index) ->
                         NavigationRailItem(
                             selected = tab == index,
@@ -286,11 +291,13 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                             onOpenHistory = { tab = 1 },
                             onOpenAccounts = { tab = 3 },
                             onTransfer = { transferFrom = null; showTransfer = true },
+                            onOpenSettings = { tab = 4 },
+                            onOpenBudgets = { statsSection = 2; tab = 2 },
                         )
                         1 -> HistoryScreen(vm, padding)
-                        2 -> StatsScreen(vm, padding)
+                        2 -> StatsScreen(vm, padding, statsSection, onSection = { statsSection = it })
                         3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
-                        else -> SettingsScreen(vm, padding)
+                        else -> SettingsScreen(vm, padding, onBack = { tab = 0 })
                     }
                 }
 
@@ -298,8 +305,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     visible = tab == 0 && !busy && reply != null && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        // Выше кнопки «Сказать», чтобы она не закрывала ответ.
-                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 92.dp),
+                        .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
                     enter = slideInVertically { it } + fadeIn(),
                     exit = slideOutVertically { it } + fadeOut(),
                 ) {
@@ -396,7 +402,7 @@ private data class TabItem(val icon: ImageVector, val label: Int, val index: Int
 
 /** Плавающая нижняя панель: значок в «таблетке» и подпись, содержимое уходит под неё с растворением. */
 @Composable
-private fun AppNavBar(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Unit) {
+private fun AppNavBar(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, onMic: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Box(
         Modifier
@@ -412,7 +418,12 @@ private fun AppNavBar(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Uni
                 .padding(horizontal = 4.dp, vertical = 6.dp)
                 .selectableGroup(),
         ) {
-            tabs.forEach { item -> NavItem(item, selected == item.index) { onSelect(item.index) } }
+            tabs.forEachIndexed { i, item ->
+                if (i == tabs.size / 2) {
+                    Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) { MicButton(onMic) }
+                }
+                NavItem(item, selected == item.index) { onSelect(item.index) }
+            }
         }
     }
 }
@@ -449,30 +460,21 @@ private fun RowScope.NavItem(item: TabItem, selected: Boolean, onClick: () -> Un
     }
 }
 
-/** Главное действие приложения: сказать операцию голосом. */
+/** Главное действие приложения: сказать операцию голосом. Ничего не перекрывает: живёт в панели навигации. */
 @Composable
-private fun SpeakButton(onClick: () -> Unit) {
+private fun MicButton(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val indication = LocalIndication.current
-    val colors = appColors.accent
-    // На узком экране остаётся только круг с микрофоном, чтобы не закрывать действия под ним.
-    val narrow = isNarrowScreen()
-    Row(
+    Box(
         Modifier
-            .pressScale(source, 0.94f)
-            .shadow(14.dp, CircleShape, ambientColor = colors.last(), spotColor = colors.last())
+            .pressScale(source, 0.9f)
+            .size(52.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(colors))
-            .clickable(source, indication, role = Role.Button, onClick = onClick)
-            .heightIn(min = 60.dp)
-            .padding(horizontal = if (narrow) 18.dp else 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Brush.linearGradient(appColors.accent))
+            .clickable(source, indication, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input), tint = Color.White)
-        if (!narrow) {
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.speak), style = MaterialTheme.typography.titleMedium, color = Color.White)
-        }
+        Icon(Icons.Rounded.Mic, contentDescription = stringResource(R.string.voice_input), tint = Color.White, modifier = Modifier.size(26.dp))
     }
 }
 
