@@ -12,6 +12,7 @@ import com.example.voicewallet.MainActivity
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AppLanguage
 import com.example.voicewallet.data.ThemeMode
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,11 +24,17 @@ import org.robolectric.annotation.Config
 
 /** Переключатели в настройках действительно меняют язык и тему и запоминают выбор. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+// Свой SDK = своя «песочница»: ViewModelProvider статически кэширует Application, и без этого ViewModel
+// следующего теста читала бы настройки языка отсюда.
+@Config(sdk = [33], qualifiers = "ru-w411dp-h891dp-xxhdpi")
 class AppearanceTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+
+    private val defaultLocale = java.util.Locale.getDefault()
+
+    @After fun restoreLocale() = java.util.Locale.setDefault(defaultLocale)
 
     private fun settle() {
         rule.mainClock.autoAdvance = false
