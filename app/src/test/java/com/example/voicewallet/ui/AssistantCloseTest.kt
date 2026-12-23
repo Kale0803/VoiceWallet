@@ -53,6 +53,7 @@ class AssistantCloseTest {
         rule.runOnUiThread { vm.updateDraft { it.copy(accountId = 999) }; vm.confirmDraft() }
         settle()
         assertEquals("ошибка записи: экран остаётся", 1, assistantShown())
+        assertEquals(text(R.string.err_save_retry), vm.saveState.value.error)
         rule.onAllNodesWithText(text(R.string.err_save_retry)).onFirst().assertExists()
 
         rule.runOnUiThread { vm.updateDraft { it.copy(accountId = 1) }; vm.confirmDraft() }
