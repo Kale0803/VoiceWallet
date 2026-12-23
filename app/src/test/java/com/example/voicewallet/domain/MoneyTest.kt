@@ -16,4 +16,11 @@ class MoneyTest {
         assertEquals("1250.5", Money.plain(125_050))
         assertEquals("250", Money.plain(25_000))
     }
+
+    @Test
+    fun `toMinor rejects more than two decimals and huge amounts`() {
+        assertNull(Money.toMinor("1,200"))
+        assertNull(Money.toMinor("99999999999999999999"))
+        assertEquals(Money.MAX_MINOR, Money.toMinor("10000000000"))
+    }
 }

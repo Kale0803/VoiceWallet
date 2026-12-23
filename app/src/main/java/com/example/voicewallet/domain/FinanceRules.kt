@@ -36,6 +36,13 @@ object FinanceRules {
         else -> null
     }
 
-    /** Название счёта: без пробелов по краям, не пустое. */
-    fun normalizeName(raw: String): String? = raw.trim().replace(Regex("\\s+"), " ").ifEmpty { null }
+    /** Пределы текста; их же проверяет резервная копия, поэтому длиннее сохранять нельзя. */
+    const val MAX_NAME = 200
+    const val MAX_NOTE = 2_000
+
+    fun normalizeNote(raw: String): String = raw.trim().take(MAX_NOTE)
+
+    /** Название счёта или цели: без пробелов по краям, не пустое, не длиннее [MAX_NAME]. */
+    fun normalizeName(raw: String): String? =
+        raw.trim().replace(Regex("\\s+"), " ").take(MAX_NAME).trim().ifEmpty { null }
 }

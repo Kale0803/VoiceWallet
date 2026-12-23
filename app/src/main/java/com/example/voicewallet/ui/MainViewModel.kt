@@ -41,6 +41,7 @@ import com.example.voicewallet.domain.VoiceIntent
 import com.example.voicewallet.voice.Speaker
 import com.example.voicewallet.domain.CategoryGuess
 import com.example.voicewallet.domain.DatePreset
+import com.example.voicewallet.domain.FinanceRules
 import com.example.voicewallet.domain.TxFilter
 import com.example.voicewallet.domain.TxSort
 import com.example.voicewallet.domain.OpResult
@@ -50,6 +51,9 @@ import com.example.voicewallet.domain.PhraseParser
 import com.example.voicewallet.domain.StatsCalculator
 import com.example.voicewallet.voice.VoiceLang
 import com.example.voicewallet.voice.VoiceRecognizer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -196,12 +200,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Бюджеты с расходом за текущий месяц; самые «горячие» первыми. */
     val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions) { list, txs ->
+        budgetItemsOf(list, txs)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private fun budgetItemsOf(list: List<BudgetEntity>, txs: List<TransactionEntity>): List<BudgetItem> {
         val month = YearMonth.now()
         val zone = ZoneId.systemDefault()
-        list.map { b ->
+        return list.map { b ->
             BudgetItem(b.categoryId, BudgetRules.status(BudgetRules.spentInMonth(txs, b.categoryId, month, zone), b.limitMinor))
         }.sortedByDescending { it.status.percent }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
 
     fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
         launchSafe { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
@@ -347,7 +355,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val processing: StateFlow<Boolean> = _processing.asStateFlow()
 
     private val _lang = MutableStateFlow(
-        when (Locale.getDefault().language) {
+        VoiceLang.entries.firstOrNull { it.tag == settings.voiceLangTag } ?: when (Locale.getDefault().language) {
             "ru", "ky" -> VoiceLang.RU // по умолчанию русский: он распознаётся надёжнее; кыргызский включается вручную
             else -> VoiceLang.EN
         }
@@ -364,6 +372,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setLang(value: VoiceLang) {
+        settings.voiceLangTag = value.tag
         _lang.value = value
     }
 
@@ -404,7 +413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Запуск с защитой: сбой БД или другая ошибка не роняет приложение, а показывается сообщением.
      * Отмена корутины пробрасывается как обычно.
      */
-    private fun launchSafe(block: suspend () -> Unit) {
+    private fun launchSafe(block: suspend CoroutineScope.() -> Unit): Job =
         viewModelScope.launch {
             try {
                 block()
@@ -414,7 +423,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _events.emit(UiEvent.Failure)
             }
         }
-    }
 
     // ---------- резервная копия и экспорт ----------
 
@@ -452,7 +460,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val count = try {
                 withContext(Dispatchers.IO) {
                     val data = backupRepo.snapshot()
-                    writeTo(uri, BackupCodec.encode(data, System.currentTimeMillis(), backupRepo.dbVersion()).toByteArray(Charsets.UTF_8))
+                    val json = BackupCodec.encode(data, System.currentTimeMillis(), backupRepo.dbVersion())
+                    // Копия, которую нельзя восстановить, хуже, чем её отсутствие: проверяем до сообщения об успехе.
+                    if (BackupCodec.decode(json) !is BackupDecode.Ok) throw java.io.IOException("backup self-check failed")
+                    writeTo(uri, json.toByteArray(Charsets.UTF_8))
                     data.transactions.size
                 }
             } catch (e: java.io.IOException) {
@@ -520,6 +531,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun confirmRestore() {
         val prompt = _restorePrompt.value ?: return
         _restorePrompt.value = null
+        cancelAssistant()
         launchSafe {
             try {
                 withContext(Dispatchers.IO) { backupRepo.restore(prompt.data) }
@@ -604,14 +616,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
         if (text.isNotBlank()) addChat(fromUser = true, text = text.trim())
-        launchSafe {
+        cancelAssistant()
+        handleJob = launchSafe {
             _processing.value = true
             try {
                 handle(text, source)
             } finally {
-                _processing.value = false
+                // Отменённый разбор не трогает индикатор: им уже управляет тот, кто отменил.
+                if (coroutineContext.isActive) _processing.value = false
             }
         }
+    }
+
+    private var handleJob: Job? = null
+
+    /** Отменяет незаконченный разбор: запоздавший ответ ИИ не должен подменить форму, которую заполняет пользователь. */
+    private fun cancelAssistant() {
+        handleJob?.cancel()
+        handleJob = null
+        _processing.value = false
     }
 
     private suspend fun handle(text: String, source: TxSource) {
@@ -761,7 +784,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
 
             VoiceIntent.QueryBudgetLeft -> {
-                val items = budgetItems.value
+                val items = budgetItemsOf(budgetRepo.observeAll().first(), repo.observeAll().first())
                 if (items.isEmpty()) {
                     say(str(R.string.ans_budget_none), source)
                 } else {
@@ -786,6 +809,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newManualDraft(type: TxType = TxType.EXPENSE) {
+        cancelAssistant()
         launchSafe {
             _draft.value = Draft(
                 type = type,
@@ -796,6 +820,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun edit(tx: TransactionEntity) {
+        cancelAssistant()
         _draft.value = Draft(
             id = tx.id,
             type = tx.type,
@@ -834,32 +859,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
         // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
         val accountId = d.accountId.takeIf { it != 0L } ?: return
+        // Черновик забирается сразу, до записи в БД: повторное нажатие не создаст вторую операцию.
+        _draft.value = null
         launchSafe {
-            val warning = budgetWarningFor(d, minor)
-            repo.save(
-                TransactionEntity(
-                    id = d.id,
-                    type = d.type,
-                    amountMinor = minor,
-                    categoryKey = d.categoryKey,
-                    note = d.note.trim(),
-                    timestamp = d.timestamp,
-                    accountId = accountId,
-                    source = d.source,
+            var saved = false
+            try {
+                val warning = budgetWarningFor(d, minor)
+                repo.save(
+                    TransactionEntity(
+                        id = d.id,
+                        type = d.type,
+                        amountMinor = minor,
+                        categoryKey = d.categoryKey,
+                        note = FinanceRules.normalizeNote(d.note),
+                        timestamp = d.timestamp,
+                        accountId = accountId,
+                        source = d.source,
+                    )
                 )
-            )
-            _draft.value = null
-            warning?.let { _events.emit(it) }
+                saved = true
+                warning?.let { _events.emit(it) }
+            } finally {
+                // Не записалось — возвращаем форму, чтобы введённое не пропало.
+                if (!saved && _draft.value == null) _draft.value = d
+            }
         }
     }
 
     /** Предупреждение, если эта операция поднимает расход категории до 80/90/100% месячного лимита. */
-    private fun budgetWarningFor(d: Draft, minor: Long): UiEvent.BudgetWarning? {
+    private suspend fun budgetWarningFor(d: Draft, minor: Long): UiEvent.BudgetWarning? {
         if (d.type != TxType.EXPENSE) return null
-        val budget = budgets.value.firstOrNull { it.categoryId == d.categoryKey } ?: return null
+        val budget = budgetRepo.observeAll().first().firstOrNull { it.categoryId == d.categoryKey } ?: return null
         val zone = ZoneId.systemDefault()
         val month = YearMonth.now()
-        val others = transactions.value.filter { it.id != d.id }
+        val others = repo.observeAll().first().filter { it.id != d.id }
         val before = BudgetRules.spentInMonth(others, d.categoryKey, month, zone)
         val txMonth = YearMonth.from(java.time.Instant.ofEpochMilli(d.timestamp).atZone(zone))
         val after = before + if (txMonth == month) minor else 0L

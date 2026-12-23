@@ -61,4 +61,19 @@ class PhraseParserTest {
     fun `no amount in phrase`() {
         assertNull(PhraseParser.parse("привет").amountMinor)
     }
+
+    @Test
+    fun `comma and dot can separate thousands`() {
+        assertEquals(120_000L, PhraseParser.parse("такси 1,200").amountMinor)
+        assertEquals(5_000_000L, PhraseParser.parse("salary 50,000").amountMinor)
+        assertEquals(120_050L, PhraseParser.parse("taxi 1,200.50").amountMinor)
+        assertEquals(250_000L, PhraseParser.parse("обед 2.500").amountMinor)
+        assertEquals(1_250L, PhraseParser.parse("lunch 12,50").amountMinor)
+    }
+
+    @Test
+    fun `million suffix and implausible amounts`() {
+        assertEquals(200_000_000L, PhraseParser.parse("получил 2 миллиона").amountMinor)
+        assertNull(PhraseParser.parse("кофе 99999999999999999999").amountMinor)
+    }
 }

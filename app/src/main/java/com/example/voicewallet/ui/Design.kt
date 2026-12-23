@@ -1,5 +1,8 @@
 package com.example.voicewallet.ui
 
+import android.os.SystemClock
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.animation.animateColorAsState
@@ -466,6 +469,15 @@ fun FormSheet(
     showCancel: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Повторное нажатие, пока первое ещё записывается, не должно дважды добавить деньги в цель, перевод и т. п.
+    var confirmedAt by remember { mutableLongStateOf(0L) }
+    val confirmOnce = {
+        val now = SystemClock.elapsedRealtime()
+        if (confirmedAt == 0L || now - confirmedAt > 1_000) {
+            confirmedAt = now
+            onConfirm()
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -484,7 +496,7 @@ fun FormSheet(
                 content()
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
-                PrimaryButton(confirmLabel, onConfirm, Modifier.fillMaxWidth(), enabled = confirmEnabled)
+                PrimaryButton(confirmLabel, confirmOnce, Modifier.fillMaxWidth(), enabled = confirmEnabled)
                 extra?.invoke()
                 if (showCancel) {
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {

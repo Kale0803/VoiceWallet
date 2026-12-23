@@ -108,7 +108,7 @@ class AccountRepository(private val db: AppDatabase) {
                 oldBalanceMinor = current,
                 newBalanceMinor = newBalanceMinor,
                 deltaMinor = delta,
-                reason = reason?.trim()?.takeIf { it.isNotEmpty() },
+                reason = reason?.let(FinanceRules::normalizeNote)?.takeIf { it.isNotEmpty() },
                 timestamp = System.currentTimeMillis(),
             )
             OpResult.Ok(adj.copy(id = ledger.insertAdjustment(adj)))
@@ -128,7 +128,7 @@ class AccountRepository(private val db: AppDatabase) {
                         fromAccountId = fromId,
                         toAccountId = toId,
                         amountMinor = amountMinor,
-                        note = note.trim(),
+                        note = FinanceRules.normalizeNote(note),
                         timestamp = System.currentTimeMillis(),
                     )
                 )

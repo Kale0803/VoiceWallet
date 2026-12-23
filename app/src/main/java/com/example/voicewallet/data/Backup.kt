@@ -1,5 +1,7 @@
 package com.example.voicewallet.data
 
+import com.example.voicewallet.domain.FinanceRules
+import com.example.voicewallet.domain.Money
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -47,8 +49,10 @@ object BackupCodec {
     const val FORMAT = 1
 
     private const val MAX_ROWS = 1_000_000
-    private const val MAX_MINOR = 1_000_000_000_000L // 10 млрд сомов: запас от переполнения сумм
-    private const val MAX_TEXT = 2_000
+    private const val MAX_MINOR = Money.MAX_MINOR
+    /** Балансы и разницы корректировок складываются из многих операций, поэтому их предел шире. */
+    private const val MAX_BALANCE = MAX_MINOR * 100
+    private const val MAX_TEXT = FinanceRules.MAX_NOTE
 
     private class Invalid(val error: BackupError) : Exception(null, null, false, false)
 
@@ -73,17 +77,17 @@ object BackupCodec {
             })
             .put("transactions", arr(data.transactions) {
                 JSONObject().put("id", it.id).put("type", it.type.name).put("amountMinor", it.amountMinor)
-                    .put("categoryKey", it.categoryKey).put("note", it.note).put("timestamp", it.timestamp)
+                    .put("categoryKey", it.categoryKey).put("note", it.note.take(MAX_TEXT)).put("timestamp", it.timestamp)
                     .put("accountId", it.accountId).put("source", it.source.name)
             })
             .put("transfers", arr(data.transfers) {
                 JSONObject().put("id", it.id).put("fromAccountId", it.fromAccountId).put("toAccountId", it.toAccountId)
-                    .put("amountMinor", it.amountMinor).put("note", it.note).put("timestamp", it.timestamp)
+                    .put("amountMinor", it.amountMinor).put("note", it.note.take(MAX_TEXT)).put("timestamp", it.timestamp)
             })
             .put("adjustments", arr(data.adjustments) {
                 JSONObject().put("id", it.id).put("accountId", it.accountId).put("oldBalanceMinor", it.oldBalanceMinor)
                     .put("newBalanceMinor", it.newBalanceMinor).put("deltaMinor", it.deltaMinor)
-                    .nullable("reason", it.reason).put("timestamp", it.timestamp)
+                    .nullable("reason", it.reason?.take(MAX_TEXT)).put("timestamp", it.timestamp)
             })
             .put("budgets", arr(data.budgets) {
                 JSONObject().put("categoryId", it.categoryId).put("limitMinor", it.limitMinor).put("createdAt", it.createdAt)
@@ -174,9 +178,9 @@ object BackupCodec {
             BalanceAdjustmentEntity(
                 id = o.id(),
                 accountId = o.long("accountId", min = 1),
-                oldBalanceMinor = o.long("oldBalanceMinor", -MAX_MINOR, MAX_MINOR),
-                newBalanceMinor = o.long("newBalanceMinor", -MAX_MINOR, MAX_MINOR),
-                deltaMinor = o.long("deltaMinor", -MAX_MINOR, MAX_MINOR),
+                oldBalanceMinor = o.long("oldBalanceMinor", -MAX_BALANCE, MAX_BALANCE),
+                newBalanceMinor = o.long("newBalanceMinor", -MAX_BALANCE, MAX_BALANCE),
+                deltaMinor = o.long("deltaMinor", -MAX_BALANCE, MAX_BALANCE),
                 reason = o.nullableText("reason", MAX_TEXT),
                 timestamp = o.long("timestamp", min = 0),
             )

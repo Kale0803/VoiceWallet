@@ -23,8 +23,13 @@ data class ParsedPhrase(
  */
 object PhraseParser {
 
+    /**
+     * Группы тысяч: «1 200», а также «1,200» и «1.200» (так пишут некоторые распознаватели речи).
+     * Три знака после разделителя в сомах не бывают, поэтому это не дробная часть.
+     */
     private val amountRegex = Regex(
-        """(\d{1,3}(?:[ \u00A0]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(тысяч\p{L}*|тыс\.?|thousand|k)(?=[\s.,!?]|$))?"""
+        """([1-9]\d{0,2}(?:[ \u00A0,.]\d{3})+(?!\d)|\d+)(?:[.,](\d{1,2}))?""" +
+            """(?:\s*(тысяч\p{L}*|тыс\.?|thousand|k|миллион\p{L}*|млн\.?|million)(?=[\s.,!?]|$))?"""
     )
 
     private val currencyRegex = Regex(
@@ -78,12 +83,19 @@ object PhraseParser {
         )
     }
 
-    private fun toMinor(m: MatchResult): Long {
-        val intPart = m.groupValues[1].replace(Regex("[ \u00A0]"), "")
+    /** null — число неправдоподобно большое: лучше спросить сумму, чем записать мусор. */
+    private fun toMinor(m: MatchResult): Long? {
+        val intPart = m.groupValues[1].replace(Regex("[ \u00A0,.]"), "")
         val frac = m.groupValues[2]
-        val multiplier = if (m.groupValues[3].isNotEmpty()) 1000 else 1
+        val suffix = m.groupValues[3]
+        val multiplier = when {
+            suffix.isEmpty() -> 1
+            suffix.startsWith("миллион") || suffix.startsWith("млн") || suffix == "million" -> 1_000_000
+            else -> 1_000
+        }
         val number = BigDecimal(if (frac.isEmpty()) intPart else "$intPart.$frac")
             .multiply(BigDecimal(multiplier))
+        if (number > BigDecimal.valueOf(Money.MAX_MINOR, 2)) return null
         return number.movePointRight(2).setScale(0, RoundingMode.HALF_UP).toLong()
     }
 }
