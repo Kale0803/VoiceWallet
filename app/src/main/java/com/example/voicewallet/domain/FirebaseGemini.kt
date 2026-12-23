@@ -48,7 +48,7 @@ object FirebaseGemini {
                 last = e
             }
         }
-        throw last ?: IOException("нет моделей")
+        throw last ?: IOException("no models")
     }
 
     private fun isTemporary(e: IOException): Boolean =

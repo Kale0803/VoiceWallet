@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.voicewallet.domain.CategoryConcepts
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
@@ -148,7 +150,10 @@ private fun CategoryEditDialog(
     onDismiss: () -> Unit,
 ) {
     val isNew = category == null
-    var name by remember { mutableStateOf(category?.customName.orEmpty()) }
+    val language = LocalConfiguration.current.locales[0].language
+    var name by remember {
+        mutableStateOf(category?.let { CategoryConcepts.localizedName(it.id, it.customName, language) }.orEmpty())
+    }
     var iconKey by remember { mutableStateOf(category?.iconKey ?: "star") }
     var color by remember { mutableStateOf(category?.colorArgb ?: CATEGORY_COLORS.first()) }
     var error by remember { mutableStateOf<FinanceError?>(null) }

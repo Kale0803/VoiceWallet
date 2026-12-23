@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
+import com.example.voicewallet.domain.CategoryConcepts
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +92,8 @@ fun CategoryEntity.style(): CategoryStyle =
 /** Название: своё, иначе локализованное для встроенной. */
 @Composable
 fun CategoryEntity.title(): String =
-    customName ?: Category.fromKeyOrNull(id)?.let { stringResource(it.label) } ?: id
+    CategoryConcepts.localizedName(id, customName, LocalConfiguration.current.locales[0].language)
+        ?: Category.fromKeyOrNull(id)?.let { stringResource(it.label) } ?: id
 
 /**
  * Все категории из БД. Операции хранят только id, поэтому [resolve] всегда возвращает

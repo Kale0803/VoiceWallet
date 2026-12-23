@@ -1,6 +1,12 @@
 package com.example.voicewallet.ui
 
 import androidx.compose.foundation.layout.heightIn
+import android.app.Activity
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalContext
+import com.example.voicewallet.data.AppLanguage
+import com.example.voicewallet.data.ThemeMode
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +111,42 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
     ) {
         ScreenHeader(stringResource(R.string.settings_title), modifier = Modifier.padding(horizontal = 4.dp))
 
+        SectionLabel(stringResource(R.string.section_appearance))
+        SettingsCard {
+            // Язык и тема меняются пересозданием экрана: приложение не перезапускается, ViewModel и вкладка остаются.
+            val activity = LocalContext.current as? Activity
+            val appLanguage by vm.appLanguage.collectAsStateWithLifecycle()
+            val themeMode by vm.themeMode.collectAsStateWithLifecycle()
+            ChoiceRow(stringResource(R.string.app_language)) {
+                AppLanguage.entries.forEach { l ->
+                    val label = when (l) {
+                        AppLanguage.SYSTEM -> stringResource(R.string.option_system)
+                        AppLanguage.RU -> "Русский"
+                        AppLanguage.EN -> "English"
+                        AppLanguage.KY -> "Кыргызча"
+                    }
+                    Pill(label, selected = l == appLanguage, onClick = {
+                        if (l != appLanguage) { vm.setAppLanguage(l); activity?.recreate() }
+                    })
+                }
+            }
+            RowDivider()
+            ChoiceRow(stringResource(R.string.theme)) {
+                ThemeMode.entries.forEach { m ->
+                    val label = stringResource(
+                        when (m) {
+                            ThemeMode.SYSTEM -> R.string.option_system
+                            ThemeMode.LIGHT -> R.string.theme_light
+                            ThemeMode.DARK -> R.string.theme_dark
+                        },
+                    )
+                    Pill(label, selected = m == themeMode, onClick = {
+                        if (m != themeMode) { vm.setThemeMode(m); activity?.recreate() }
+                    })
+                }
+            }
+        }
+
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
             SettingRow(stringResource(R.string.voice_language), icon = Icons.Rounded.Mic) { LangPill(lang, vm::setLang) }
@@ -199,6 +241,15 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChoiceRow(label: String, choices: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { choices() }
     }
 }
 

@@ -83,6 +83,13 @@ object CategoryConcepts {
             "пенси", "пособи", "стипенд", "жөлөкпул", "pension", "scholarship"),
     )
 
+    /** Название своей категории: созданная из словаря и не переименованная следует за языком приложения. */
+    fun localizedName(id: String, customName: String?, language: String): String? {
+        if (customName == null) return null
+        val concept = all.firstOrNull { "k_${it.id}" == id } ?: return customName
+        return if (customName in listOf(concept.ru, concept.en, concept.ky)) concept.name(language) else customName
+    }
+
     fun best(tokens: List<String>, type: TxType): CategoryConcept? = all.asSequence()
         .filter { it.type == type }
         .map { it to it.score(tokens) }

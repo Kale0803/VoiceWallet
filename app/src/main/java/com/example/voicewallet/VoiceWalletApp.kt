@@ -15,6 +15,7 @@ import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.NetworkStatus
 import com.example.voicewallet.data.TransactionRepository
+import com.example.voicewallet.domain.CategoryConcepts
 import com.example.voicewallet.domain.HistoryCategorizer
 import com.example.voicewallet.domain.HybridCategorizer
 import com.example.voicewallet.domain.IntentSource
@@ -47,7 +48,8 @@ class AppContainer(context: Context) {
 
     /** Название категории на языке приложения. */
     val categoryName: (CategoryEntity) -> String = { c ->
-        c.customName ?: Category.fromKeyOrNull(c.id)?.let { context.getString(it.label) } ?: c.id
+        CategoryConcepts.localizedName(c.id, c.customName, Appearance.language(context))
+            ?: Category.fromKeyOrNull(c.id)?.let { Appearance.wrap(context).getString(it.label) } ?: c.id
     }
 
     val categorizer = SmartCategorizer(
@@ -61,7 +63,7 @@ class AppContainer(context: Context) {
         ),
         categories = { categoryRepository.observeAll().first() },
         displayName = categoryName,
-        language = { context.resources.configuration.locales[0].language },
+        language = { Appearance.language(context) },
     )
 }
 

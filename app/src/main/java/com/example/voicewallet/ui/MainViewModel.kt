@@ -79,6 +79,11 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Calendar
 import java.util.Locale
+import com.example.voicewallet.Appearance
+import com.example.voicewallet.data.AppLanguage
+import com.example.voicewallet.data.ThemeMode
+import com.example.voicewallet.domain.CategoryConcepts
+import com.example.voicewallet.domain.GeminiAssistant
 
 const val DAY_MS = 24L * 60 * 60 * 1000
 
@@ -181,11 +186,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Имя категории без Compose — для поиска. */
-    private fun categoryName(id: String): String {
-        val cat = categories.value.firstOrNull { it.id == id }
-        return cat?.customName
-            ?: Category.fromKeyOrNull(id)?.let { getApplication<Application>().getString(it.label) }
-            ?: ""
+    /** Спросить «сколько на продукты» можно на любом из трёх языков, какой бы ни был у интерфейса. */
+    private fun anyLanguageNames(ids: Collection<String>): Map<String, String> {
+        val contexts = listOf("ru", "en", "ky").map { it to Appearance.inLanguage(getApplication(), it) }
+        val byId = categories.value.associateBy { it.id }
+        return ids.associateWith { id ->
+            val custom = byId[id]?.customName
+            contexts.joinToString(" ") { (language, context) ->
+                CategoryConcepts.localizedName(id, custom, language)
+                    ?: Category.fromKeyOrNull(id)?.let { context.getString(it.label) } ?: id
+            }
+        }
+    }
+
+    fun categoryName(id: String): String {
+        val custom = categories.value.firstOrNull { it.id == id }?.customName
+        return CategoryConcepts.localizedName(id, custom, Appearance.language(getApplication()))
+            ?: Category.fromKeyOrNull(id)?.let { str(it.label) } ?: id
     }
 
     private fun categoryType(id: String): TxType? =
@@ -386,6 +403,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _appLanguage = MutableStateFlow(settings.appLanguage)
+    val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(settings.themeMode)
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    /** Экран после вызова пересоздаётся. Уже готовые тексты на прежнем языке убираются. */
+    fun setAppLanguage(value: AppLanguage) {
+        settings.appLanguage = value
+        _appLanguage.value = value
+        clearChat()
+        clearSaveError()
+        // Кыргызское распознавание есть не на всех телефонах, поэтому само не включается.
+        when (value) {
+            AppLanguage.RU -> setLang(VoiceLang.RU)
+            AppLanguage.EN -> setLang(VoiceLang.EN)
+            else -> Unit
+        }
+    }
+
+    fun setThemeMode(value: ThemeMode) {
+        settings.themeMode = value
+        _themeMode.value = value
+    }
+
+    private fun aiReason(raw: String): String = when {
+        raw == GeminiAssistant.ERR_OFFLINE -> str(R.string.ai_err_offline)
+        raw.startsWith(GeminiAssistant.ERR_TIMEOUT) -> str(R.string.ai_err_timeout) + raw.removePrefix(GeminiAssistant.ERR_TIMEOUT)
+        raw.startsWith(GeminiAssistant.ERR_NOT_JSON) -> str(R.string.ai_err_bad)
+        else -> raw
+    }
+
     fun setLang(value: VoiceLang) {
         settings.voiceLangTag = value.tag
         _lang.value = value
@@ -503,7 +552,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) {
                     val data = backupRepo.snapshot()
                     val names = data.categories.associate { c ->
-                        c.id to (c.customName ?: Category.fromKeyOrNull(c.id)?.let { str(it.label) } ?: c.id)
+                        c.id to container.categoryName(c)
                     }
                     val csv = CsvExport.build(
                         data = data,
@@ -574,7 +623,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    /** Тексты на языке приложения: у Application конфигурация системная. */
+    private fun str(id: Int, vararg args: Any): String = Appearance.wrap(getApplication()).getString(id, *args)
 
     private fun accountName(a: AccountEntity): String = a.customName ?: when (a.systemKey) {
         "cash" -> str(R.string.acct_cash)
@@ -584,11 +634,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> str(R.string.account)
     }
 
-    private fun speechLocale(): Locale = when (_lang.value) {
-        VoiceLang.RU -> Locale("ru", "RU")
-        VoiceLang.EN -> Locale.US
-        VoiceLang.KY -> Locale("ky", "KG")
-    }
+    /** Ответы помощника написаны на языке приложения, значит и читать их надо на нём. */
+    private fun speechLocale(): Locale = Locale.forLanguageTag(Appearance.language(getApplication()))
 
     private val _chat = MutableStateFlow<List<ChatMessage>>(emptyList())
     val chat: StateFlow<List<ChatMessage>> = _chat.asStateFlow()
@@ -679,11 +726,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (assistant != null && settings.aiAssistant) {
             val ai = assistant.interpret(
                 text = text,
-                lang = when (_lang.value) {
-                    VoiceLang.EN -> "en"
-                    VoiceLang.KY -> "ky"
-                    VoiceLang.RU -> "ru"
-                },
+                lang = Appearance.language(getApplication()),
                 today = today,
                 categories = categories.value.filter { !it.isHidden && CategoryRules.canHide(it.id) }.map { categoryName(it.id) },
                 accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
@@ -691,7 +734,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 ai == null -> addChat(
                     fromUser = false,
-                    text = str(R.string.ans_ai_unavailable) + (assistant.lastError?.let { "\n" + str(R.string.ans_ai_reason, it) } ?: ""),
+                    text = str(R.string.ans_ai_unavailable) + (assistant.lastError?.let { "\n" + str(R.string.ans_ai_reason, aiReason(it)) } ?: ""),
                     ai = false,
                 )
                 ai !is VoiceIntent.Unknown -> {
@@ -773,7 +816,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     say(str(R.string.ans_spent, periodPhrase(intent.period), Money.format(QueryEngine.spent(txs, intent.period, today, zone))), source)
                 } else {
                     val names = categories.value.filter { it.type == TxType.EXPENSE }.associate { it.id to categoryName(it.id) }
-                    val keys = CategoryMatcher.match(phrase, names).ifEmpty {
+                    val keys = CategoryMatcher.match(phrase, anyLanguageNames(names.keys)).ifEmpty {
                         setOfNotNull(RuleCategorizer().categorize(phrase, TxType.EXPENSE)?.key?.takeIf { it in names })
                     }
                     if (keys.isEmpty()) {

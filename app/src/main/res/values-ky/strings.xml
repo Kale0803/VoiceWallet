@@ -108,7 +108,7 @@
     <string name="need_two_accounts">Которуу үчүн жок дегенде эки активдүү эсеп керек</string>
     <string name="confirm">Ырастоо</string>
     <string name="close">Жабуу</string>
-    <string name="voice_language">Үн тили</string>
+    <string name="voice_language">Сүйлөөнү таануу тили</string>
     <string name="currency">Валюта</string>
     <string name="currency_value">Кыргыз сому (KGS)</string>
     <string name="manual_note">Эсептер кол менен жүргүзүлөт. VoiceWallet банктарыңызга туташкан эмес жана сыр сөздөрдү же SMS кодторду эч качан сурабайт.</string>
@@ -280,4 +280,13 @@
     <string name="category_delete">Категорияны өчүрүү</string>
     <string name="category_delete_title">«%1$s» өчүрүлсүнбү?</string>
     <string name="category_delete_text">Бул категориядагы операциялар: %1$d. Алар төмөндө тандалганга өтөт, анын бюджети өчүрүлөт.</string>
+    <string name="section_appearance">Көрүнүш</string>
+    <string name="app_language">Колдонмонун тили</string>
+    <string name="option_system">Системалык</string>
+    <string name="theme">Тема</string>
+    <string name="theme_light">Жарык</string>
+    <string name="theme_dark">Караңгы</string>
+    <string name="ai_err_offline">интернет жок</string>
+    <string name="ai_err_timeout">жооп келген жок:</string>
+    <string name="ai_err_bad">ЖИ жообу түшүнүксүз</string>
 </resources>

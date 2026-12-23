@@ -125,8 +125,8 @@ class SmartCategorizer(
 
         val all = categories().filter { it.type == type }
         // Названия встроенных («Дом», «Еда») слишком общие, поэтому в тексте ищем только свои и переименованные.
-        all.filter { it.customName != null && it.id != other && CategoryNames.mentions(note, it.customName) }
-            .maxByOrNull { it.customName!!.length }
+        all.filter { it.customName != null && it.id != other && CategoryNames.mentions(note, displayName(it)) }
+            .maxByOrNull { displayName(it).length }
             ?.let { return CategoryChoice(it.id, CategoryGuess.Source.RULES) }
 
         CategoryConcepts.best(CategoryNames.tokens(note), type)?.let { return resolve(it, all) }

@@ -118,7 +118,7 @@
     <string name="need_two_accounts">Для перевода нужно минимум два активных счёта</string>
     <string name="confirm">Подтвердить</string>
     <string name="close">Закрыть</string>
-    <string name="voice_language">Язык голоса</string>
+    <string name="voice_language">Язык распознавания речи</string>
     <string name="currency">Валюта</string>
     <string name="currency_value">Кыргызский сом (KGS)</string>
     <string name="manual_note">Счета ведутся вручную. VoiceWallet не подключён к вашим банкам и никогда не запрашивает пароли и SMS-коды.</string>
@@ -290,4 +290,13 @@
     <string name="category_delete">Удалить категорию</string>
     <string name="category_delete_title">Удалить «%1$s»?</string>
     <string name="category_delete_text">Операций в этой категории: %1$d. Они перейдут в выбранную ниже, бюджет этой категории будет удалён.</string>
+    <string name="section_appearance">Оформление</string>
+    <string name="app_language">Язык приложения</string>
+    <string name="option_system">Системный</string>
+    <string name="theme">Тема</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="ai_err_offline">нет подключения к интернету</string>
+    <string name="ai_err_timeout">нет ответа за</string>
+    <string name="ai_err_bad">непонятный ответ ИИ</string>
 </resources>

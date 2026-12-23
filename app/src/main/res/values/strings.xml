@@ -118,7 +118,7 @@
     <string name="need_two_accounts">You need at least two active accounts to make a transfer</string>
     <string name="confirm">Confirm</string>
     <string name="close">Close</string>
-    <string name="voice_language">Voice language</string>
+    <string name="voice_language">Speech recognition language</string>
     <string name="currency">Currency</string>
     <string name="currency_value">Kyrgyz som (KGS)</string>
     <string name="manual_note">Accounts are tracked manually. VoiceWallet is not connected to your banks and never asks for bank passwords or SMS codes.</string>
@@ -290,4 +290,13 @@
     <string name="category_delete">Delete category</string>
     <string name="category_delete_title">Delete “%1$s”?</string>
     <string name="category_delete_text">Operations in this category: %1$d. They will move to the category below, and its budget will be removed.</string>
+    <string name="section_appearance">Appearance</string>
+    <string name="app_language">App language</string>
+    <string name="option_system">System</string>
+    <string name="theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="ai_err_offline">no internet connection</string>
+    <string name="ai_err_timeout">no response in time:</string>
+    <string name="ai_err_bad">unreadable AI response</string>
 </resources>

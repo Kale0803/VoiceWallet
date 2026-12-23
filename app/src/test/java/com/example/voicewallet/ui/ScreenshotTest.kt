@@ -182,6 +182,21 @@ class ScreenshotDarkTest : ScreenshotTest() {
     override val prefix = "dark-"
 }
 
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ScreenshotEnglishTest : ScreenshotTest() {
+    override val prefix = "en-"
+}
+
+/** Кыргызские подписи самые длинные, поэтому проверяем их на узком телефоне. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ky-w320dp-h640dp-xhdpi")
+class ScreenshotKyrgyzTest : ScreenshotTest() {
+    override val prefix = "ky-"
+}
+
 /** Маленький и узкий телефон: здесь первыми обрезаются подписи и наезжают элементы. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

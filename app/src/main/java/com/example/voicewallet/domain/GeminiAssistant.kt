@@ -34,7 +34,7 @@ class GeminiAssistant(
         categories: List<String>,
     ): VoiceIntent? {
         lastError = null
-        if (!isOnline()) { lastError = "нет сети"; return null }
+        if (!isOnline()) { lastError = ERR_OFFLINE; return null }
         if (accounts.isEmpty()) return null
         val prompt = buildPrompt(text.trim().take(MAX_TEXT), lang, today, accounts.take(20), categories.take(60))
         val answer = try {
@@ -47,12 +47,12 @@ class GeminiAssistant(
         }
         if (answer == null) {
             val hint = runCatching { withTimeoutOrNull(DIAG_TIMEOUT_MS) { diagnose?.invoke() } }.getOrNull()
-            lastError = lastError ?: ("нет ответа за ${totalTimeoutMs / 1000} с" + (hint?.let { " ($it)" } ?: ""))
+            lastError = lastError ?: ("$ERR_TIMEOUT ${totalTimeoutMs / 1000} s" + (hint?.let { " ($it)" } ?: ""))
             return null
         }
         val json = extractJson(answer)
         if (json == null) {
-            lastError = "ответ модели не JSON: ${answer.take(120)}"
+            lastError = "$ERR_NOT_JSON: ${answer.take(120)}"
             return null
         }
         return AiIntentMapper.map(json.toAiDto(), accounts.map { it.id }.toSet(), today)
@@ -60,6 +60,9 @@ class GeminiAssistant(
 
     companion object {
         private const val MAX_TEXT = 300
+        const val ERR_OFFLINE = "offline"
+        const val ERR_TIMEOUT = "timeout"
+        const val ERR_NOT_JSON = "not json"
         const val TOTAL_TIMEOUT_MS = 30_000L
         private const val DIAG_TIMEOUT_MS = 10_000L
 
