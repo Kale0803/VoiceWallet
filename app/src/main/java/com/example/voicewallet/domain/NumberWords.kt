@@ -32,7 +32,9 @@ object NumberWords {
         add(this, 100, "сто"); add(this, 200, "двести"); add(this, 300, "триста"); add(this, 400, "четыреста")
         add(this, 500, "пятьсот"); add(this, 600, "шестьсот"); add(this, 700, "семьсот"); add(this, 800, "восемьсот")
         add(this, 900, "девятьсот")
-        for (f in listOf("тысяча", "тысячу", "тысячи", "тысяч", "тыс")) put(f, Word(1_000, Kind.SCALE))
+        for (f in listOf("тысяча", "тысячу", "тысячи", "тысяч", "тыс", "тыща", "тыщу", "тыщи", "тыщ", "косарь", "косаря", "косарей")) put(f, Word(1_000, Kind.SCALE))
+        for (f in listOf("сотка", "сотку", "сотки", "соток", "сотня", "сотню", "сотни", "сотен")) put(f, Word(100, Kind.HUNDRED))
+        add(this, 50, "полтинник", "полтинника")
         for (f in listOf("миллион", "миллиона", "миллионов")) put(f, Word(1_000_000, Kind.SCALE))
 
         // английский
@@ -59,6 +61,40 @@ object NumberWords {
 
     private class Tok(val text: String, val start: Int, val end: Int, val word: Word?)
     private class Run(val first: Int, val last: Int, val value: Long, val weakOnly: Boolean)
+
+    private val halves = listOf(
+        Regex("(?<![\\p{L}])полтор[аы]\\s+(тысяч\\p{L}*|тыщ\\p{L}*)") to "1500",
+        Regex("(?<![\\p{L}])полтор[аы]\\s+миллиона") to "1500000",
+        Regex("(?<![\\p{L}])пол[\\s-]?(тысячи|тыщи)") to "500",
+        Regex("(?<![\\p{L}])пол[\\s-]?миллиона") to "500000",
+    )
+
+    /** «2 тысячи 500», «25 миң», «3 косаря», «2 сотки»: число цифрами и разряд словом. */
+    private val scaled = Regex(
+        """(?<![\d.,])(\d{1,3}(?:[ \u00A0]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*""" +
+            """(миллион\p{L}*|млн|million|тысяч\p{L}*|тыщ\p{L}*|тыс\.?|thousand|миң\p{L}*|косар\p{L}*|k|сотк\p{L}*|соток|сотни|сотен)""" +
+            """(?!\p{L})(?:\s+(\d{3}|\d{2}(?=\s*сом))(?![\d.,]))?"""
+    )
+    private val tyiyn = Regex("""(\d+)\s*сом\p{L}*\s+(\d{1,2})\s*тыйын\p{L}*""")
+
+    private fun expandScaled(text: String): String = scaled.replace(text) { m ->
+        val unit = m.groupValues[2]
+        val scale = when {
+            unit.startsWith("миллион") || unit == "млн" || unit == "million" -> 1_000_000L
+            unit.startsWith("сот") -> 100L
+            else -> 1_000L
+        }
+        val number = m.groupValues[1].replace(Regex("[ \u00A0]"), "").replace(',', '.').toBigDecimal()
+        val rest = m.groupValues[3].toLongOrNull() ?: 0L
+        val total = number.multiply(scale.toBigDecimal()).add(rest.toBigDecimal())
+        total.stripTrailingZeros().toPlainString()
+    }
+
+    /** Разговорные формы вокруг цифр: «полторы тысячи», «2 тысячи 500», «300 сом 50 тыйын». Вызывать до [normalize]. */
+    fun expandColloquial(raw: String): String {
+        val halved = halves.fold(raw) { acc, (regex, value) -> regex.replace(acc, value) }
+        return tyiyn.replace(expandScaled(halved)) { "${it.groupValues[1]}.${it.groupValues[2].padStart(2, '0')} сом" }
+    }
 
     fun normalize(text: String): String {
         if (text.any { it.isDigit() }) return text

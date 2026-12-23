@@ -265,4 +265,14 @@
     <string name="restore_confirm_title">Бардык маалымат алмаштырылсынбы?</string>
     <string name="restore_confirm_body">%1$s күнүндөгү көчүрмө: эсептер %2$d, операциялар %3$d, которуулар %4$d. Колдонмодогу азыркы бардык маалымат алмаштырылат, муну артка кайтаруу мүмкүн эмес. Керек болсо, алгач көчүрмөсүн сактап алыңыз.</string>
     <string name="restore_confirm_yes">Алмаштыруу</string>
+    <string name="ans_saved">Сакталды</string>
+    <string name="err_same_account">Жөнөтүүчү жана алуучу эсеп бирдей</string>
+    <string name="err_account_archived">Бул эсеп архивде</string>
+    <string name="err_save_retry">Сакталган жок. Маалымат формада калды, кайра аракет кылыңыз.</string>
+    <string name="phrase_yesterday">кечээ</string>
+    <string name="phrase_year">быйыл</string>
+    <string name="speech_no_match">Угулган жок. Микрофонду басып, кайра айтыңыз.</string>
+    <string name="speech_audio">Микрофон катасы. Аны башка колдонмо ээлеп албаганын текшериңиз.</string>
+    <string name="speech_network">Сүйлөөнү таануу үчүн байланыш жок. Интернетти текшериңиз же текст менен жазыңыз.</string>
+    <string name="speech_busy">Таануу кызматы бош эмес. Бир нече секунддан кийин кайталаңыз.</string>
 </resources>

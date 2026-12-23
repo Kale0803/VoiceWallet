@@ -275,4 +275,14 @@
     <string name="restore_confirm_title">Заменить все данные?</string>
     <string name="restore_confirm_body">Копия от %1$s: счетов %2$d, операций %3$d, переводов %4$d. Все текущие данные в приложении будут заменены, отменить это нельзя. Если они нужны, сначала сохраните резервную копию.</string>
     <string name="restore_confirm_yes">Заменить</string>
+    <string name="ans_saved">Сохранено</string>
+    <string name="err_same_account">Счета отправления и получения совпадают</string>
+    <string name="err_account_archived">Этот счёт в архиве</string>
+    <string name="err_save_retry">Не удалось сохранить. Данные остались в форме, попробуйте ещё раз.</string>
+    <string name="phrase_yesterday">вчера</string>
+    <string name="phrase_year">в этом году</string>
+    <string name="speech_no_match">Не расслышал. Нажмите на микрофон и повторите.</string>
+    <string name="speech_audio">Ошибка микрофона. Проверьте, не занят ли он другим приложением.</string>
+    <string name="speech_network">Нет связи для распознавания речи. Проверьте интернет или напишите фразу текстом.</string>
+    <string name="speech_busy">Служба распознавания занята. Повторите через несколько секунд.</string>
 </resources>

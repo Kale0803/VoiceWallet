@@ -300,12 +300,13 @@ private fun AccountDetailSheet(
     }
 
     if (showAdjust) {
+        val saveState by vm.saveState.collectAsStateWithLifecycle()
         AdjustBalanceDialog(
             item = item,
-            onDismiss = { showAdjust = false },
+            saveState = saveState,
+            onDismiss = { vm.clearSaveError(); showAdjust = false },
             onConfirm = { newMinor, reason ->
-                vm.adjustBalance(item.account.id, newMinor, reason)
-                showAdjust = false
+                vm.confirmAdjust(item.account.id, newMinor, reason) { showAdjust = false }
             },
         )
     }

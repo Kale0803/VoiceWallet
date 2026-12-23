@@ -14,21 +14,21 @@ class RuleCategorizer : Categorizer {
             "продукт", "магазин", "супермаркет", "еда", "еды", "кафе", "ресторан", "обед", "ужин",
             "завтрак", "кофе", "чай", "пицц", "бургер", "шаурм", "столов", "булоч", "хлеб",
             "молок", "овощ", "фрукт", "перекус", "доставка еды",
-            "grocer", "food", "coffee", "lunch", "dinner", "breakfast", "restaurant", "cafe",
+            "азык", "тамак", "сүт", "grocer", "food", "coffee", "lunch", "dinner", "breakfast", "restaurant", "cafe",
             "pizza", "burger", "snack", "tea",
         ),
         Category.TRANSPORT to listOf(
             "такси", "метро", "автобус", "маршрутк", "троллейбус", "проезд", "бензин", "заправк",
             "парковк", "убер", "яндекс го",
-            "taxi", "uber", "bus", "fuel", "gas", "petrol", "parking", "metro", "train",
+            "жол кире", "унаа", "taxi", "uber", "bus", "fuel", "gas", "petrol", "parking", "metro", "train",
         ),
         Category.HOME to listOf(
             "аренд", "квартир", "ремонт", "мебел", "хозтовар", "посуд",
-            "rent", "furniture", "repair",
+            "ижара", "rent", "furniture", "repair",
         ),
         Category.HEALTH to listOf(
             "аптек", "лекарств", "врач", "больниц", "стоматолог", "анализ", "витамин",
-            "pharmacy", "doctor", "medicine", "dentist", "hospital",
+            "дарыкана", "дары", "дарыгер", "pharmacy", "doctor", "medicine", "dentist", "hospital",
         ),
         Category.FUN to listOf(
             "кино", "театр", "концерт", "игр", "подписк", "netflix", "spotify", "бар", "клуб",
@@ -38,12 +38,12 @@ class RuleCategorizer : Categorizer {
         Category.SHOPPING to listOf(
             "одежд", "обув", "куртк", "джинс", "покупк", "маркетплейс", "озон", "wildberries",
             "подарок", "подарк",
-            "amazon", "clothes", "shoes", "shopping", "gift",
+            "кийим", "белек", "amazon", "clothes", "shoes", "shopping", "gift",
         ),
         Category.BILLS to listOf(
             "коммунал", "свет", "электричеств", "вода", "воду", "интернет", "связь", "телефон",
             "мобильн", "налог", "штраф",
-            "utilities", "electricity", "internet", "phone", "tax", "bill",
+            "жарык", "utilities", "electricity", "internet", "phone", "tax", "bill",
         ),
         Category.EDUCATION to listOf(
             "курс", "учеб", "книг", "школ", "универ", "репетитор",
@@ -52,7 +52,7 @@ class RuleCategorizer : Categorizer {
 
         Category.SALARY to listOf(
             "зарплат", "аванс", "оклад", "премия", "премию",
-            "salary", "paycheck", "bonus",
+            "айлык", "маяна", "salary", "paycheck", "bonus",
         ),
         Category.GIFT to listOf(
             "подарок", "подарил", "подарк",

@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SheetValue
 import android.os.SystemClock
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -467,8 +469,12 @@ fun FormSheet(
     onDismiss: () -> Unit,
     extra: (@Composable () -> Unit)? = null,
     showCancel: Boolean = true,
+    /** Идёт запись: кнопка неактивна, шторку не закрыть. */
+    busy: Boolean = false,
+    error: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val currentBusy by rememberUpdatedState(busy)
     // Повторное нажатие, пока первое ещё записывается, не должно дважды добавить деньги в цель, перевод и т. п.
     var confirmedAt by remember { mutableLongStateOf(0L) }
     val confirmOnce = {
@@ -480,7 +486,10 @@ fun FormSheet(
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { !currentBusy || it != SheetValue.Hidden },
+        ),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = SheetShape,
     ) {
@@ -496,7 +505,15 @@ fun FormSheet(
                 content()
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
-                PrimaryButton(confirmLabel, confirmOnce, Modifier.fillMaxWidth(), enabled = confirmEnabled)
+                if (error != null) {
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = appColors.expense,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                PrimaryButton(confirmLabel, confirmOnce, Modifier.fillMaxWidth(), enabled = confirmEnabled && !busy)
                 extra?.invoke()
                 if (showCancel) {
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {

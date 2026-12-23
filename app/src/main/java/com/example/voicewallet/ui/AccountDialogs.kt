@@ -38,6 +38,7 @@ fun AdjustBalanceDialog(
     onConfirm: (newBalanceMinor: Long, reason: String?) -> Unit,
     /** Сумма, названная голосом; пользователь всё равно подтверждает или правит её. */
     initialNewBalanceMinor: Long? = null,
+    saveState: SaveState = SaveState(),
 ) {
     var text by remember { mutableStateOf(Money.plain(initialNewBalanceMinor ?: item.balanceMinor)) }
     var reason by remember { mutableStateOf("") }
@@ -49,6 +50,8 @@ fun AdjustBalanceDialog(
         confirmEnabled = parsed != null,
         onConfirm = { parsed?.let { onConfirm(it, reason) } },
         onDismiss = onDismiss,
+        busy = saveState.saving,
+        error = saveState.error,
     ) {
         Text(
             stringResource(R.string.adjust_current, Money.format(item.balanceMinor)),
@@ -74,6 +77,7 @@ fun TransferDialog(
     preselectedToId: Long? = null,
     initialAmountMinor: Long? = null,
     requireExplicit: Boolean = false,
+    saveState: SaveState = SaveState(),
 ) {
     fun exists(id: Long?) = id != null && accounts.any { it.account.id == id }
     val startFrom = preselectedFromId?.takeIf { exists(it) }
@@ -95,6 +99,8 @@ fun TransferDialog(
         confirmEnabled = valid,
         onConfirm = { onConfirm(from!!, to!!, minor, note) },
         onDismiss = onDismiss,
+        busy = saveState.saving,
+        error = saveState.error,
     ) {
         Text(stringResource(R.string.from_account), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

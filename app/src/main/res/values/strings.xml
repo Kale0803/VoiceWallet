@@ -275,4 +275,14 @@
     <string name="restore_confirm_title">Replace all data?</string>
     <string name="restore_confirm_body">Backup from %1$s: %2$d accounts, %3$d transactions, %4$d transfers. All current data in the app will be replaced and this cannot be undone. If you need it, save a backup first.</string>
     <string name="restore_confirm_yes">Replace</string>
+    <string name="ans_saved">Saved</string>
+    <string name="err_same_account">Source and target accounts are the same</string>
+    <string name="err_account_archived">This account is archived</string>
+    <string name="err_save_retry">Could not save. Your input is kept, try again.</string>
+    <string name="phrase_yesterday">yesterday</string>
+    <string name="phrase_year">this year</string>
+    <string name="speech_no_match">Didn’t catch that. Tap the microphone and say it again.</string>
+    <string name="speech_audio">Microphone error. Check that no other app is using it.</string>
+    <string name="speech_network">Speech recognition has no connection. Check the internet or type the phrase.</string>
+    <string name="speech_busy">The speech service is busy. Try again in a few seconds.</string>
 </resources>

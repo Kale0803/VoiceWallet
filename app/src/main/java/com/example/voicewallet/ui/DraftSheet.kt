@@ -63,6 +63,7 @@ fun DraftSheet(
     onSave: () -> Unit,
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
+    saveState: SaveState = SaveState(),
 ) {
     val cs = MaterialTheme.colorScheme
     val currency = stringResource(R.string.currency_symbol)
@@ -89,6 +90,8 @@ fun DraftSheet(
         onConfirm = onSave,
         onDismiss = onCancel,
         showCancel = false,
+        busy = saveState.saving,
+        error = saveState.error,
         extra = if (onDelete != null) {
             {
                 TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {

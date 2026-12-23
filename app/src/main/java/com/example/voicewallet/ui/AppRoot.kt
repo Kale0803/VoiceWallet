@@ -132,6 +132,13 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
     val reply by vm.reply.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val saveState by vm.saveState.collectAsStateWithLifecycle()
+    val savedMsg = stringResource(R.string.ans_saved)
+
+    // Пока открыт помощник, snackbar не виден под ним: сообщение пишется в диалог.
+    fun voiceProblem(message: String) {
+        if (showAssistant) vm.assistantNotice(message) else scope.launch { snackbar.showSnackbar(message) }
+    }
 
     val deletedMsg = stringResource(R.string.deleted)
     val undoLabel = stringResource(R.string.undo)
@@ -145,13 +152,13 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) vm.startListening() else scope.launch { snackbar.showSnackbar(deniedMsg) }
+        if (granted) vm.startListening() else voiceProblem(deniedMsg)
     }
 
     fun onMicClick() {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (!vm.voice.isAvailable()) {
-            scope.launch { snackbar.showSnackbar(unavailableMsg) }
+            voiceProblem(unavailableMsg)
             return
         }
         val granted = ContextCompat.checkSelfPermission(
@@ -164,6 +171,17 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     LaunchedEffect(Unit) {
         vm.events.collect { event ->
             when (event) {
+                UiEvent.Saved -> {
+                    // Операция в БД: возвращаем пользователя туда, откуда он открыл помощника.
+                    if (showAssistant) {
+                        showAssistant = false
+                        vm.voice.stop()
+                    }
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        snackbar.showSnackbar(savedMsg)
+                    }
+                }
                 is UiEvent.Deleted -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     val result = snackbar.showSnackbar(
@@ -202,11 +220,9 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     LaunchedEffect(voiceState) {
         val s = voiceState
         if (s is VoiceRecognizer.State.Error) {
+            val msg = context.getString(speechErrorMessage(s.code), s.code)
             vm.voice.stop()
-            // 12 и 13: язык распознавания не поддерживается или недоступен на этом устройстве (ERROR_LANGUAGE_*)
-            val msg = if (s.code == 12 || s.code == 13) context.getString(R.string.recognition_lang_unavailable)
-            else context.getString(R.string.recognition_error, s.code)
-            snackbar.showSnackbar(msg)
+            voiceProblem(msg)
         }
     }
 
@@ -320,7 +336,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 processing = processing,
                 onMic = ::onMicClick,
                 onStop = vm::stopListening,
-                onDismiss = { showAssistant = false; vm.stopListening() },
+                // Закрытие отменяет запись: поздний результат не должен открыть форму.
+                onDismiss = { showAssistant = false; vm.voice.stop() },
             )
         }
 
@@ -329,10 +346,10 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             TransferDialog(
                 accounts = activeAccounts,
                 preselectedFromId = transferFrom,
-                onDismiss = { showTransfer = false },
+                saveState = saveState,
+                onDismiss = { if (!saveState.saving) { vm.clearSaveError(); showTransfer = false } },
                 onConfirm = { from, to, amount, note ->
-                    vm.transfer(from, to, amount, note)
-                    showTransfer = false
+                    vm.confirmTransfer(from, to, amount, note) { showTransfer = false }
                 },
             )
         }
@@ -346,22 +363,18 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     preselectedToId = p.toId,
                     initialAmountMinor = p.amountMinor,
                     requireExplicit = true,
+                    saveState = saveState,
                     onDismiss = vm::clearPending,
-                    onConfirm = { from, to, amount, note ->
-                        vm.transfer(from, to, amount, note)
-                        vm.clearPending()
-                    },
+                    onConfirm = { from, to, amount, note -> vm.confirmTransfer(from, to, amount, note) {} },
                 )
             }
             is PendingAction.Adjust -> activeAccounts.firstOrNull { it.account.id == p.accountId }?.let { item ->
                 AdjustBalanceDialog(
                     item = item,
                     initialNewBalanceMinor = p.newBalanceMinor,
+                    saveState = saveState,
                     onDismiss = vm::clearPending,
-                    onConfirm = { newBalance, reason ->
-                        vm.adjustBalance(item.account.id, newBalance, reason)
-                        vm.clearPending()
-                    },
+                    onConfirm = { newBalance, reason -> vm.confirmAdjust(item.account.id, newBalance, reason) {} },
                 )
             }
             null -> Unit
@@ -376,6 +389,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 onSave = vm::confirmDraft,
                 onCancel = vm::dismissDraft,
                 onDelete = if (d.id != 0L) vm::deleteDraft else null,
+                saveState = saveState,
             )
         }
     }

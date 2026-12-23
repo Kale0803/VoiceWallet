@@ -106,13 +106,15 @@ object AccountMatcher {
 }
 
 enum class Period {
-    TODAY, THIS_WEEK, THIS_MONTH, LAST_MONTH, ALL;
+    TODAY, YESTERDAY, THIS_WEEK, THIS_MONTH, LAST_MONTH, THIS_YEAR, ALL;
 
     /** Границы периода в миллисекундах: [from, to). null — без ограничения. */
     fun range(today: LocalDate, zone: java.time.ZoneId): Pair<Long?, Long?> {
         fun start(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
         return when (this) {
             TODAY -> start(today) to start(today.plusDays(1))
+            YESTERDAY -> start(today.minusDays(1)) to start(today)
+            THIS_YEAR -> start(today.withDayOfYear(1)) to start(today.withDayOfYear(1).plusYears(1))
             THIS_WEEK -> {
                 val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
                 start(monday) to start(monday.plusDays(7))
@@ -149,6 +151,21 @@ object IntentParser {
         listOf("сентябр", "sep"), listOf("октябр", "oct"), listOf("ноябр", "nov"), listOf("декабр", "dec"),
     )
 
+    /** Дополняет ответ ИИ тем, что локальные правила разобрали из самой фразы: сумму и названные счета. */
+    fun complete(ai: VoiceIntent, local: VoiceIntent): VoiceIntent {
+        fun pick(a: AccountMatch, b: AccountMatch) = if (a == AccountMatch.NotMentioned) b else a
+        return when {
+            ai is VoiceIntent.AddTransaction && local is VoiceIntent.AddTransaction ->
+                ai.copy(amountMinor = ai.amountMinor ?: local.amountMinor, account = pick(ai.account, local.account))
+            ai is VoiceIntent.Transfer && local is VoiceIntent.Transfer ->
+                VoiceIntent.Transfer(ai.amountMinor ?: local.amountMinor, pick(ai.from, local.from), pick(ai.to, local.to))
+            else -> ai
+        }
+    }
+
+    private val incomingMoney = Regex("(?<![\\p{L}])(получил|пришел|пришёл|пришла|пришли|received|келди|түшт|алдым)")
+    private val kyrgyzTransfer = Regex("(?<![\\p{L}])(котор(?![\\p{L}])|которуп|которуу|которду|которгон|которчу|өткөр|жөнөт|жибер)")
+
     fun parse(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
         val text = raw.trim().lowercase()
         if (text.isEmpty()) return VoiceIntent.Unknown
@@ -167,7 +184,13 @@ object IntentParser {
         }
 
         // 2. Перевод между счетами
-        if (has("перевед", "перевод", "перевест", "перекин", "transfer", "которуу", "которуп", "которду", "которгон", "өткөр") || (has("move") && has("to"))) {
+        val twoAccounts = hits.map { it.accountId }.distinct().size >= 2
+        val transferWord = has("перевед", "перевод", "перевест", "перекин", "transfer", "өткөр") ||
+            kyrgyzTransfer.containsMatchIn(text) || (has("move") && has("to")) ||
+            // «скинь», «снял» значат перевод только между двумя названными счетами.
+            (twoAccounts && has("скинь", "скинул", "кинь", "снял", "сними", "чечип"))
+        // «Пришёл перевод 5000» — это доход, а не перевод между своими счетами.
+        if (transferWord && (twoAccounts || !incomingMoney.containsMatchIn(text))) {
             val (from, to) = splitTransfer(text, hits)
             return VoiceIntent.Transfer(PhraseParser.parse(removeSpans(text, hits)).amountMinor, from, to)
         }
@@ -193,13 +216,28 @@ object IntentParser {
             return VoiceIntent.QueryTopExpenses(period(text))
         }
 
+        // Сколько получено
+        val asksHowMuch = has("сколько", "how", "канча")
+        val noAmount = PhraseParser.parse(removeSpans(text, hits)).amountMinor == null
+        if ((asksHowMuch && has("получил", "заработал", "доход", "earned", "income", "received", "киреше", "таптым")) ||
+            (noAmount && has("доходы"))
+        ) {
+            return VoiceIntent.QueryIncome(period(text))
+        }
+        // «покажи расходы за вчера», «статистика за месяц»
+        if (!asksHowMuch && noAmount && monthMentions(words, today).isEmpty() &&
+            (has("статистик", "расходы", "траты", "чыгымдар") || (has("покажи", "show", "көрсөт") && has("расход", "трат", "expens", "чыгым")))
+        ) {
+            return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
+        }
+
         // 6. Сколько потрачено
-        if (has("сколько", "how", "канча") && has("потрат", "трат", "расход", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
+        if (has("сколько", "how", "канча") && has("потрат", "трат", "расход", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж", "корот", "жумша")) {
             return VoiceIntent.QuerySpent(period(text), categoryPhrase(words))
         }
 
         // 7. Баланс: общий или конкретного счёта
-        if (hasQuestion && !has("потрат", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж")) {
+        if (hasQuestion && !has("потрат", "заплат", "оплат", "ушло", "ушли", "spent", "spend", "paid", "чыгым", "сарп", "төлө", "харж", "корот", "жумша")) {
             val account = AccountMatcher.summarize(hits)
             return if (account == AccountMatch.NotMentioned) VoiceIntent.QueryTotalBalance
             else VoiceIntent.QueryAccountBalance(account)
@@ -239,9 +277,15 @@ object IntentParser {
         if (distinct.isEmpty()) return AccountMatch.NotMentioned to AccountMatch.NotMentioned
         val fromWord = Regex("(?<![\\p{L}])(с|со|из|from)\\s*$")
         val toWord = Regex("(?<![\\p{L}])(на|в|to|в)\\s*$")
+        val kyrgyz = kyrgyzTransfer.containsMatchIn(text) || text.contains("чечип")
         fun role(h: AccountHit): Int {
             val before = text.substring(0, h.start)
+            // «накта акчадан»: падеж стоит на слове «акча» после названия счёта.
+            val money = Regex("^\\s*акча\\p{L}*").find(text.substring(h.end))?.value
+            val word = money ?: text.substring(h.start, h.end)
             return when {
+                kyrgyz && listOf("дан", "ден", "тан", "тен", "дон", "дөн").any { word.endsWith(it) } -> -1
+                kyrgyz && listOf("га", "ге", "ка", "ке", "го", "гө").any { word.endsWith(it) } -> 1
                 fromWord.containsMatchIn(before) -> -1
                 toWord.containsMatchIn(before) -> 1
                 else -> 0
@@ -270,16 +314,18 @@ object IntentParser {
     private val periodWords = listOf(
         "сегодня", "today", "недел", "week", "месяц", "month", "прошл", "last", "этот", "этом", "эту", "этой",
         "this", "все", "всё", "время", "all", "time", "за", "в", "на", "for", "on", "in", "of", "the",
-        "бүгүн", "апта", "ай", "айда", "айдын", "өткөн", "ушул", "бул", "үчүн", "убак", "бардык",
+        "вчера", "yesterday", "кечээ", "год", "году", "year", "жыл", "быйыл", "статистик", "бүгүн", "апта", "ай", "айда", "айдын", "өткөн", "ушул", "бул", "үчүн", "убак", "бардык",
     )
     private val fillerWords = listOf(
         "сколько", "я", "мы", "потратил", "потратила", "потрат", "трат", "расход", "заплатил", "заплатила", "заплат",
         "оплат", "ушло", "ушли", "денег", "деньги", "how", "much", "many", "did", "do", "i", "we", "spend", "spent", "paid", "money", "мои", "мой", "my", "у", "меня", "сейчас",
-        "канча", "мен", "менин", "акча", "чыгым", "сарп", "төлө", "харж",
+        "покажи", "show", "көрсөт", "расходы", "траты", "чыгымдар", "корот", "жумша", "канча", "мен", "менин", "акча", "чыгым", "сарп", "төлө", "харж",
     )
 
     fun period(text: String): Period = when {
         Regex("(?<![\\p{L}])(сегодня|today|бүгүн)(?![\\p{L}])").containsMatchIn(text) -> Period.TODAY
+        Regex("(?<![\\p{L}])(вчера|yesterday|кечээ)(?![\\p{L}])").containsMatchIn(text) -> Period.YESTERDAY
+        Regex("за\\s+год|эт\\p{L}+\\s+году?(?![\\p{L}])|this\\s+year|быйыл|бул\\s+жыл").containsMatchIn(text) -> Period.THIS_YEAR
         Regex("прошл\\p{L}*\\s+месяц|last\\s+month|өткөн\\s+ай").containsMatchIn(text) -> Period.LAST_MONTH
         Regex("недел|апта|(?<![\\p{L}])week").containsMatchIn(text) -> Period.THIS_WEEK
         Regex("все?\\s*врем|всё\\s*врем|all\\s+time|за\\s+вс[её](?![\\p{L}])|бардык\\s+убак").containsMatchIn(text) -> Period.ALL

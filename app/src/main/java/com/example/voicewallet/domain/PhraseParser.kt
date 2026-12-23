@@ -33,7 +33,7 @@ object PhraseParser {
     )
 
     private val currencyRegex = Regex(
-        """(?<![\p{L}])(руб\p{L}*|сом(?:ов|а)?|сум\p{L}*|р|usd|kgs|rub|som|dollars?|bucks|долл\p{L}*|евро|eur)(?![\p{L}])|[₽$€]"""
+        """(?<![\p{L}])(руб\p{L}*|сом(?:ов|а|у|ы|го|дук|ду)?|сум\p{L}*|р|usd|kgs|rub|som|dollars?|bucks|долл\p{L}*|евро|eur)(?![\p{L}])|[₽$€]"""
     )
 
     private val dateRegex = Regex(
@@ -41,7 +41,7 @@ object PhraseParser {
     )
 
     private val incomeStems = listOf(
-        "получил", "заработал", "зарплат", "аванс", "доход", "пришл", "пришё",
+        "получил", "заработал", "пришел", "пришёл", "айлык", "таптым", "зарплат", "аванс", "доход", "пришл", "пришё",
         "начислил", "премия", "премию", "кэшбэк", "кешбэк", "вернули", "возврат", "подарили",
         "received", "earned", "salary", "income", "refund", "cashback", "paycheck",
         "киреше", "маяна", "түшт", "сыйлык",
@@ -49,30 +49,33 @@ object PhraseParser {
 
     private val expenseStems = listOf(
         "потратил", "купил", "заплатил", "оплатил", "spent", "bought", "paid",
-        "сарптад", "төлөд", "сатып", "харжад", "чыгым",
+        "сарптад", "корот", "жумша", "төлөд", "сатып", "харжад", "чыгым",
     )
 
     fun parse(raw: String): ParsedPhrase {
-        val text = NumberWords.normalize(raw.trim().lowercase())
+        val text = NumberWords.expandColloquial(NumberWords.normalize(NumberWords.expandColloquial(raw.trim().lowercase())))
         val words = text.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
         val isIncome = words.any { w -> incomeStems.any { w.startsWith(it) } } &&
             words.none { w -> expenseStems.any { w.startsWith(it) } }
 
+        val ago = agoRegex.find(text)
         val daysAgo = when {
+            ago != null -> daysAgo(ago)
             "позавчера" in text || "бүрсүгүнү" in text -> 2
             "вчера" in text || "yesterday" in text || "кечээ" in text -> 1
             else -> 0
         }
 
-        val match = amountRegex.find(text)
+        val dated = if (ago != null) text.removeRange(ago.range) else text
+        val match = pickAmount(dated)
         val amountMinor = match?.let { toMinor(it) }
 
-        var note = if (match != null) text.removeRange(match.range) else text
-        note = note.replace(currencyRegex, " ")
-            .replace(dateRegex, " ")
-            .replace(Regex("\\s+"), " ")
-            .trim(' ', ',', '.', '!', '-')
+        var note = if (match != null) dated.removeRange(match.range) else dated
+        note = note.replace(currencyRegex, " ").replace(dateRegex, " ")
+        note = tidy(note)
+        // «потратил на продукты» -> «продукты»; если кроме глагола ничего нет, оставляем как есть.
+        note = tidy(note.replace(verbRegex, " ")).ifEmpty { note }
         note = note.replaceFirstChar { it.uppercase() }
 
         return ParsedPhrase(
@@ -81,6 +84,48 @@ object PhraseParser {
             note = note,
             daysAgo = daysAgo,
         )
+    }
+
+    private val verbRegex = Regex(
+        """(?<![\p{L}])(потратил[аи]?|истратил[аи]?|заплатил[аи]?|оплатил[аи]?|купил[аи]?|получил[аи]?|заработал[аи]?|""" +
+            """spent|paid|bought|сарптадым|короттум|жумшадым|төлөдүм|сатып алдым|алдым)(?![\p{L}])"""
+    )
+    private val edgeFiller = Regex("""^(?:(?:на|за|в|и|on|for)(?![\p{L}])\s*)+|(?:(?<![\p{L}])(?:на|за|в|и|on|for)\s*)+$""")
+
+    private fun tidy(s: String): String = s.replace(Regex("\\s+"), " ")
+        .trim(' ', ',', '.', '!', '?', '-')
+        .replace(edgeFiller, "")
+        .trim(' ', ',', '.', '!', '?', '-')
+
+    private val agoRegex = Regex(
+        """(?<![\p{L}])(?:(\d{1,3}|два|две|три|четыре|пять|шесть)\s+(?:дн[яей]+|день|days?|күн)\s+(?:назад|ago|мурун|мурда)|(неделю назад|a week ago|бир апта мурун))"""
+    )
+
+    private fun daysAgo(m: MatchResult): Int {
+        if (m.groupValues[2].isNotEmpty()) return 7
+        val n = m.groupValues[1]
+        return n.toIntOrNull() ?: (listOf("два", "три", "четыре", "пять", "шесть").indexOf(if (n == "две") "два" else n) + 2)
+    }
+
+    /** Число с такими словами после него — это количество или дата, а не деньги. */
+    private val notMoney = Regex(
+        """^\s*(?:(?:шт|кг|г|л|раза?)(?![\p{L}])|(?:штук|килограм|грамм|литр|числа|январ|феврал|марта|апрел|мая|июн|июл|август|сентябр|октябр|ноябр|декабр|час|минут)|%)"""
+    )
+    private val priceWord = Regex("""(?<![\p{L}])(за|на|for)\s*$""")
+
+    /**
+     * Из нескольких чисел берёт: то, после которого названа валюта; иначе то, перед которым «за»/«на»;
+     * иначе самое большое («iphone 15 50000»).
+     */
+    private fun pickAmount(text: String): MatchResult? {
+        val all = amountRegex.findAll(text).filter { !notMoney.containsMatchIn(text.substring(it.range.last + 1)) }.toList()
+        if (all.size <= 1) return all.firstOrNull()
+        return all.firstOrNull { m ->
+            val tail = text.substring(m.range.last + 1).trimStart()
+            currencyRegex.find(tail)?.range?.first == 0
+        }
+            ?: all.lastOrNull { priceWord.containsMatchIn(text.substring(0, it.range.first)) }
+            ?: all.maxByOrNull { toMinor(it) ?: 0L }
     }
 
     /** null — число неправдоподобно большое: лучше спросить сумму, чем записать мусор. */

@@ -8,6 +8,8 @@ import com.example.voicewallet.data.TxType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,5 +44,45 @@ class MainViewModelTest {
 
         assertEquals(listOf(25_000L), saved().map { it.amountMinor })
         assertNull(vm.draft.value)
+    }
+
+    @Test
+    fun failedSaveKeepsFormAndShowsError() {
+        val vm = MainViewModel(app)
+        vm.newManualDraft(TxType.EXPENSE)
+        settle()
+        // Счёта с таким id нет: запись в БД падает на внешнем ключе.
+        vm.updateDraft { it.copy(amount = "250", accountId = 999) }
+
+        vm.confirmDraft()
+        settle()
+
+        assertEquals(emptyList<TransactionEntity>(), saved())
+        assertEquals("250", vm.draft.value?.amount)
+        assertFalse(vm.saveState.value.saving)
+        assertNotNull(vm.saveState.value.error)
+
+        // Исправили и сохранили ещё раз.
+        vm.updateDraft { it.copy(accountId = 1) }
+        vm.confirmDraft()
+        settle()
+        assertEquals(1, saved().size)
+        assertNull(vm.draft.value)
+    }
+
+    @Test
+    fun doubleConfirmTransfersOnceAndOnlyThenReportsSaved() {
+        val vm = MainViewModel(app)
+        var closed = 0
+        vm.confirmTransfer(1, 2, 50_000, "") { closed++ }
+        assertEquals(0, closed) // до записи ничего не закрывается
+        vm.confirmTransfer(1, 2, 50_000, "") { closed++ }
+        settle()
+
+        assertEquals(1, closed)
+        val balances = runBlocking { app.container.accountRepository.observeBalances().first() }
+            .associate { it.account.id to it.balanceMinor }
+        assertEquals(-50_000L, balances[1L])
+        assertEquals(50_000L, balances[2L])
     }
 }

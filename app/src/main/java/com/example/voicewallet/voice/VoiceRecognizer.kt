@@ -44,21 +44,36 @@ class VoiceRecognizer(private val context: Context) {
 
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
+    private var lastLang = VoiceLang.RU
+    private var offlinePreferred = false
+
     fun start(lang: VoiceLang) {
+        // Кыргызского офлайн-пакета на большинстве устройств нет, поэтому для него офлайн не просим.
+        start(lang, preferOffline = lang != VoiceLang.KY)
+    }
+
+    private fun start(lang: VoiceLang, preferOffline: Boolean) {
         stop()
-        val r = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = r
-        r.setRecognitionListener(listener)
+        lastLang = lang
+        offlinePreferred = preferOffline
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang.tag)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         _state.value = State.Listening
-        r.startListening(intent)
+        try {
+            val r = SpeechRecognizer.createSpeechRecognizer(context)
+            recognizer = r
+            r.setRecognitionListener(listener)
+            r.startListening(intent)
+        } catch (e: RuntimeException) {
+            // Служба речи может отсутствовать или отказать в запуске — это не повод падать.
+            _state.value = State.Error(SpeechRecognizer.ERROR_CLIENT)
+        }
     }
 
     /** Остановить запись; распознанное до этого момента всё равно придёт в onResults. */
@@ -83,6 +98,11 @@ class VoiceRecognizer(private val context: Context) {
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onError(error: Int) {
+            // Офлайн-модели для языка нет: один раз пробуем через сеть.
+            if (offlinePreferred && (error == 12 || error == 13)) {
+                start(lastLang, preferOffline = false)
+                return
+            }
             _state.value = State.Error(error)
         }
 

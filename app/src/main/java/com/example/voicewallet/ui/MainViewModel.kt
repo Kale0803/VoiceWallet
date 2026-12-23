@@ -41,6 +41,8 @@ import com.example.voicewallet.domain.VoiceIntent
 import com.example.voicewallet.voice.Speaker
 import com.example.voicewallet.domain.CategoryGuess
 import com.example.voicewallet.domain.DatePreset
+import com.example.voicewallet.domain.FinanceError
+import com.example.voicewallet.domain.RuleCategorizer
 import com.example.voicewallet.domain.FinanceRules
 import com.example.voicewallet.domain.TxFilter
 import com.example.voicewallet.domain.TxSort
@@ -119,6 +121,9 @@ data class AnalyticsUi(val current: AnalyticsResult = AnalyticsResult(), val pre
 
 sealed interface UiEvent {
     data class Deleted(val tx: TransactionEntity) : UiEvent
+    /** Денежное действие из формы записано в БД. Только после этого закрываются формы и помощник. */
+    data object Saved : UiEvent
+
     /** Неожиданная ошибка при выполнении действия; данные не изменены или откатились транзакцией. */
     data object Failure : UiEvent
     data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
@@ -128,6 +133,9 @@ sealed interface UiEvent {
 
 /** Проверенная копия, ждущая подтверждения: до него текущие данные не трогаются. */
 data class RestorePrompt(val data: BackupData, val summary: BackupSummary)
+
+/** Состояние записи из открытой формы. */
+data class SaveState(val saving: Boolean = false, val error: String? = null)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -311,14 +319,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         launchSafe { accountRepo.setArchived(id, archived) }
     }
 
-    fun adjustBalance(accountId: Long, newBalanceMinor: Long, reason: String?) {
-        launchSafe { accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }
-    }
-
-    fun transfer(fromId: Long, toId: Long, amountMinor: Long, note: String = "", onResult: (OpResult<Long>) -> Unit = {}) {
-        launchSafe { onResult(accountRepo.transfer(fromId, toId, amountMinor, note)) }
-    }
-
     /** Журнал изменения баланса счёта (покупки, доходы, переводы, корректировки). */
     fun history(accountId: Long) = accountRepo.observeHistory(accountId)
 
@@ -376,6 +376,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lang.value = value
     }
 
+    /** Сообщение помощника о проблеме с микрофоном или распознаванием. */
+    fun assistantNotice(text: String) {
+        lastViaAi = false
+        addChat(fromUser = false, text = text)
+    }
+
     fun startListening() {
         resetAssistant()
         voice.start(_lang.value)
@@ -406,6 +412,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearPending() {
+        if (_saveState.value.saving) return
+        clearSaveError()
         _pending.value = null
     }
 
@@ -602,6 +610,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun periodPhrase(p: Period): String = str(
         when (p) {
             Period.TODAY -> R.string.phrase_today
+            Period.YESTERDAY -> R.string.phrase_yesterday
+            Period.THIS_YEAR -> R.string.phrase_year
             Period.THIS_WEEK -> R.string.phrase_week
             Period.THIS_MONTH -> R.string.phrase_month
             Period.LAST_MONTH -> R.string.phrase_last_month
@@ -615,6 +625,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * не сохраняет денежные операции без подтверждения пользователем.
      */
     fun submitPhrase(text: String, source: TxSource = TxSource.MANUAL) {
+        // Пока записывается предыдущая операция, новая фраза не должна подменить форму.
+        if (_saveState.value.saving) return
+        clearSaveError()
         if (text.isNotBlank()) addChat(fromUser = true, text = text.trim())
         cancelAssistant()
         handleJob = launchSafe {
@@ -666,7 +679,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ai = false,
                 )
                 ai !is VoiceIntent.Unknown -> {
-                    parsed = ai
+                    parsed = IntentParser.complete(ai, parsed)
                     lastViaAi = true
                 }
             }
@@ -743,7 +756,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     say(str(R.string.ans_spent, periodPhrase(intent.period), Money.format(QueryEngine.spent(txs, intent.period, today, zone))), source)
                 } else {
                     val names = categories.value.filter { it.type == TxType.EXPENSE }.associate { it.id to categoryName(it.id) }
-                    val keys = CategoryMatcher.match(phrase, names)
+                    val keys = CategoryMatcher.match(phrase, names).ifEmpty {
+                        setOfNotNull(RuleCategorizer().categorize(phrase, TxType.EXPENSE)?.key?.takeIf { it in names })
+                    }
                     if (keys.isEmpty()) {
                         say(str(R.string.ans_no_category, phrase), source)
                     } else {
@@ -810,6 +825,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newManualDraft(type: TxType = TxType.EXPENSE) {
         cancelAssistant()
+        clearSaveError()
         launchSafe {
             _draft.value = Draft(
                 type = type,
@@ -821,6 +837,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun edit(tx: TransactionEntity) {
         cancelAssistant()
+        clearSaveError()
         _draft.value = Draft(
             id = tx.id,
             type = tx.type,
@@ -845,6 +862,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissDraft() {
+        if (_saveState.value.saving) return
+        clearSaveError()
         _draft.value = null
     }
 
@@ -854,35 +873,85 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _reply.value = null
     }
 
+    private val _saveState = MutableStateFlow(SaveState())
+    val saveState: StateFlow<SaveState> = _saveState.asStateFlow()
+
+    fun clearSaveError() {
+        if (!_saveState.value.saving) _saveState.value = SaveState()
+    }
+
+    /**
+     * Записывает операцию из формы. Пока идёт запись, повторные вызовы игнорируются.
+     * [onSaved] вызывается только после успешной записи; при ошибке форма и введённое остаются.
+     */
+    private fun commit(write: suspend () -> OpResult<*>, onSaved: () -> Unit) {
+        if (_saveState.value.saving) return
+        _saveState.value = SaveState(saving = true)
+        viewModelScope.launch {
+            val result = try {
+                write()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (result is OpResult.Ok) {
+                _saveState.value = SaveState()
+                _reply.value = null
+                speaker.stop()
+                addChat(fromUser = false, text = str(R.string.ans_saved))
+                onSaved()
+                _events.emit(UiEvent.Saved)
+            } else {
+                _saveState.value = SaveState(error = str(saveError((result as? OpResult.Err)?.error)))
+            }
+        }
+    }
+
+    private fun saveError(e: FinanceError?): Int = when (e) {
+        FinanceError.INVALID_AMOUNT -> R.string.err_amount
+        FinanceError.SAME_ACCOUNT -> R.string.err_same_account
+        FinanceError.ACCOUNT_ARCHIVED -> R.string.err_account_archived
+        else -> R.string.err_save_retry
+    }
+
+    fun confirmTransfer(fromId: Long, toId: Long, amountMinor: Long, note: String, onSaved: () -> Unit) =
+        commit({ accountRepo.transfer(fromId, toId, amountMinor, note) }) {
+            _pending.value = null
+            onSaved()
+        }
+
+    fun confirmAdjust(accountId: Long, newBalanceMinor: Long, reason: String?, onSaved: () -> Unit) =
+        commit({ accountRepo.adjustBalance(accountId, newBalanceMinor, reason) }) {
+            _pending.value = null
+            onSaved()
+        }
+
     fun confirmDraft() {
         val d = _draft.value ?: return
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
         // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
         val accountId = d.accountId.takeIf { it != 0L } ?: return
-        // Черновик забирается сразу, до записи в БД: повторное нажатие не создаст вторую операцию.
-        _draft.value = null
-        launchSafe {
-            var saved = false
-            try {
-                val warning = budgetWarningFor(d, minor)
-                repo.save(
-                    TransactionEntity(
-                        id = d.id,
-                        type = d.type,
-                        amountMinor = minor,
-                        categoryKey = d.categoryKey,
-                        note = FinanceRules.normalizeNote(d.note),
-                        timestamp = d.timestamp,
-                        accountId = accountId,
-                        source = d.source,
-                    )
+        var warning: UiEvent.BudgetWarning? = null
+        commit({
+            // Не посчиталось предупреждение — это не повод не сохранить операцию.
+            warning = runCatching { budgetWarningFor(d, minor) }.getOrNull()
+            repo.save(
+                TransactionEntity(
+                    id = d.id,
+                    type = d.type,
+                    amountMinor = minor,
+                    categoryKey = d.categoryKey,
+                    note = FinanceRules.normalizeNote(d.note),
+                    timestamp = d.timestamp,
+                    accountId = accountId,
+                    source = d.source,
                 )
-                saved = true
-                warning?.let { _events.emit(it) }
-            } finally {
-                // Не записалось — возвращаем форму, чтобы введённое не пропало.
-                if (!saved && _draft.value == null) _draft.value = d
-            }
+            )
+            OpResult.Ok(Unit)
+        }) {
+            _draft.value = null
+            warning?.let { viewModelScope.launch { _events.emit(it) } }
         }
     }
 
@@ -903,6 +972,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteDraft() {
+        if (_saveState.value.saving) return
         val d = _draft.value ?: return
         val tx = transactions.value.firstOrNull { it.id == d.id } ?: return
         _draft.value = null

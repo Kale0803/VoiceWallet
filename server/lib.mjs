@@ -76,7 +76,7 @@ export const ACTIONS = [
   'add_transaction', 'transfer', 'adjust_balance', 'query_total_balance', 'query_account_balance',
   'query_spent', 'query_top_expenses', 'compare_months', 'query_budget_left', 'unknown',
 ];
-export const PERIODS = ['TODAY', 'THIS_WEEK', 'THIS_MONTH', 'LAST_MONTH', 'ALL'];
+export const PERIODS = ['TODAY', 'YESTERDAY', 'THIS_WEEK', 'THIS_MONTH', 'LAST_MONTH', 'THIS_YEAR', 'ALL'];
 
 /** Запрос: { text, lang: 'ru'|'en'|'ky', today: 'YYYY-MM-DD', accounts: [{ id, names: [..] }] }. Балансов и истории нет. */
 export function validateAssistRequest(body) {

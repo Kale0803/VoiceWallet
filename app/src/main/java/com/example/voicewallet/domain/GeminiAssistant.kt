@@ -61,7 +61,7 @@ class GeminiAssistant(
             "add_transaction", "transfer", "adjust_balance", "query_total_balance", "query_account_balance",
             "query_spent", "query_top_expenses", "compare_months", "query_budget_left", "query_income", "reply", "unknown",
         )
-        internal val PERIODS = listOf("TODAY", "THIS_WEEK", "THIS_MONTH", "LAST_MONTH", "ALL")
+        internal val PERIODS = listOf("TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "LAST_MONTH", "THIS_YEAR", "ALL")
 
         internal fun buildPrompt(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): String {
             val accountLines = accounts.joinToString("\n") { a -> "  ${a.id}: ${a.names.take(8).joinToString(" / ") { it.take(40) }}" }
@@ -78,6 +78,8 @@ class GeminiAssistant(
                 " \"period\": ${PERIODS.joinToString("|")} (query_spent, query_top_expenses, query_income), \"category_text\": string|null,",
                 " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months), \"reply\": string (reply)}",
                 "Understand casual speech, slang and speech-recognition typos, and pick a data action whenever one fits.",
+                "Slang: косарь = 1000, сотка = 100, полтинник = 50, полторы тысячи = 1500. Kyrgyz: миң = thousand, жүз = hundred,",
+                "котор = transfer, -дан/-тан marks the source account, -га/-ка the target; сарптадым/короттум = spent, айлык/маяна = salary.",
                 "Otherwise (greetings, questions about money habits or about this app) use action \"reply\" with a short answer in the user's language.",
                 "You cannot see balances or history and cannot change data yourself: never invent the user's figures and never claim something was saved.",
                 "Use only account ids from the list. If unsure about an account, use null. If the message is not about this",
