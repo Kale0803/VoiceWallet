@@ -53,7 +53,12 @@ class AssistantCloseTest {
         rule.runOnUiThread { vm.updateDraft { it.copy(accountId = 999) }; vm.confirmDraft() }
         settle()
         assertEquals("ошибка записи: экран остаётся", 1, assistantShown())
-        assertEquals(text(R.string.err_save_retry), vm.saveState.value.error)
+        val app = rule.activity.application
+        val diag = "app=${app.resources.configuration.locales} activity=${rule.activity.resources.configuration.locales}" +
+            " default=${java.util.Locale.getDefault()} setting=${com.example.voicewallet.data.AppSettings(app).appLanguage}" +
+            " resolved=${com.example.voicewallet.Appearance.language(app)}" +
+            " wrapped=${com.example.voicewallet.Appearance.wrap(app).getString(R.string.err_save_retry)}"
+        assertEquals(diag, text(R.string.err_save_retry), vm.saveState.value.error)
         rule.onAllNodesWithText(text(R.string.err_save_retry)).onFirst().assertExists()
 
         rule.runOnUiThread { vm.updateDraft { it.copy(accountId = 1) }; vm.confirmDraft() }
