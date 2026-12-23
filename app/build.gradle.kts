@@ -104,3 +104,8 @@ dependencies {
     testImplementation(libs.compose.ui.test)
     debugImplementation(libs.compose.ui.test.manifest)
 }
+
+// Полный текст падения теста прямо в логе CI.
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
