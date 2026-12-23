@@ -299,4 +299,5 @@
     <string name="ai_err_offline">no internet connection</string>
     <string name="ai_err_timeout">no response in time:</string>
     <string name="ai_err_bad">unreadable AI response</string>
+    <string name="theme_system">System</string>
 </resources>

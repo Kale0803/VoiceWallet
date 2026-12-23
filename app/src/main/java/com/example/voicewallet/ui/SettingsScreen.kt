@@ -135,7 +135,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues) {
                 ThemeMode.entries.forEach { m ->
                     val label = stringResource(
                         when (m) {
-                            ThemeMode.SYSTEM -> R.string.option_system
+                            ThemeMode.SYSTEM -> R.string.theme_system
                             ThemeMode.LIGHT -> R.string.theme_light
                             ThemeMode.DARK -> R.string.theme_dark
                         },

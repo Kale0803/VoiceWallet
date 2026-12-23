@@ -289,4 +289,5 @@
     <string name="ai_err_offline">интернет жок</string>
     <string name="ai_err_timeout">жооп келген жок:</string>
     <string name="ai_err_bad">ЖИ жообу түшүнүксүз</string>
+    <string name="theme_system">Системалык</string>
 </resources>

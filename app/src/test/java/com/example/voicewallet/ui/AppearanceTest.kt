@@ -53,7 +53,7 @@ class AppearanceTest {
 
     @Test
     fun languageAndThemeSwitchInPlaceAndPersist() {
-        click("Настройки", scroll = false)
+        click("Ещё", scroll = false) // вкладка настроек
 
         click("English")
         assertTrue(shown("Appearance"))
