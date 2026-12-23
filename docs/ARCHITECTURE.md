@@ -184,4 +184,8 @@ data/      Room: сущности, DAO, AccountRepository, MigrationSql
 - `Appearance.wrap` подменяет конфигурацию в `MainActivity.attachBaseContext`: язык и ночной режим действуют на все
   окна, включая диалоги и шторки. Смена вызывает `recreate()`, ViewModel сохраняется.
 - Вне Activity тексты брать только через `Appearance.wrap(context)`, не через `applicationContext.getString`.
-- Системные окна (выбор файла, разрешения) и подпись на значке приложения следуют языку телефона.
+- Системные окна (выбор файла, разрешения) следуют языку телефона. Название приложения на всех языках — VoiceWallet.
+
+## Значок приложения
+
+Знак VoiceWallet от владельца: `ic_launcher_foreground.xml` (цветной) и `ic_launcher_monochrome.xml` (тематические значки, точка вырезана). Фон `#161513`, знак `#F6F2E9`, акцент `#FF8A3D`. Без `<mask>`: VectorDrawable его не поддерживает.

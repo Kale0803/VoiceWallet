@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VoiceWallet</string>
+    <string name="app_name" translatable="false">VoiceWallet</string>
     <string name="currency_symbol">KGS</string>
 
     <string name="home_title">Wallet</string>
