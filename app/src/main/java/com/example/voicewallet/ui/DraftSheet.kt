@@ -45,6 +45,8 @@ import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.CategoryNames
+import com.example.voicewallet.domain.NEW_CATEGORY_KEY
 import com.example.voicewallet.domain.Money
 import java.time.Instant
 import java.time.LocalDate
@@ -170,13 +172,23 @@ fun DraftSheet(
         // Категория
         FieldLabel(stringResource(R.string.category))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LocalCategories.current.visible(draft.type, alsoInclude = draft.categoryKey).chunked(columns).forEach { row ->
+            val proposed = draft.newCategory?.takeIf { it.type == draft.type }?.let {
+                CategoryEntity(
+                    id = NEW_CATEGORY_KEY, type = it.type, customName = "+ " + it.name, iconKey = it.iconKey,
+                    colorArgb = it.colorArgb, isBuiltIn = false, isHidden = false, sortOrder = -1,
+                )
+            }
+            (listOfNotNull(proposed) + LocalCategories.current.visible(draft.type, alsoInclude = draft.categoryKey)).chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { cat ->
                         CategoryTile(
                             category = cat,
                             selected = draft.categoryKey == cat.id,
-                            onClick = { onChange { it.copy(categoryKey = cat.id, autoSource = null) } },
+                            onClick = {
+                                onChange {
+                                    it.copy(categoryKey = cat.id, categoryPicked = true, autoSource = if (cat.id == NEW_CATEGORY_KEY) CategoryGuess.Source.NEW else null)
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -185,7 +197,20 @@ fun DraftSheet(
             }
         }
 
+        val new = draft.newCategory
+        if (draft.categoryKey == NEW_CATEGORY_KEY && new != null) {
+            AppTextField(
+                value = new.name,
+                onValueChange = { v ->
+                    // Своё название: это уже не понятие из словаря.
+                    onChange { it.copy(newCategory = new.copy(name = v.take(CategoryNames.MAX_LENGTH), conceptId = null), categoryPicked = true) }
+                },
+                label = stringResource(R.string.new_category_name),
+            )
+        }
+
         when (draft.autoSource) {
+            CategoryGuess.Source.NEW -> AutoHint(R.string.auto_new)
             CategoryGuess.Source.HISTORY -> AutoHint(R.string.auto_history)
             CategoryGuess.Source.RULES -> AutoHint(R.string.auto_rules)
             CategoryGuess.Source.LLM -> AutoHint(R.string.auto_llm)

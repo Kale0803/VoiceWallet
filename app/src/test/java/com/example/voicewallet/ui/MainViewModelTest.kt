@@ -31,6 +31,41 @@ class MainViewModelTest {
         Thread.sleep(10)
     }
 
+    private fun custom() = runBlocking { app.container.categoryRepository.observeAll().first() }.filter { !it.isBuiltIn }
+
+    private fun enter(vm: MainViewModel, note: String, accountId: Long = 1) {
+        vm.newManualDraft(TxType.EXPENSE)
+        settle()
+        vm.updateDraft { it.copy(amount = "100", accountId = accountId, note = note) }
+        vm.confirmDraft() // сразу, не дожидаясь подсказки категории
+        settle()
+    }
+
+    @Test
+    fun newCategoryIsCreatedOnceReusedAndDeletable() {
+        val vm = MainViewModel(app)
+        enter(vm, "ветеринар")
+        enter(vm, "ветклиника")
+
+        assertEquals(listOf("k_vet"), custom().map { it.id })
+        assertEquals(listOf("k_vet", "k_vet"), saved().map { it.categoryKey })
+
+        vm.deleteCategory("k_vet", "other_expense")
+        settle()
+        assertEquals(emptyList<String>(), custom().map { it.id })
+        assertEquals(listOf("other_expense", "other_expense"), saved().map { it.categoryKey })
+    }
+
+    @Test
+    fun failedSaveDoesNotLeaveAnEmptyCategory() {
+        val vm = MainViewModel(app)
+        enter(vm, "ветеринар", accountId = 999)
+
+        assertEquals(emptyList<TransactionEntity>(), saved())
+        assertEquals(emptyList<String>(), custom().map { it.id })
+        assertNotNull(vm.draft.value)
+    }
+
     @Test
     fun doubleConfirmSavesOneTransaction() {
         val vm = MainViewModel(app)

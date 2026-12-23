@@ -43,6 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
+import com.example.voicewallet.data.Category
+import androidx.compose.material3.AlertDialog
 import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CategoryRules
@@ -150,6 +152,7 @@ private fun CategoryEditDialog(
     var iconKey by remember { mutableStateOf(category?.iconKey ?: "star") }
     var color by remember { mutableStateOf(category?.colorArgb ?: CATEGORY_COLORS.first()) }
     var error by remember { mutableStateOf<FinanceError?>(null) }
+    var deleting by remember { mutableStateOf(false) }
     val cs = MaterialTheme.colorScheme
     val defaultName = category?.copy(customName = null)?.title()
 
@@ -216,6 +219,12 @@ private fun CategoryEditDialog(
             ) {
                 Text(stringResource(if (category.isHidden) R.string.category_show else R.string.category_hide))
             }
+            if (!category.isBuiltIn) {
+                TextButton(onClick = { deleting = true }) {
+                    Text(stringResource(R.string.category_delete), color = appColors.expense)
+                }
+                if (deleting) DeleteCategoryDialog(vm, category, onCancel = { deleting = false }, onDeleted = onDismiss)
+            }
             if (!canHide) {
                 Text(
                     stringResource(R.string.category_protected),
@@ -225,4 +234,35 @@ private fun CategoryEditDialog(
             }
         }
     }
+}
+
+/** Удаление своей категории: сначала пользователь видит, куда перейдут операции. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeleteCategoryDialog(vm: MainViewModel, category: CategoryEntity, onCancel: () -> Unit, onDeleted: () -> Unit) {
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val transactions by vm.transactions.collectAsStateWithLifecycle()
+    var target by remember { mutableStateOf(Category.defaultFor(category.type).key) }
+    val count = transactions.count { it.categoryKey == category.id }
+
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.category_delete_title, category.title())) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.category_delete_text, count))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.filter { it.type == category.type && it.id != category.id && !it.isHidden }.forEach { c ->
+                        Pill(c.title(), selected = target == c.id, onClick = { target = c.id })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.deleteCategory(category.id, target) { if (it is OpResult.Ok) onDeleted() else onCancel() } }) {
+                Text(stringResource(R.string.delete), color = appColors.expense)
+            }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+    )
 }

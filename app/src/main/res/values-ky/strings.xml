@@ -275,4 +275,9 @@
     <string name="speech_audio">Микрофон катасы. Аны башка колдонмо ээлеп албаганын текшериңиз.</string>
     <string name="speech_network">Сүйлөөнү таануу үчүн байланыш жок. Интернетти текшериңиз же текст менен жазыңыз.</string>
     <string name="speech_busy">Таануу кызматы бош эмес. Бир нече секунддан кийин кайталаңыз.</string>
+    <string name="auto_new">Жаңы категория: сактаганда түзүлөт</string>
+    <string name="new_category_name">Жаңы категориянын аталышы</string>
+    <string name="category_delete">Категорияны өчүрүү</string>
+    <string name="category_delete_title">«%1$s» өчүрүлсүнбү?</string>
+    <string name="category_delete_text">Бул категориядагы операциялар: %1$d. Алар төмөндө тандалганга өтөт, анын бюджети өчүрүлөт.</string>
 </resources>

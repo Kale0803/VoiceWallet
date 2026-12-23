@@ -34,6 +34,9 @@ import com.example.voicewallet.domain.BudgetLevel
 import com.example.voicewallet.domain.BudgetRules
 import com.example.voicewallet.domain.BudgetStatus
 import com.example.voicewallet.domain.CategoryMatcher
+import com.example.voicewallet.domain.CategoryRules
+import com.example.voicewallet.domain.NEW_CATEGORY_KEY
+import com.example.voicewallet.domain.NewCategory
 import com.example.voicewallet.domain.IntentParser
 import com.example.voicewallet.domain.Period
 import com.example.voicewallet.domain.QueryEngine
@@ -95,6 +98,10 @@ data class Draft(
     val timestamp: Long = System.currentTimeMillis(),
     /** Кто выбрал категорию; null — пользователь вручную / редактирование. */
     val autoSource: CategoryGuess.Source? = null,
+    /** Предложенная новая категория; выбрана, когда [categoryKey] = [NEW_CATEGORY_KEY]. */
+    val newCategory: NewCategory? = null,
+    /** Пользователь выбрал категорию сам: подсказки по описанию её больше не меняют. */
+    val categoryPicked: Boolean = false,
 )
 
 data class Summary(val income: Long = 0, val expense: Long = 0) {
@@ -199,6 +206,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setCategoryHidden(id: String, hidden: Boolean, onResult: (OpResult<Unit>) -> Unit = {}) {
         launchSafe { onResult(categoryRepo.setHidden(id, hidden)) }
+    }
+
+    fun deleteCategory(id: String, moveToId: String, onResult: (OpResult<Int>) -> Unit = {}) {
+        launchSafe {
+            val result = categoryRepo.delete(id, moveToId)
+            if (result is OpResult.Ok && _filter.value.categoryKey == id) updateFilter { it.copy(categoryKey = null) }
+            onResult(result)
+        }
     }
 
     // ---- бюджеты и цели ----
@@ -670,6 +685,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     VoiceLang.RU -> "ru"
                 },
                 today = today,
+                categories = categories.value.filter { !it.isHidden && CategoryRules.canHide(it.id) }.map { categoryName(it.id) },
                 accounts = active.map { AiAccount(it.account.id, listOf(accountName(it.account)) + refs.first { r -> r.id == it.account.id }.aliases.take(4)) },
             )
             when {
@@ -703,16 +719,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 val note = intent.note.ifBlank { text }
-                val guess = container.categorizer.categorize(note, intent.type)
+                val choice = container.categorizer.choose(note, intent.type, intent.category)
                 _draft.value = Draft(
                     type = intent.type,
                     amount = intent.amountMinor?.let { Money.plain(it) }.orEmpty(),
                     note = note,
-                    categoryKey = guess.key,
+                    categoryKey = choice.key,
+                    newCategory = choice.new,
                     accountId = accountId,
                     source = source,
                     timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
-                    autoSource = guess.source,
+                    autoSource = choice.source,
                 )
                 if (accountId != 0L) say(str(R.string.ans_draft_ready), source)
             }
@@ -851,13 +868,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun updateDraft(transform: (Draft) -> Draft) {
-        _draft.value = _draft.value?.let(transform)
+        val old = _draft.value ?: return
+        val new = transform(old)
+        _draft.value = new
+        if (new.id == 0L && !new.categoryPicked && (new.note != old.note || new.type != old.type)) suggestCategory(new)
+    }
+
+    private var suggestJob: Job? = null
+
+    /** Подбирает категорию по описанию, пока пользователь не выбрал её сам. */
+    private fun suggestCategory(d: Draft) {
+        suggestJob?.cancel()
+        suggestJob = launchSafe {
+            val choice = if (d.note.isBlank()) null else container.categorizer.choose(d.note, d.type)
+            val current = _draft.value ?: return@launchSafe
+            if (current.id != 0L || current.categoryPicked || current.note != d.note || current.type != d.type) return@launchSafe
+            _draft.value = current.copy(
+                categoryKey = choice?.key ?: Category.defaultFor(d.type).key,
+                newCategory = choice?.new,
+                autoSource = choice?.source,
+            )
+        }
     }
 
     fun setDraftType(type: TxType) = updateDraft {
-        it.copy(
+        if (it.type == type) it
+        else it.copy(
             type = type,
             categoryKey = if (categoryType(it.categoryKey) == type) it.categoryKey else Category.defaultFor(type).key,
+            newCategory = null,
+            categoryPicked = false,
+            autoSource = null,
         )
     }
 
@@ -934,20 +975,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val accountId = d.accountId.takeIf { it != 0L } ?: return
         var warning: UiEvent.BudgetWarning? = null
         commit({
-            // Не посчиталось предупреждение — это не повод не сохранить операцию.
-            warning = runCatching { budgetWarningFor(d, minor) }.getOrNull()
-            repo.save(
-                TransactionEntity(
-                    id = d.id,
-                    type = d.type,
-                    amountMinor = minor,
-                    categoryKey = d.categoryKey,
-                    note = FinanceRules.normalizeNote(d.note),
-                    timestamp = d.timestamp,
-                    accountId = accountId,
-                    source = d.source,
+            // Описание только что изменили: дожидаемся подсказки категории, чтобы сохранить то, что на экране.
+            suggestJob?.join()
+            val chosen = _draft.value ?: d
+            val new = chosen.newCategory?.takeIf { chosen.categoryKey == NEW_CATEGORY_KEY && it.name.isNotBlank() }
+            suspend fun save(categoryKey: String) {
+                val final = d.copy(categoryKey = categoryKey)
+                // Не посчиталось предупреждение — это не повод не сохранить операцию.
+                warning = runCatching { budgetWarningFor(final, minor) }.getOrNull()
+                repo.save(
+                    TransactionEntity(
+                        id = d.id,
+                        type = d.type,
+                        amountMinor = minor,
+                        categoryKey = categoryKey,
+                        note = FinanceRules.normalizeNote(d.note),
+                        timestamp = d.timestamp,
+                        accountId = accountId,
+                        source = d.source,
+                    )
                 )
-            )
+            }
+            if (new != null) {
+                categoryRepo.saveWithCategory(new, container.categoryName) { save(it) }
+            } else {
+                save(chosen.categoryKey.takeIf { it != NEW_CATEGORY_KEY } ?: Category.defaultFor(d.type).key)
+            }
             OpResult.Ok(Unit)
         }) {
             _draft.value = null

@@ -34,6 +34,7 @@ data class AiIntentDto(
     val monthA: String? = null,
     val monthB: String? = null,
     val reply: String? = null,
+    val category: String? = null,
 )
 
 /**
@@ -64,6 +65,7 @@ object AiIntentMapper {
                     note = dto.note.orEmpty().trim().take(120),
                     daysAgo = (dto.daysAgo ?: 0).coerceIn(0, 365),
                     account = acc(dto.accountId),
+                    category = dto.category?.trim()?.take(40)?.ifBlank { null },
                 )
             }
             "transfer" -> {
@@ -99,7 +101,13 @@ interface IntentSource {
     /** Причина последней неудачи (для показа пользователю), null если её нет или источник её не сообщает. */
     val lastError: String? get() = null
 
-    suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent?
+    suspend fun interpret(
+        text: String,
+        lang: String,
+        today: LocalDate,
+        accounts: List<AiAccount>,
+        categories: List<String> = emptyList(),
+    ): VoiceIntent?
 }
 
 /**
@@ -114,7 +122,13 @@ class ProxyAssistant internal constructor(
 ) : IntentSource {
 
     /** null — ответа нет (нет сети, таймаут, не 2xx, битый ответ). Это не то же самое, что [VoiceIntent.Unknown] («ИИ не понял»). */
-    override suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent? {
+    override suspend fun interpret(
+        text: String,
+        lang: String,
+        today: LocalDate,
+        accounts: List<AiAccount>,
+        categories: List<String>,
+    ): VoiceIntent? {
         if (!isOnline() || accounts.isEmpty()) return null
         return withTimeoutOrNull(totalTimeoutMs) { request(text, lang, today, accounts) }
     }

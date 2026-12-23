@@ -26,11 +26,17 @@ class GeminiAssistant(
         private set
 
     /** null — ответа нет (нет сети, таймаут, отказ сервиса, битый ответ). Это не то же самое, что [VoiceIntent.Unknown]. */
-    override suspend fun interpret(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): VoiceIntent? {
+    override suspend fun interpret(
+        text: String,
+        lang: String,
+        today: LocalDate,
+        accounts: List<AiAccount>,
+        categories: List<String>,
+    ): VoiceIntent? {
         lastError = null
         if (!isOnline()) { lastError = "нет сети"; return null }
         if (accounts.isEmpty()) return null
-        val prompt = buildPrompt(text.trim().take(MAX_TEXT), lang, today, accounts.take(20))
+        val prompt = buildPrompt(text.trim().take(MAX_TEXT), lang, today, accounts.take(20), categories.take(60))
         val answer = try {
             withTimeoutOrNull(totalTimeoutMs) { generate(prompt) }
         } catch (e: CancellationException) {
@@ -63,7 +69,13 @@ class GeminiAssistant(
         )
         internal val PERIODS = listOf("TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "LAST_MONTH", "THIS_YEAR", "ALL")
 
-        internal fun buildPrompt(text: String, lang: String, today: LocalDate, accounts: List<AiAccount>): String {
+        internal fun buildPrompt(
+            text: String,
+            lang: String,
+            today: LocalDate,
+            accounts: List<AiAccount>,
+            categories: List<String> = emptyList(),
+        ): String {
             val accountLines = accounts.joinToString("\n") { a -> "  ${a.id}: ${a.names.take(8).joinToString(" / ") { it.take(40) }}" }
             return listOf(
                 "You are the intent parser of a personal finance app. Convert the user message (Russian, Kyrgyz or English) into ONE JSON object.",
@@ -76,7 +88,9 @@ class GeminiAssistant(
                 " \"days_ago\": integer>=0 (0=today, 1=yesterday), \"account_id\": id|null,",
                 " \"from_account_id\": id|null, \"to_account_id\": id|null (transfer),",
                 " \"period\": ${PERIODS.joinToString("|")} (query_spent, query_top_expenses, query_income), \"category_text\": string|null,",
-                " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months), \"reply\": string (reply)}",
+                " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months), \"reply\": string (reply), \"category\": string (add_transaction)}",
+                "category: a short general noun in the interface language. Reuse one of the existing categories whenever it fits, else name a new one",
+                "(never a brand, a person or a sentence). Existing categories: ${categories.joinToString(", ") { it.take(40) }}",
                 "Understand casual speech, slang and speech-recognition typos, and pick a data action whenever one fits.",
                 "Slang: косарь = 1000, сотка = 100, полтинник = 50, полторы тысячи = 1500. Kyrgyz: миң = thousand, жүз = hundred,",
                 "котор = transfer, -дан/-тан marks the source account, -га/-ка the target; сарптадым/короттум = spent, айлык/маяна = salary.",
@@ -113,6 +127,7 @@ class GeminiAssistant(
                 monthA = s("month_a"),
                 monthB = s("month_b"),
                 reply = s("reply"),
+                category = s("category"),
             )
         }
     }

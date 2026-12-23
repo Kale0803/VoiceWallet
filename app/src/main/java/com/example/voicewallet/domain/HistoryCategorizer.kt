@@ -78,7 +78,7 @@ class HistoryCategorizer(
     private val categories: suspend () -> List<CategoryEntity>,
 ) : Categorizer {
     override suspend fun categorize(text: String, type: TxType): CategoryGuess? {
-        val usable = categories().filter { it.type == type && !it.isHidden }.map { it.id }.toSet()
+        val usable = categories().filter { it.type == type && !it.isHidden && CategoryRules.canHide(it.id) }.map { it.id }.toSet()
         val key = HistoryLearner.guess(text, type, history()) { it in usable } ?: return null
         return CategoryGuess(key, CategoryGuess.Source.HISTORY)
     }

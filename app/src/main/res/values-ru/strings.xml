@@ -285,4 +285,9 @@
     <string name="speech_audio">Ошибка микрофона. Проверьте, не занят ли он другим приложением.</string>
     <string name="speech_network">Нет связи для распознавания речи. Проверьте интернет или напишите фразу текстом.</string>
     <string name="speech_busy">Служба распознавания занята. Повторите через несколько секунд.</string>
+    <string name="auto_new">Новая категория: создастся при сохранении</string>
+    <string name="new_category_name">Название новой категории</string>
+    <string name="category_delete">Удалить категорию</string>
+    <string name="category_delete_title">Удалить «%1$s»?</string>
+    <string name="category_delete_text">Операций в этой категории: %1$d. Они перейдут в выбранную ниже, бюджет этой категории будет удалён.</string>
 </resources>

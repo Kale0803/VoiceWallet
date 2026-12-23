@@ -16,6 +16,8 @@ sealed interface VoiceIntent {
         val note: String,
         val daysAgo: Int,
         val account: AccountMatch,
+        /** Название категории от ИИ (существующей или новой); локальный разбор его не даёт. */
+        val category: String? = null,
     ) : VoiceIntent
 
     data class Transfer(val amountMinor: Long?, val from: AccountMatch, val to: AccountMatch) : VoiceIntent

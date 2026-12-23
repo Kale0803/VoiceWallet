@@ -285,4 +285,9 @@
     <string name="speech_audio">Microphone error. Check that no other app is using it.</string>
     <string name="speech_network">Speech recognition has no connection. Check the internet or type the phrase.</string>
     <string name="speech_busy">The speech service is busy. Try again in a few seconds.</string>
+    <string name="auto_new">New category: it will be created when you save</string>
+    <string name="new_category_name">New category name</string>
+    <string name="category_delete">Delete category</string>
+    <string name="category_delete_title">Delete “%1$s”?</string>
+    <string name="category_delete_text">Operations in this category: %1$d. They will move to the category below, and its budget will be removed.</string>
 </resources>

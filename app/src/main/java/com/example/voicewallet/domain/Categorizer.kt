@@ -10,7 +10,7 @@ data class CategoryGuess(val key: String, val source: Source) {
     /** Встроенная категория или null, если это своя. */
     val category: Category? get() = Category.fromKeyOrNull(key)
 
-    enum class Source { HISTORY, RULES, LLM, DEFAULT }
+    enum class Source { HISTORY, RULES, LLM, DEFAULT, NEW }
 }
 
 interface Categorizer {

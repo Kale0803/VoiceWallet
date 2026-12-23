@@ -22,4 +22,19 @@ interface CategoryDao {
 
     @Update
     suspend fun update(category: CategoryEntity)
+
+    @Query("SELECT * FROM categories ORDER BY type, sortOrder, id")
+    suspend fun all(): List<CategoryEntity>
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryKey = :id")
+    suspend fun operationCount(id: String): Int
+
+    @Query("UPDATE transactions SET categoryKey = :toId WHERE categoryKey = :fromId")
+    suspend fun moveOperations(fromId: String, toId: String)
+
+    @Query("DELETE FROM budgets WHERE categoryId = :id")
+    suspend fun deleteBudget(id: String)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun delete(id: String)
 }

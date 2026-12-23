@@ -20,6 +20,10 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.LocalLaundryService
+import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
@@ -68,6 +72,10 @@ val CATEGORY_ICONS: Map<String, ImageVector> = linkedMapOf(
     "kids" to Icons.Rounded.ChildCare,
     "repair" to Icons.Rounded.Build,
     "star" to Icons.Rounded.Star,
+    "phone" to Icons.Rounded.PhoneAndroid,
+    "scissors" to Icons.Rounded.ContentCut,
+    "laundry" to Icons.Rounded.LocalLaundryService,
+    "florist" to Icons.Rounded.LocalFlorist,
 )
 
 /** Палитра для выбора цвета категории (ARGB). */

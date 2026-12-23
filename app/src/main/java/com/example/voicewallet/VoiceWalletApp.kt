@@ -9,6 +9,8 @@ import com.example.voicewallet.data.AppDatabase
 import com.example.voicewallet.data.AppSettings
 import com.example.voicewallet.data.BackupRepository
 import com.example.voicewallet.data.BudgetRepository
+import com.example.voicewallet.data.Category
+import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.NetworkStatus
@@ -20,6 +22,7 @@ import com.example.voicewallet.domain.FirebaseGemini
 import com.example.voicewallet.domain.ProxyAssistant
 import com.example.voicewallet.domain.ProxyCategorizer
 import com.example.voicewallet.domain.RuleCategorizer
+import com.example.voicewallet.domain.SmartCategorizer
 
 /** Простой ручной DI-контейнер. При росте проекта можно заменить на Hilt. */
 class AppContainer(context: Context) {
@@ -42,13 +45,23 @@ class AppContainer(context: Context) {
         ProxyAssistant.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() }
             ?: FirebaseGemini.createOrNull(context) { network.isOnline() }
 
-    val categorizer = HybridCategorizer(
+    /** Название категории на языке приложения. */
+    val categoryName: (CategoryEntity) -> String = { c ->
+        c.customName ?: Category.fromKeyOrNull(c.id)?.let { context.getString(it.label) } ?: c.id
+    }
+
+    val categorizer = SmartCategorizer(
         history = HistoryCategorizer(
             history = { repository.observeAll().first() },
             categories = { categoryRepository.observeAll().first() },
         ),
-        rules = RuleCategorizer(),
-        llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() },
+        rules = HybridCategorizer(
+            rules = RuleCategorizer(),
+            llm = ProxyCategorizer.createOrNull(BuildConfig.AI_PROXY_URL, BuildConfig.AI_APP_TOKEN) { network.isOnline() },
+        ),
+        categories = { categoryRepository.observeAll().first() },
+        displayName = categoryName,
+        language = { context.resources.configuration.locales[0].language },
     )
 }
 
