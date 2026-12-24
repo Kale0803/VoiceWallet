@@ -33,8 +33,8 @@ android {
         applicationId = "com.example.voicewallet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "1.0.0"
 
         // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
         // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
@@ -56,6 +56,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            // Личное приложение: тот же ключ, что и раньше, чтобы обновление ставилось поверх без потери данных.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

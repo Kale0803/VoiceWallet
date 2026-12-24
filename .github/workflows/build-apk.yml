@@ -28,6 +28,12 @@ jobs:
       - name: Proxy server tests
         run: cd server && npm test
 
+      # Robolectric качает образы Android с Maven Central, а тот иногда отвечает 429.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
@@ -51,24 +57,79 @@ jobs:
           git add -A; git commit -qm "screenshots for ${{ github.sha }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug --no-daemon
+      - name: Build release APK
+        run: gradle :app:assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VoiceWallet-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: VoiceWallet-apk
+          path: app/build/outputs/apk/release/*.apk
 
+      # Схемы Room и R8-mapping: по ним проверяются миграции и читаются отчёты о сбоях.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas-and-mapping
+          path: |
+            app/schemas
+            app/build/outputs/mapping/release/mapping.txt
+
+  # Настоящий Android: обновление поверх прошлой сборки, сохранение операций, помощник, экраны, случайные нажатия.
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: VoiceWallet-apk
+          path: new
+      - name: Download the previous build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download preview -R "${{ github.repository }}" -D old -p '*.apk'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: python3 ci/smoke.py old/*.apk new/*.apk smoke
+      - name: Publish the emulator report
+        if: always() && github.event_name == 'push' && hashFiles('smoke/report.txt') != ''
+        run: |
+          d=$(mktemp -d)
+          cp smoke/* "$d"/
+          echo "commit ${{ github.sha }}" > "$d/COMMIT.txt"
+          cd "$d"
+          git init -q -b ci-smoke
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A; git commit -qm "smoke report for ${{ github.sha }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-smoke
+
+  publish:
+    needs: smoke
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: VoiceWallet-apk
+          path: apk
       - name: Publish APK as a release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk VoiceWallet.apk
+          cp apk/*.apk VoiceWallet.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest VoiceWallet.apk \
             --title "Latest build" \
-            --notes "Debug APK, built from commit ${{ github.sha }}" \
+            --notes "Release APK, built from commit ${{ github.sha }}" \
             --target ${{ github.sha }}
 
       - name: Publish preview APK from the feature branch
@@ -76,10 +137,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk VoiceWallet-preview.apk
+          cp apk/*.apk VoiceWallet-preview.apk
           gh release delete preview --yes --cleanup-tag || true
           gh release create preview VoiceWallet-preview.apk \
             --prerelease \
             --title "Preview build (feature/voicewallet-modernization)" \
-            --notes "Debug APK from the feature branch, commit ${{ github.sha }}. Does not replace the 'latest' release from main." \
+            --notes "Release APK from the feature branch, commit ${{ github.sha }}. Does not replace the 'latest' release from main." \
             --target ${{ github.sha }}

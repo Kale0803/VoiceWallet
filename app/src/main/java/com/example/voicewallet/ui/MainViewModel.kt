@@ -59,14 +59,16 @@ import com.example.voicewallet.voice.VoiceRecognizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -174,10 +176,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 expense = month.filter { it.type == TxType.EXPENSE }.sumOf { it.amountMinor },
             )
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Summary())
 
     /** true, когда база прочитана: до этого экраны показывают заглушки, а не «пусто». */
-    val ready: StateFlow<Boolean> = combine(repo.observeAll(), accountRepo.observeBalances()) { _, _ -> true }
+    val ready: StateFlow<Boolean> = flow {
+        // Один раз: дальше за изменениями следят потоки экранов, повторно перечитывать базу ради флага незачем.
+        repo.observeAll().first()
+        accountRepo.observeBalances().first()
+        emit(true)
+    }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     // ---- категории ----
@@ -241,7 +249,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Бюджеты с расходом за текущий месяц; самые «горячие» первыми. */
     val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions) { list, txs ->
         budgetItemsOf(list, txs)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private fun budgetItemsOf(list: List<BudgetEntity>, txs: List<TransactionEntity>): List<BudgetItem> {
         val month = YearMonth.now()
@@ -294,7 +302,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             Analytics.compute(txs, adjustments, account, pf, pt, zone)
         }
         AnalyticsUi(current, previous)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUi())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUi())
 
     // ---- поиск и фильтры истории ----
 
@@ -306,7 +314,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val filteredTransactions: StateFlow<List<TransactionEntity>> =
         combine(transactions, _filter, categories) { list, f, _ -> f.apply(list, ::categoryName) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            .flowOn(Dispatchers.Default)
+            // Eagerly: при открытии истории список уже готов и не мигает «ничего не найдено».
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun updateFilter(transform: (TxFilter) -> TxFilter) {
         _filter.value = transform(_filter.value)
@@ -337,6 +347,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 active.map { it.account.id }.toSet(),
             )
         }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     fun createAccount(name: String, type: AccountType, initialBalanceMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
@@ -367,7 +378,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val stats: StateFlow<MonthStats> =
         combine(transactions, _statsMonth, _statsType) { txs, month, type ->
             StatsCalculator.forMonth(txs, type, month)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthStats())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthStats())
 
     fun shiftStatsMonth(delta: Int) {
         val next = _statsMonth.value.plusMonths(delta.toLong())
@@ -394,8 +405,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
     val lang: StateFlow<VoiceLang> = _lang.asStateFlow()
 
-    private val _events = MutableSharedFlow<UiEvent>(extraBufferCapacity = 4)
-    val events: SharedFlow<UiEvent> = _events.asSharedFlow()
+    // Канал, а не SharedFlow: если экран в этот момент пересоздаётся (поворот, смена языка),
+    // «сохранено» дождётся нового подписчика и помощник всё равно закроется.
+    private val _events = Channel<UiEvent>(Channel.BUFFERED)
+    val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     init {
         launchSafe {
@@ -492,7 +505,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _events.emit(UiEvent.Failure)
+                _events.send(UiEvent.Failure)
             }
         }
 
@@ -503,7 +516,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val restorePrompt: StateFlow<RestorePrompt?> = _restorePrompt.asStateFlow()
 
     private fun notice(resId: Int, vararg args: Any) {
-        viewModelScope.launch { _events.emit(UiEvent.Notice(str(resId, *args))) }
+        viewModelScope.launch { _events.send(UiEvent.Notice(str(resId, *args))) }
     }
 
     private fun writeTo(uri: Uri, bytes: ByteArray) {
@@ -985,7 +998,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 speaker.stop()
                 addChat(fromUser = false, text = str(R.string.ans_saved))
                 onSaved()
-                _events.emit(UiEvent.Saved)
+                _events.send(UiEvent.Saved)
             } else {
                 _saveState.value = SaveState(error = str(saveError((result as? OpResult.Err)?.error)))
             }
@@ -1047,7 +1060,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             OpResult.Ok(Unit)
         }) {
             _draft.value = null
-            warning?.let { viewModelScope.launch { _events.emit(it) } }
+            warning?.let { viewModelScope.launch { _events.send(it) } }
         }
     }
 
@@ -1080,7 +1093,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(tx: TransactionEntity) {
         launchSafe {
             repo.delete(tx)
-            _events.emit(UiEvent.Deleted(tx))
+            _events.send(UiEvent.Deleted(tx))
         }
     }
 

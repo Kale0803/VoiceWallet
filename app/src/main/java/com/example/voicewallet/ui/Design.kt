@@ -65,7 +65,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -397,8 +396,8 @@ fun EmptyBlock(
 @Composable
 fun SkeletonBlock(modifier: Modifier, shape: Shape = RoundedCornerShape(12.dp)) {
     val transition = rememberInfiniteTransition(label = "skeleton")
-    val alpha by transition.animateFloat(0.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha")
-    Box(modifier.alpha(alpha).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+    val alpha = transition.animateFloat(0.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "alpha")
+    Box(modifier.graphicsLayer { this.alpha = alpha.value }.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
 }
 
 /** Заглушка списка, пока база ещё не прочитана. */

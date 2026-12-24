@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.TextField
@@ -57,9 +58,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -287,7 +286,7 @@ private fun Bubble(m: ChatMessage) {
 private fun LiveBubble(text: String, fromUser: Boolean = true) {
     val cs = MaterialTheme.colorScheme
     val transition = rememberInfiniteTransition(label = "live")
-    val a by transition.animateFloat(0.4f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "a")
+    val a = transition.animateFloat(0.4f, 1f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "a")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (fromUser) Arrangement.End else Arrangement.Start) {
         Text(
             text,
@@ -295,7 +294,7 @@ private fun LiveBubble(text: String, fromUser: Boolean = true) {
             color = cs.onSurfaceVariant,
             modifier = Modifier
                 .widthIn(max = 320.dp)
-                .alpha(a)
+                .graphicsLayer { alpha = a.value }
                 .appCard(RoundedCornerShape(20.dp))
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
@@ -307,7 +306,7 @@ private fun LiveBubble(text: String, fromUser: Boolean = true) {
 internal fun AssistantOrb(active: Boolean, size: androidx.compose.ui.unit.Dp) {
     val cs = MaterialTheme.colorScheme
     val transition = rememberInfiniteTransition(label = "orb")
-    val pulse by transition.animateFloat(
+    val pulse = transition.animateFloat(
         1f, if (active) 1.35f else 1.08f,
         infiniteRepeatable(tween(if (active) 900 else 2200, easing = LinearEasing), RepeatMode.Reverse),
         label = "pulse",
@@ -316,8 +315,7 @@ internal fun AssistantOrb(active: Boolean, size: androidx.compose.ui.unit.Dp) {
         Box(
             Modifier
                 .size(size)
-                .scale(pulse)
-                .alpha(0.35f)
+                .graphicsLayer { scaleX = pulse.value; scaleY = pulse.value; alpha = 0.35f }
                 .clip(CircleShape)
                 .background(Brush.radialGradient(listOf(cs.primary, androidx.compose.ui.graphics.Color.Transparent))),
         )

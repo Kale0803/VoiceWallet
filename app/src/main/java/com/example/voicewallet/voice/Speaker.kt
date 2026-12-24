@@ -11,14 +11,21 @@ import java.util.Locale
 class Speaker(context: Context) {
     private var ready = false
     private var pending: Pair<String, Locale>? = null
-    private var tts: TextToSpeech? = TextToSpeech(context.applicationContext) { status ->
+    private val appContext = context.applicationContext
+
+    /** Создаётся при первой озвучке: подключение к службе речи на старте приложения не нужно. */
+    private var tts: TextToSpeech? = null
+
+    private fun create() = TextToSpeech(appContext) { status ->
         ready = status == TextToSpeech.SUCCESS
         if (ready) pending?.let { (text, locale) -> speakNow(text, locale) }
         pending = null
     }
 
     fun speak(text: String, locale: Locale) {
-        if (ready) speakNow(text, locale) else pending = text to locale
+        if (ready) return speakNow(text, locale)
+        pending = text to locale
+        if (tts == null) tts = create()
     }
 
     private fun speakNow(text: String, locale: Locale) {

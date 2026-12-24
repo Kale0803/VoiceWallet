@@ -2,6 +2,7 @@ package com.example.voicewallet.ui
 
 import androidx.activity.compose.BackHandler
 import android.Manifest
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
@@ -84,9 +85,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -538,13 +537,13 @@ private fun VoicePanel(partial: String?, processing: Boolean, onStop: () -> Unit
 private fun PulsingMic(active: Boolean) {
     val primary = MaterialTheme.colorScheme.primary
     val transition = rememberInfiniteTransition(label = "pulse")
-    val scale by transition.animateFloat(
+    val scale = transition.animateFloat(
         initialValue = 1f,
         targetValue = 1.6f,
         animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
         label = "pulseScale",
     )
-    val alpha by transition.animateFloat(
+    val alpha = transition.animateFloat(
         initialValue = 0.35f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Restart),
@@ -556,8 +555,7 @@ private fun PulsingMic(active: Boolean) {
             Box(
                 Modifier
                     .size(44.dp)
-                    .scale(scale)
-                    .alpha(alpha)
+                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value; this.alpha = alpha.value }
                     .background(primary, CircleShape),
             )
         }

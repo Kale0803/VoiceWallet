@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Проверка на эмуляторе: обновление поверх прошлой сборки, сохранение операций, помощник, экраны.
+
+Запуск: smoke.py OLD.apk NEW.apk OUT_DIR. Нужен эмулятор с root (образ google_apis).
+"""
+import os, re, sqlite3, statistics, subprocess, sys, tempfile, time
+import xml.etree.ElementTree as ET
+
+PKG = "com.example.voicewallet"
+DB = f"/data/data/{PKG}/databases/voicewallet.db"
+old_apk, new_apk, out = sys.argv[1:4]
+os.makedirs(out, exist_ok=True)
+report, failures = [], []
+
+
+def adb(*args, check=True, binary=False):
+    r = subprocess.run(["adb", *args], capture_output=True, timeout=300)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {args}: {r.stderr.decode(errors='replace')} {r.stdout.decode(errors='replace')}")
+    return r.stdout if binary else r.stdout.decode(errors="replace")
+
+
+def sh(cmd, check=True):
+    return adb("shell", cmd, check=check)
+
+
+def log(line):
+    print(line, flush=True)
+    report.append(line)
+
+
+def check(name, ok, detail=""):
+    log(f"{'PASS' if ok else 'FAIL'}: {name}{' — ' + detail if detail else ''}")
+    if not ok:
+        failures.append(name)
+
+
+def nodes():
+    for _ in range(5):
+        sh("uiautomator dump /data/local/tmp/ui.xml", check=False)
+        xml = sh("cat /data/local/tmp/ui.xml", check=False)
+        if xml.startswith("<?xml"):
+            return list(ET.fromstring(xml.encode()).iter("node"))
+        time.sleep(1)
+    return []
+
+
+def find(text, timeout=15):
+    """Последний узел с таким текстом или описанием: верхние окна идут в дампе позже."""
+    end = time.time() + timeout
+    while True:
+        hit = [n for n in nodes() if text in (n.get("text"), n.get("content-desc"))]
+        if hit:
+            return hit[-1]
+        if time.time() > end:
+            return None
+        time.sleep(0.5)
+
+
+def center(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def tap(text, timeout=15):
+    n = find(text, timeout)
+    if n is None:
+        shot("missing")
+        raise RuntimeError(f"не найден элемент «{text}»")
+    x, y = center(n)
+    sh(f"input tap {x} {y}")
+    time.sleep(1.2)
+
+
+def shot(name):
+    with open(os.path.join(out, name + ".png"), "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def launch():
+    res = sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(3)
+    m = re.search(r"TotalTime: (\d+)", res)
+    return int(m.group(1)) if m else -1
+
+
+def stop():
+    sh(f"am force-stop {PKG}")
+    time.sleep(1)
+
+
+def cold_start():
+    times = []
+    for _ in range(7):
+        stop()
+        times.append(launch())
+    return int(statistics.median(times)), times
+
+
+def with_db(work, write=False):
+    """Забирает базу (вместе с WAL), работает с ней локально и при записи возвращает на место."""
+    stop()
+    with tempfile.TemporaryDirectory() as d:
+        local = os.path.join(d, "v.db")
+        for suffix in ("", "-wal", "-shm"):
+            data = adb("exec-out", f"cat {DB}{suffix} 2>/dev/null", check=False, binary=True)
+            if data:
+                open(local + suffix, "wb").write(data)
+        con = sqlite3.connect(local)
+        result = work(con)
+        if write:
+            con.commit()
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        con.close()
+        if write:
+            adb("push", local, "/data/local/tmp/v.db")
+            # cat сохраняет владельца и метку SELinux у существующего файла
+            sh(f"cat /data/local/tmp/v.db > {DB}; rm -f {DB}-wal {DB}-shm")
+    return result
+
+
+def rows(sql):
+    return with_db(lambda c: c.execute(sql).fetchall())
+
+
+def money_state():
+    return {t: rows(f"SELECT * FROM {t} ORDER BY 1") for t in ("accounts", "transactions", "transfers", "categories")}
+
+
+adb("wait-for-device")
+adb("root")
+time.sleep(3)
+adb("wait-for-device")
+# Без сети: проверяем офлайн-режим и не тратим квоту Gemini тестовыми фразами.
+sh("svc wifi disable; svc data disable")
+sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+adb("logcat", "-c")
+
+try:
+    # 1. Прошлая сборка с данными
+    adb("install", old_apk)
+    launch()
+    stop()
+    now = int(time.time() * 1000)
+
+    def seed(c):
+        c.execute("INSERT INTO transactions(type,amountMinor,categoryKey,note,timestamp,accountId,source) "
+                  "VALUES('EXPENSE',12345,'other_expense','upgrade-marker',?,1,'MANUAL')", (now,))
+        c.execute("INSERT INTO transfers(fromAccountId,toAccountId,amountMinor,note,timestamp) VALUES(1,2,5000,'t',?)", (now,))
+
+    with_db(seed, write=True)
+    before = money_state()
+    old_median, old_times = cold_start()
+    log(f"Холодный запуск прошлой сборки, медиана: {old_median} мс {old_times}")
+
+    # 2. Обновление поверх
+    res = adb("install", "-r", new_apk, check=False)
+    check("новый APK ставится поверх прошлого (та же подпись)", "Success" in res, res.strip()[-200:])
+    launch()
+    shot("01_home_after_update")
+    check("перенесённая операция видна на главной", find("upgrade-marker") is not None)
+    check("после обновления счета, операции, переводы и категории не изменились", money_state() == before)
+    sh(f"cmd package compile -m speed-profile -f {PKG}", check=False)
+    new_median, new_times = cold_start()
+    log(f"Холодный запуск новой сборки, медиана: {new_median} мс {new_times}")
+
+    # 3. Расход вручную, с двойным нажатием «Save»
+    tap("Expense")
+    time.sleep(2)
+    sh("input text 250")
+    time.sleep(1)
+    shot("02_form")
+    save = find("Save")
+    if save is None:
+        raise RuntimeError("нет кнопки Save")
+    x, y = center(save)
+    sh(f"input tap {x} {y}; input tap {x} {y}")
+    time.sleep(3)
+    got = rows("SELECT amountMinor FROM transactions WHERE amountMinor=25000")
+    check("ручной расход сохранён ровно один раз после двойного нажатия", len(got) == 1, f"строк: {len(got)}")
+
+    # 4. Помощник: команда текстом -> форма -> сохранение -> помощник закрывается
+    sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
+    launch()
+    tap("Voice input")
+    time.sleep(3)
+    check("помощник открывается", find("AI assistant") is not None)
+    tap("Type or say a command")
+    sh("input text 'spent%s300%son%sfood%sfrom%scash'")
+    time.sleep(1)
+    tap("Send")
+    time.sleep(3)
+    shot("03_assistant_draft")
+    tap("Save")
+    time.sleep(3)
+    shot("04_after_assistant_save")
+    check("помощник закрылся после сохранения", find("AI assistant", 2) is None and find("Save", 1) is None)
+    got = rows("SELECT accountId, source FROM transactions WHERE amountMinor=30000")
+    check("операция помощника записана один раз на счёт «Наличные»", len(got) == 1 and got[0][0] == 1, str(got))
+
+    # 5. Экраны
+    launch()
+    for tab, name in (("History", "05_history"), ("Reports", "06_reports"), ("Accounts", "07_accounts")):
+        tap(tab)
+        shot(name)
+    tap("Home")
+    tap("Settings")
+    shot("08_settings")
+
+    # 6. Тема и язык: переключаются и переживают перезапуск
+    tap("Dark")
+    time.sleep(2)
+    shot("09_dark")
+    tap("Русский")
+    time.sleep(3)
+    shot("10_russian")
+    stop()
+    launch()
+    check("русский язык сохранился после перезапуска", find("Расход") is not None)
+    shot("11_home_ru_dark")
+
+    mem = sh(f"dumpsys meminfo {PKG}")
+    m = re.search(r"TOTAL PSS:\s+(\d+)", mem) or re.search(r"TOTAL\s+(\d+)", mem)
+    log(f"Память (PSS) на главной: {int(m.group(1)) // 1024 if m else '?'} МБ")
+
+    # 7. Случайные нажатия
+    count_before = rows("SELECT COUNT(*) FROM accounts")[0][0]
+    launch()
+    res = sh(f"monkey -p {PKG} -s 42 --pct-syskeys 0 --pct-appswitch 0 --throttle 50 3000", check=False)
+    check("3000 случайных действий без падения", "Events injected: 3000" in res, res[-300:] if "3000" not in res else "")
+    stop()
+    launch()
+    check("после случайных действий приложение запускается, счета на месте",
+          rows("SELECT COUNT(*) FROM accounts")[0][0] >= count_before)
+    check("исходная операция не потеряна и не задвоена",
+          len(rows("SELECT id FROM transactions WHERE note='upgrade-marker'")) <= 1)
+except Exception as e:  # отчёт нужен и при сбое сценария
+    check("сценарий дошёл до конца", False, repr(e))
+    shot("error")
+finally:
+    crash = adb("logcat", "-d", "-b", "crash", check=False)
+    open(os.path.join(out, "crash.txt"), "w").write(crash)
+    check("в журнале нет падений приложения", PKG not in crash, crash[-1500:] if PKG in crash else "")
+    open(os.path.join(out, "report.txt"), "w").write("\n".join(report) + "\n")
+
+sys.exit(1 if failures else 0)

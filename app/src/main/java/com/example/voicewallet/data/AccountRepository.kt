@@ -6,8 +6,10 @@ import com.example.voicewallet.domain.FinanceError
 import com.example.voicewallet.domain.FinanceRules
 import com.example.voicewallet.domain.LedgerEntry
 import com.example.voicewallet.domain.OpResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Все операции со счетами. Любое изменение денег выполняется в одной транзакции Room:
@@ -35,7 +37,7 @@ class AccountRepository(private val db: AppDatabase) {
             contributions.map { it.toLedgerEntry() }
         val balances = BalanceCalculator.balances(accs.associate { it.id to it.initialBalanceMinor }, entries)
         accs.map { AccountBalance(it, balances[it.id] ?: it.initialBalanceMinor) }
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** Журнал изменения баланса одного счёта, новые записи первыми. */
     fun observeHistory(accountId: Long): Flow<List<LedgerEntry>> = combine(
@@ -50,7 +52,7 @@ class AccountRepository(private val db: AppDatabase) {
             contributions.map { it.toLedgerEntry() })
             .filter { it.accountId == accountId }
             .sortedWith(compareByDescending<LedgerEntry> { it.timestamp }.thenByDescending { it.refId })
-    }
+    }.flowOn(Dispatchers.Default)
 
     fun observeAdjustments(): Flow<List<BalanceAdjustmentEntity>> = ledger.observeAdjustments()
 
