@@ -1,7 +1,5 @@
 package com.example.voicewallet.ui
 
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.onRoot
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -129,8 +127,8 @@ open class ScreenshotTest {
         } catch (e: Throwable) {
             // Что было на экране в момент отказа: без этого причину по журналу не понять.
             shot("fail-wait")
-            println("ЭКРАН: " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 12).take(6000))
-            throw e
+            val saved = runBlocking { app.container.repository.observeAll().first().size }
+            throw AssertionError("Операций в базе: $saved, на экране они не появились", e)
         }
     }
 

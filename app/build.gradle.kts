@@ -110,5 +110,7 @@ dependencies {
 
 // Полный текст падения теста прямо в логе CI.
 tasks.withType<Test>().configureEach {
+    // Каждый класс в своём процессе: тесты экранов не должны зависеть от того, что осталось после соседних.
+    forkEvery = 1
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
