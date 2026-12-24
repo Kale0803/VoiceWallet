@@ -437,6 +437,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _themeMode = MutableStateFlow(settings.themeMode)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _cardStyle = MutableStateFlow(CardStyle.byName(settings.cardStyle))
+    val cardStyle: StateFlow<CardStyle> = _cardStyle.asStateFlow()
+
+    fun setCardStyle(value: CardStyle) {
+        settings.cardStyle = value.name
+        _cardStyle.value = value
+    }
+
     /** Экран после вызова пересоздаётся. Уже готовые тексты на прежнем языке убираются. */
     fun setAppLanguage(value: AppLanguage) {
         settings.appLanguage = value

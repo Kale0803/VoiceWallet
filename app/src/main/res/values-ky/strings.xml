@@ -14,9 +14,6 @@
     <string name="day_before">Мурдагы күнү</string>
     <string name="empty_title">Азырынча операциялар жок</string>
     <string name="empty_subtitle">«Айтуу» баскычын басып, чыгымды айтыңыз же мисалды сынап көрүңүз:</string>
-    <string name="ex_coffee">кофе 250</string>
-    <string name="ex_taxi">кечээ такси 120</string>
-    <string name="ex_salary">маяна 50 миң</string>
     <string name="add_manually">Кол менен кошуу</string>
     <string name="speak">Айтуу</string>
     <string name="stop">Токтотуу</string>
@@ -241,10 +238,6 @@
     <string name="assistant_empty_sub">Чыгым кошом, эсептер ортосунда акча котором же канча короттуңуз деп жооп берем. Мен ушул колдонмонун ичинде гана иштейм.</string>
     <string name="assistant_badge_ai">ЖИ</string>
     <string name="assistant_badge_local">Жергиликтүү</string>
-    <string name="sug_add">кофе 250 с симбанка</string>
-    <string name="sug_spent">сколько я потратил в этом месяце</string>
-    <string name="sug_transfer">переведи 1000 с наличных на мбанк</string>
-    <string name="sug_budget">сколько осталось по бюджету</string>
     <string name="section_data">Маалыматтар</string>
     <string name="backup_title">Резервдик көчүрмө</string>
     <string name="backup_desc">Бардык эсептер, операциялар, бюджеттер жана максаттар бир JSON файлында</string>
@@ -308,4 +301,82 @@
     <string name="fx_keep_som">Сумма сом менен, айландырбоо</string>
     <string name="fx_sources">Валюта курстары</string>
     <string name="fx_sources_desc">КР Улуттук банкы; Rates By Exchange Rate API</string>
+    <string name="card_style_title">Карточканын стили</string>
+    <string name="card_group_classic">Классика</string>
+    <string name="card_group_minimal">Минимализм</string>
+    <string name="card_group_abstract">Абстракция</string>
+    <string name="card_group_memes">Мемдер</string>
+    <string name="card_group_nature">Жаратылыш</string>
+    <string name="card_violet">Кызгылт көк</string>
+    <string name="card_ocean">Океан</string>
+    <string name="card_emerald">Зымырыт</string>
+    <string name="card_signature">VoiceWallet</string>
+    <string name="card_graphite">Графит</string>
+    <string name="card_paper">Кагаз</string>
+    <string name="card_black">Кара</string>
+    <string name="card_line">Акцент сызыгы</string>
+    <string name="card_aurora">Жаркыроо</string>
+    <string name="card_waves">Толкундар</string>
+    <string name="card_shapes">Фигуралар</string>
+    <string name="card_orbits">Орбиталар</string>
+    <string name="card_cat">Бухгалтер мышык</string>
+    <string name="card_rocket">Ракета</string>
+    <string name="card_zen">Таштай тынчтык</string>
+    <string name="card_noodles">Лапша режими</string>
+    <string name="card_sunset">Күн батуу</string>
+    <string name="card_mountains">Тоолор</string>
+    <string name="card_night">Түн</string>
+    <string name="mood_cat_good">Мышык жактырды. Ага тамак алсаң болот.</string>
+    <string name="mood_cat_bad">Мышык чыгымдарды көрдү. Унчукпайт.</string>
+    <string name="mood_cat_empty">Мышык биринчи жазууну күтүп жатат.</string>
+    <string name="mood_rocket_good">Учуу жакшы.</string>
+    <string name="mood_rocket_bad">Хьюстон, акча коротулуп жатат.</string>
+    <string name="mood_rocket_empty">Учаар алдында май куюп жатабыз.</string>
+    <string name="mood_zen_good">Тынч. Жөн гана тынч.</string>
+    <string name="mood_zen_bad">Бул да өтөт. Маянага чейин.</string>
+    <string name="mood_zen_empty">Акча жок — түйшүк жок.</string>
+    <string name="mood_noodles_good">Бүгүн лапшасыз!</string>
+    <string name="mood_noodles_bad">Лапша режими күйдү.</string>
+    <string name="mood_noodles_empty">Чайнек даяр турат.</string>
+    <string-array name="hint_expense">
+        <item>кофе 250</item>
+        <item>түшкү тамак 350</item>
+        <item>такси 180</item>
+        <item>азык-түлүк 1200</item>
+        <item>нан 60</item>
+        <item>интернет 500</item>
+        <item>дары 420</item>
+        <item>кино 600</item>
+        <item>бензин 1500</item>
+        <item>автобус 20</item>
+        <item>пицца 700</item>
+        <item>байланыш 300</item>
+    </string-array>
+    <string-array name="hint_income">
+        <item>маяна 50 миң</item>
+        <item>айлык 45000</item>
+        <item>сыйлык 3000</item>
+        <item>киреше 8000</item>
+        <item>маяна 42500</item>
+    </string-array>
+    <string-array name="hint_other">
+        <item>кечээ такси 120</item>
+        <item>кечээ азык-түлүк 900</item>
+        <item>кечээ кино 400</item>
+        <item>кофе 5 доллар</item>
+        <item>подписка 10 евро</item>
+        <item>заказ 2000 теңге</item>
+        <item>кечээ түшкү тамак 280</item>
+    </string-array>
+    <string-array name="hint_transfer">
+        <item>симбанкка наличкадан 500 сом котор</item>
+        <item>накта акчага мбанктан 500 сом которуп бер</item>
+        <item>наличкадан мбанкка 1000 сом котор</item>
+    </string-array>
+    <string-array name="hint_question">
+        <item>кечээ канча короттум</item>
+        <item>бул айда канча короттум</item>
+        <item>бүгүн канча короттум</item>
+        <item>бул айда канча киреше</item>
+    </string-array>
 </resources>

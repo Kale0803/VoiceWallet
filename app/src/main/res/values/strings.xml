@@ -19,9 +19,6 @@
 
     <string name="empty_title">No transactions yet</string>
     <string name="empty_subtitle">Tap “Speak” and say what you spent, or try an example:</string>
-    <string name="ex_coffee">coffee 250</string>
-    <string name="ex_taxi">yesterday taxi 120</string>
-    <string name="ex_salary">salary 50 thousand</string>
 
     <string name="add_manually">Add manually</string>
     <string name="speak">Speak</string>
@@ -252,10 +249,6 @@
     <string name="assistant_empty_sub">Add expenses, move money between accounts, or ask about your spending. I only work inside this app.</string>
     <string name="assistant_badge_ai">AI</string>
     <string name="assistant_badge_local">Local</string>
-    <string name="sug_add">coffee 250 from Simbank</string>
-    <string name="sug_spent">how much did I spend this month</string>
-    <string name="sug_transfer">transfer 1000 from cash to MBank</string>
-    <string name="sug_budget">how much is left in my budget</string>
     <string name="section_data">Data</string>
     <string name="backup_title">Backup</string>
     <string name="backup_desc">All accounts, transactions, budgets and goals in one JSON file</string>
@@ -319,4 +312,87 @@
     <string name="fx_keep_som">The amount was in som, do not convert</string>
     <string name="fx_sources">Exchange rates</string>
     <string name="fx_sources_desc">National Bank of the Kyrgyz Republic; Rates By Exchange Rate API</string>
+    <string name="card_style_title">Card style</string>
+    <string name="card_group_classic">Classic</string>
+    <string name="card_group_minimal">Minimal</string>
+    <string name="card_group_abstract">Abstract</string>
+    <string name="card_group_memes">Memes</string>
+    <string name="card_group_nature">Nature</string>
+    <string name="card_violet">Violet</string>
+    <string name="card_ocean">Ocean</string>
+    <string name="card_emerald">Emerald</string>
+    <string name="card_signature">VoiceWallet</string>
+    <string name="card_graphite">Graphite</string>
+    <string name="card_paper">Paper</string>
+    <string name="card_black">Pure black</string>
+    <string name="card_line">Accent line</string>
+    <string name="card_aurora">Aurora</string>
+    <string name="card_waves">Waves</string>
+    <string name="card_shapes">Shapes</string>
+    <string name="card_orbits">Orbits</string>
+    <string name="card_cat">Accountant cat</string>
+    <string name="card_rocket">Rocket</string>
+    <string name="card_zen">Stone calm</string>
+    <string name="card_noodles">Noodle mode</string>
+    <string name="card_sunset">Sunset</string>
+    <string name="card_mountains">Mountains</string>
+    <string name="card_night">Night</string>
+    <string name="mood_cat_good">The cat approves. You may buy it food.</string>
+    <string name="mood_cat_bad">The cat saw your expenses. The cat is silent.</string>
+    <string name="mood_cat_empty">The cat is waiting for the first entry.</string>
+    <string name="mood_rocket_good">Flight is normal.</string>
+    <string name="mood_rocket_bad">Houston, we are spending.</string>
+    <string name="mood_rocket_empty">Fuelling before launch.</string>
+    <string name="mood_zen_good">Calm. Just calm.</string>
+    <string name="mood_zen_bad">This too shall pass. By payday.</string>
+    <string name="mood_zen_empty">No money, no worries.</string>
+    <string name="mood_noodles_good">No noodles today!</string>
+    <string name="mood_noodles_bad">Noodle mode is on.</string>
+    <string name="mood_noodles_empty">The kettle is ready.</string>
+    <string-array name="hint_expense">
+        <item>coffee 250</item>
+        <item>lunch 350</item>
+        <item>taxi 180</item>
+        <item>groceries 1200</item>
+        <item>bread 60</item>
+        <item>internet 500</item>
+        <item>pharmacy 420</item>
+        <item>cinema 600</item>
+        <item>fuel 1500</item>
+        <item>bus 20</item>
+        <item>pizza 700</item>
+        <item>phone 300</item>
+    </string-array>
+    <string-array name="hint_income">
+        <item>salary 50 thousand</item>
+        <item>received advance 15000</item>
+        <item>salary 42500</item>
+        <item>cashback 350</item>
+        <item>income 8000</item>
+        <item>received 3000 as a gift</item>
+    </string-array>
+    <string-array name="hint_other">
+        <item>yesterday taxi 120</item>
+        <item>yesterday groceries 900</item>
+        <item>yesterday lunch 280</item>
+        <item>coffee 5 dollars</item>
+        <item>subscription 10 euros</item>
+        <item>order 2000 tenge</item>
+        <item>game 500 rubles</item>
+        <item>yesterday cinema 400</item>
+    </string-array>
+    <string-array name="hint_transfer">
+        <item>transfer 1000 from cash to MBank</item>
+        <item>transfer 500 from Simbank to cash</item>
+        <item>transfer 2000 from Optima to Simbank</item>
+        <item>transfer 700 from MBank to Optima</item>
+    </string-array>
+    <string-array name="hint_question">
+        <item>how much did I spend this month</item>
+        <item>how much did I spend today</item>
+        <item>how much is left in my budget</item>
+        <item>what is my total balance</item>
+        <item>biggest expenses this month</item>
+        <item>how much did I spend yesterday</item>
+    </string-array>
 </resources>

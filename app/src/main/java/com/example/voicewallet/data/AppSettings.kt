@@ -19,6 +19,11 @@ class AppSettings(context: Context) {
         get() = ThemeMode.entries.firstOrNull { it.name == prefs.getString(KEY_THEME, null) } ?: ThemeMode.SYSTEM
         set(value) = prefs.edit().putString(KEY_THEME, value.name).apply()
 
+    /** Имя стиля карточки баланса (CardStyle). */
+    var cardStyle: String?
+        get() = prefs.getString(KEY_CARD_STYLE, null)
+        set(value) = prefs.edit().putString(KEY_CARD_STYLE, value).apply()
+
     /** Озвучивать ответы помощника на голосовые команды. */
     var voiceReplies: Boolean
         get() = prefs.getBoolean(KEY_VOICE_REPLIES, true)
@@ -35,6 +40,7 @@ class AppSettings(context: Context) {
         set(value) = prefs.edit().putBoolean(KEY_AI, value).apply()
 
     private companion object {
+        const val KEY_CARD_STYLE = "card_style"
         const val KEY_AI = "ai_assistant"
         const val KEY_LANGUAGE = "app_language"
         const val KEY_THEME = "theme_mode"

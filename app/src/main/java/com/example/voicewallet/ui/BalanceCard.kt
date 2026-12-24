@@ -1,0 +1,219 @@
+package com.example.voicewallet.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.voicewallet.R
+import com.example.voicewallet.domain.Money
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Что показывает карточка. */
+data class BalanceData(val total: Long, val income: Long, val expense: Long)
+
+/**
+ * Главная карточка «Общий баланс» в выбранном стиле.
+ * [onChangeStyle] != null — есть кнопка выбора стиля (и долгое нажатие); null — это превью.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun BalanceCard(
+    data: BalanceData,
+    style: CardStyle,
+    modifier: Modifier = Modifier,
+    onChangeStyle: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val currency = stringResource(R.string.currency_symbol)
+    val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
+    val ink = style.ink
+    val muted = ink.copy(alpha = 0.72f)
+    val narrow = isNarrowScreen()
+    val shape = RoundedCornerShape(30.dp)
+    val gesture = if (onChangeStyle != null || onClick != null) {
+        Modifier.combinedClickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onLongClick = onChangeStyle,
+            onClick = { onClick?.invoke() },
+        )
+    } else Modifier
+    Box(
+        modifier
+            .fillMaxWidth()
+            .shadow(18.dp, shape, clip = false, ambientColor = style.colors.last(), spotColor = style.colors.last())
+            .clip(shape)
+            .drawBehind { style.background(this) }
+            .then(if (style.outlined) Modifier.border(1.dp, ink.copy(alpha = 0.16f), shape) else Modifier)
+            .then(gesture),
+    ) {
+        style.sticker?.let { sticker ->
+            // Крупный «стикер» за цифрами: украшение, экранному диктору он не нужен.
+            Text(
+                sticker,
+                fontSize = 84.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 14.dp).clearAndSetSemantics { },
+            )
+        }
+        Column(Modifier.padding(22.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.total_balance),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = muted,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.size(width = 40.dp, height = 20.dp)) {
+                    if (onChangeStyle != null) {
+                        IconButton(onClick = onChangeStyle, modifier = Modifier.align(Alignment.Center).size(40.dp)) {
+                            Icon(Icons.Rounded.Palette, stringResource(R.string.card_style_title), tint = muted)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            AnimatedMoney(minor = data.total, style = MaterialTheme.typography.displayMedium, color = ink, suffix = " $currency")
+            style.caption(data)?.let {
+                Spacer(Modifier.height(2.dp))
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonthTile(
+                    Icons.Rounded.ArrowDownward, style.incomeTint, ink,
+                    if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month",
+                    "+${Money.format(data.income)}", Modifier.weight(1f),
+                )
+                MonthTile(
+                    Icons.Rounded.ArrowUpward, style.expenseTint, ink,
+                    if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month",
+                    "−${Money.format(data.expense)}", Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+/** Полупрозрачная плитка внутри карточки. */
+@Composable
+private fun MonthTile(icon: ImageVector, tint: Color, ink: Color, label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(ink.copy(alpha = 0.11f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(value, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Выбор стиля: вкладки по темам, под ними карточки с настоящими цифрами. Нажатие сразу применяет. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CardStyleSheet(data: BalanceData, selected: CardStyle, onSelect: (CardStyle) -> Unit, onDismiss: () -> Unit) {
+    var group by remember { mutableStateOf(selected.group) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(Modifier.fillMaxHeight(0.92f)) {
+            Text(
+                stringResource(R.string.card_style_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+            ) {
+                items(CardGroup.entries.toList()) { g ->
+                    Pill(stringResource(g.title), selected = g == group, onClick = { group = g })
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            ) {
+                items(CardStyle.entries.filter { it.group == group }, key = { it.name }) { style ->
+                    Column {
+                        BalanceCard(
+                            data,
+                            style,
+                            modifier = Modifier
+                                .then(
+                                    if (style == selected) {
+                                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(30.dp))
+                                    } else Modifier
+                                )
+                                .semantics { this.selected = style == selected },
+                            onClick = { onSelect(style); onDismiss() },
+                        )
+                        Text(
+                            stringResource(style.title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp, top = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

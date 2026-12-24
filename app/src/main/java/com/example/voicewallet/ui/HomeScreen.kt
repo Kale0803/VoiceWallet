@@ -41,6 +41,9 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -87,6 +90,14 @@ fun HomeScreen(
     val active = accounts.filter { !it.account.isArchived }
     val recent = remember(txs) { txs.take(5) }
     val side = Modifier.padding(horizontal = 16.dp)
+    val cardStyle by vm.cardStyle.collectAsStateWithLifecycle()
+    var pickingStyle by rememberSaveable { mutableStateOf(false) }
+    val balance = BalanceData(total, summary.income, summary.expense)
+    // Выбираются здесь, а не внутри списка: иначе менялись бы при каждой прокрутке.
+    val hints = homeHints()
+    if (pickingStyle) {
+        CardStyleSheet(balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false })
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -109,7 +120,9 @@ fun HomeScreen(
         }
 
         item(key = "balance") {
-            Box(side) { BalanceCard(total, summary.income, summary.expense) }
+            Box(side) {
+                BalanceCard(balance, cardStyle, onChangeStyle = { pickingStyle = true })
+            }
         }
 
         item(key = "quick") {
@@ -158,7 +171,7 @@ fun HomeScreen(
         }
 
         if (txs.isEmpty()) {
-            item(key = "empty") { Box(side) { EmptyState(onExample = { vm.submitPhrase(it) }) } }
+            item(key = "empty") { Box(side) { EmptyState(hints, onExample = { vm.submitPhrase(it) }) } }
         } else {
             item(key = "recent") {
                 Box(side) { DayCard(null, recent, onClick = { vm.edit(it) }, onDelete = { vm.delete(it) }) }
@@ -207,67 +220,6 @@ private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         ProgressBar(st.percent / 100f, color, height = 5.dp)
-    }
-}
-
-/** Главная цифра приложения: общий баланс и движение денег за текущий месяц. */
-@Composable
-private fun BalanceCard(total: Long, income: Long, expense: Long) {
-    val currency = stringResource(R.string.currency_symbol)
-    val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
-    val muted = Color.White.copy(alpha = 0.72f)
-    val narrow = isNarrowScreen()
-    HeroCard {
-        Text(stringResource(R.string.total_balance), style = MaterialTheme.typography.labelLarge, color = muted)
-        Spacer(Modifier.height(4.dp))
-        AnimatedMoney(
-            minor = total,
-            style = MaterialTheme.typography.displayMedium,
-            color = Color.White,
-            suffix = " $currency",
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MonthTile(
-                Icons.Rounded.ArrowDownward, Color(0xFF86F0C8),
-                if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month", "+${Money.format(income)}", Modifier.weight(1f),
-            )
-            MonthTile(
-                Icons.Rounded.ArrowUpward, Color(0xFFFFB4BA),
-                if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month", "−${Money.format(expense)}", Modifier.weight(1f),
-            )
-        }
-    }
-}
-
-/** Полупрозрачная плитка внутри тёмной «карты»: цвета подобраны под градиент, а не под тему. */
-@Composable
-private fun MonthTile(icon: ImageVector, tint: Color, label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.11f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.78f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            value,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -483,12 +435,7 @@ internal fun TransactionRow(
 
 /** Первая операция ещё не добавлена: что сделать и примеры фраз, которые можно нажать. */
 @Composable
-internal fun EmptyState(onExample: (String) -> Unit) {
-    val examples = listOf(
-        stringResource(R.string.ex_coffee),
-        stringResource(R.string.ex_taxi),
-        stringResource(R.string.ex_salary),
-    )
+internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         EmptyBlock(
             icon = Icons.Rounded.ReceiptLong,

@@ -47,9 +47,11 @@ private val SplashBackground = Color(0xFF161513)
 private val SplashMark = Color(0xFFF6F2E9)
 private val SplashAmber = Color(0xFFFF8A3D)
 
-/** Длительность самой анимации логотипа и ухода на главный экран, мс. */
+/** Шкала времени анимации логотипа: в этих единицах заданы все её части. */
 internal const val SPLASH_ANIMATION_MS = 1_100
-private const val SPLASH_FADE_MS = 180
+private const val SPLASH_FADE_MS = 220
+/** Сколько длится проигрывание этой шкалы: чуть медленнее, чтобы успеть рассмотреть. Всего около 1,9 с. */
+private const val SPLASH_PLAY_MS = 1_700
 
 // Те же контуры, что и в значке приложения (поле 512×512).
 private const val BODY = "M129 172A21.25 21.25 0 0 1 150.25 150.75H327.75A20.75 20.75 0 0 1 348.5 171.5H336.5V171.25" +
@@ -91,7 +93,7 @@ fun SplashOverlay(onFinished: () -> Unit) {
             if (!skipped) {
                 // Первый кадр приложения бывает долгим: отсчёт начинается после него, чтобы не проглотить начало.
                 withFrameNanos { }
-                time.animateTo(SPLASH_ANIMATION_MS.toFloat(), tween(SPLASH_ANIMATION_MS, easing = LinearEasing))
+                time.animateTo(SPLASH_ANIMATION_MS.toFloat(), tween(SPLASH_PLAY_MS, easing = LinearEasing))
             }
             fade.animateTo(0f, tween(SPLASH_FADE_MS, easing = FastOutSlowInEasing))
         }

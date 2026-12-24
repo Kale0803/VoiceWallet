@@ -5,7 +5,9 @@ import android.graphics.Canvas
 import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -227,7 +229,7 @@ class ScreenshotEmptyTest {
             rule.activity.setContent {
                 VoiceWalletTheme {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), Alignment.Center) {
-                        EmptyState(onExample = {})
+                        EmptyState(listOf("кофе 250", "вчера такси 120", "зарплата 50 тысяч"), onExample = {})
                     }
                 }
             }
@@ -264,6 +266,38 @@ class ScreenshotSplashTest {
             val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
             view.draw(Canvas(bmp))
             File("build/screenshots/splash-$ms.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+}
+
+/** Все стили карточки баланса на одном листе: читаемость текста проверяется глазами. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h1900dp-xhdpi")
+class ScreenshotCardsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun cardStyles() {
+        val data = BalanceData(total = 166_520_00, income = 50_000_00, expense = 9_680_00)
+        var page by mutableFloatStateOf(0f)
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Column(Modifier.fillMaxSize().background(Color(0xFF0C0D11)).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                        CardStyle.entries.chunked(8)[page.toInt()].forEach { BalanceCard(data, it, onChangeStyle = {}) }
+                    }
+                }
+            }
+        }
+        File("build/screenshots").mkdirs()
+        repeat(CardStyle.entries.chunked(8).size) { i ->
+            page = i.toFloat()
+            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            File("build/screenshots/cards-$i.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
 }

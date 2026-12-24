@@ -239,7 +239,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.1.0 (4)") is not None or scroll_to("1.1.0 (4)"))
+    check("версия в настройках берётся из сборки", find("1.2.0 (5)") is not None or scroll_to("1.2.0 (5)"))
     shot("08b_version")
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)

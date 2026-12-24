@@ -64,6 +64,7 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
     }
     val side = Modifier.padding(horizontal = 16.dp)
 
+    val hints = homeHints()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -174,7 +175,7 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
         if (!ready && all.isEmpty()) {
             item(key = "skeleton") { Box(side) { SkeletonList(6) } }
         } else if (all.isEmpty()) {
-            item(key = "empty") { Box(side) { EmptyState(onExample = { vm.submitPhrase(it) }) } }
+            item(key = "empty") { Box(side) { EmptyState(hints, onExample = { vm.submitPhrase(it) }) } }
         } else if (txs.isEmpty()) {
             item(key = "nothing") {
                 EmptyBlock(

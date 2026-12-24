@@ -18,9 +18,6 @@
 
     <string name="empty_title">Пока нет операций</string>
     <string name="empty_subtitle">Нажмите «Сказать» и назовите трату или попробуйте пример:</string>
-    <string name="ex_coffee">кофе 250</string>
-    <string name="ex_taxi">вчера такси 120</string>
-    <string name="ex_salary">зарплата 50 тысяч</string>
 
     <string name="add_manually">Добавить вручную</string>
     <string name="speak">Сказать</string>
@@ -251,10 +248,6 @@
     <string name="assistant_empty_sub">Добавлю расход, переведу деньги между счетами или отвечу, сколько вы потратили. Я работаю только внутри этого приложения.</string>
     <string name="assistant_badge_ai">ИИ</string>
     <string name="assistant_badge_local">Локально</string>
-    <string name="sug_add">кофе 250 с симбанка</string>
-    <string name="sug_spent">сколько я потратил в этом месяце</string>
-    <string name="sug_transfer">переведи 1000 с наличных на мбанк</string>
-    <string name="sug_budget">сколько осталось по бюджету</string>
     <string name="section_data">Данные</string>
     <string name="backup_title">Резервная копия</string>
     <string name="backup_desc">Все счета, операции, бюджеты и цели в одном файле JSON</string>
@@ -318,4 +311,87 @@
     <string name="fx_keep_som">Сумма в сомах, не конвертировать</string>
     <string name="fx_sources">Курсы валют</string>
     <string name="fx_sources_desc">Нацбанк КР; Rates By Exchange Rate API</string>
+    <string name="card_style_title">Стиль карточки</string>
+    <string name="card_group_classic">Классика</string>
+    <string name="card_group_minimal">Минимализм</string>
+    <string name="card_group_abstract">Абстракция</string>
+    <string name="card_group_memes">Мемы</string>
+    <string name="card_group_nature">Природа</string>
+    <string name="card_violet">Фиолетовый</string>
+    <string name="card_ocean">Океан</string>
+    <string name="card_emerald">Изумруд</string>
+    <string name="card_signature">VoiceWallet</string>
+    <string name="card_graphite">Графит</string>
+    <string name="card_paper">Бумага</string>
+    <string name="card_black">Чёрный</string>
+    <string name="card_line">Акцентная линия</string>
+    <string name="card_aurora">Сияние</string>
+    <string name="card_waves">Волны</string>
+    <string name="card_shapes">Фигуры</string>
+    <string name="card_orbits">Орбиты</string>
+    <string name="card_cat">Кот-бухгалтер</string>
+    <string name="card_rocket">Ракета</string>
+    <string name="card_zen">Каменное спокойствие</string>
+    <string name="card_noodles">Режим лапши</string>
+    <string name="card_sunset">Закат</string>
+    <string name="card_mountains">Горы</string>
+    <string name="card_night">Ночь</string>
+    <string name="mood_cat_good">Кот одобряет. Можно купить ему корм.</string>
+    <string name="mood_cat_bad">Кот видел расходы. Кот молчит.</string>
+    <string name="mood_cat_empty">Кот ждёт первую запись.</string>
+    <string name="mood_rocket_good">Полёт нормальный.</string>
+    <string name="mood_rocket_bad">Хьюстон, у нас траты.</string>
+    <string name="mood_rocket_empty">Заправляемся перед стартом.</string>
+    <string name="mood_zen_good">Спокоен. Просто спокоен.</string>
+    <string name="mood_zen_bad">И это пройдёт. К зарплате.</string>
+    <string name="mood_zen_empty">Нет денег — нет забот.</string>
+    <string name="mood_noodles_good">Сегодня без лапши!</string>
+    <string name="mood_noodles_bad">Режим лапши включён.</string>
+    <string name="mood_noodles_empty">Чайник уже наготове.</string>
+    <string-array name="hint_expense">
+        <item>кофе 250</item>
+        <item>обед 350</item>
+        <item>такси 180</item>
+        <item>продукты 1200</item>
+        <item>хлеб 60</item>
+        <item>интернет 500</item>
+        <item>аптека 420</item>
+        <item>кино 600</item>
+        <item>бензин 1500</item>
+        <item>автобус 20</item>
+        <item>пицца 700</item>
+        <item>связь 300</item>
+    </string-array>
+    <string-array name="hint_income">
+        <item>зарплата 50 тысяч</item>
+        <item>получил аванс 15000</item>
+        <item>премия 8000</item>
+        <item>кэшбэк 350</item>
+        <item>зарплата 42500</item>
+        <item>получил 3000 в подарок</item>
+    </string-array>
+    <string-array name="hint_other">
+        <item>вчера такси 120</item>
+        <item>вчера продукты 900</item>
+        <item>позавчера кино 400</item>
+        <item>кофе 5 долларов</item>
+        <item>подписка 10 евро</item>
+        <item>заказ 2000 тенге</item>
+        <item>вчера обед 280</item>
+        <item>игра 500 рублей</item>
+    </string-array>
+    <string-array name="hint_transfer">
+        <item>переведи 1000 с наличных на мбанк</item>
+        <item>переведи 500 с симбанка на наличные</item>
+        <item>переведи 2000 с оптимы на симбанк</item>
+        <item>переведи 700 с мбанка на оптиму</item>
+    </string-array>
+    <string-array name="hint_question">
+        <item>сколько я потратил в этом месяце</item>
+        <item>сколько я потратил сегодня</item>
+        <item>сколько осталось по бюджету</item>
+        <item>какой общий баланс</item>
+        <item>самые большие расходы за месяц</item>
+        <item>сколько я потратил вчера</item>
+    </string-array>
 </resources>

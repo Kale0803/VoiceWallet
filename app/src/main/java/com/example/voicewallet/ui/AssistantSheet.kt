@@ -172,7 +172,7 @@ fun AssistantSheet(
 
             if (chat.isNotEmpty() && !listening && !processing) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    suggestions().forEach { Pill(it, selected = false, onClick = { vm.submitPhrase(it) }) }
+                    assistantHints().forEach { Pill(it, selected = false, onClick = { vm.submitPhrase(it) }) }
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -214,14 +214,6 @@ fun AssistantSheet(
     }
 }
 
-@Composable
-private fun suggestions(): List<String> = listOf(
-    stringResource(R.string.sug_add),
-    stringResource(R.string.sug_spent),
-    stringResource(R.string.sug_transfer),
-    stringResource(R.string.sug_budget),
-)
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyAssistant(onPick: (String) -> Unit) {
@@ -243,7 +235,7 @@ private fun EmptyAssistant(onPick: (String) -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            suggestions().forEach { s ->
+            assistantHints().forEach { s ->
                 Pill("«$s»", selected = false, onClick = { onPick(s) })
             }
         }
