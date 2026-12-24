@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -138,13 +136,15 @@ fun HomeScreen(
         }
 
         item(key = "accounts") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-            ) {
-                items(active, key = { it.account.id }) { item ->
-                    AccountTile(item, onClick = onOpenAccounts)
-                }
+            // Долгое нажатие и перетаскивание меняют порядок счетов (и здесь, и во вкладке «Счета»).
+            ReorderableRow(
+                items = active,
+                id = { it.account.id },
+                onReorder = { vm.reorderAccounts(it) },
+                // Вертикальный запас, чтобы приподнятую карточку не обрезало краем списка.
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            ) { item ->
+                AccountTile(item, onClick = onOpenAccounts)
             }
         }
 

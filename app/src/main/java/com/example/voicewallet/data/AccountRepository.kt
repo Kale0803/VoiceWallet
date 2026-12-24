@@ -86,6 +86,16 @@ class AccountRepository(private val db: AppDatabase) {
         }
     }
 
+    /** Новый порядок счетов: сначала [ids], остальные (например, архивные) следом в прежнем порядке. */
+    suspend fun reorder(ids: List<Long>) = db.withTransaction {
+        val current = accounts.getAll()
+        val known = current.map { it.id }.toSet()
+        val first = ids.distinct().filter { it in known }
+        (first + current.map { it.id }.filter { it !in first }).forEachIndexed { index, id ->
+            accounts.setSortOrder(id, index)
+        }
+    }
+
     /** Архивация вместо удаления: история остаётся, счёт исчезает из общего баланса и из выбора. */
     suspend fun setArchived(id: Long, archived: Boolean): OpResult<Unit> = db.withTransaction {
         val acc = accounts.getById(id) ?: return@withTransaction OpResult.Err(FinanceError.ACCOUNT_NOT_FOUND)

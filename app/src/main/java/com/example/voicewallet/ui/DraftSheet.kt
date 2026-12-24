@@ -111,6 +111,20 @@ fun DraftSheet(
             modifier = Modifier.focusRequester(focus),
         )
 
+        draft.fx?.let { fx ->
+            FxCard(
+                quote = fx,
+                amountText = draft.amount,
+                onRate = { v ->
+                    onChange {
+                        val quote = fx.copy(rate = v, date = null, source = null)
+                        it.copy(fx = quote, amount = quote.somMinor?.let(Money::plain).orEmpty())
+                    }
+                },
+                onKeepAsSom = { onChange { it.copy(fx = null, amount = Money.plain(fx.foreignMinor)) } },
+            )
+        }
+
         // Описание
         TextField(
             value = draft.note,

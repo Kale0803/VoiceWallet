@@ -228,7 +228,7 @@
     <string name="ai_status">AI categorization</string>
     <string name="ai_on">Proxy configured</string>
     <string name="ai_off">Off (local rules)</string>
-    <string name="offline_note">Tracking money, accounts, budgets and analytics work fully offline. The internet is only used for optional AI categorization.</string>
+    <string name="offline_note">Tracking money, accounts, budgets and analytics work fully offline. The internet is only used for optional AI and to update exchange rates.</string>
     <string name="section_cash">Cash</string>
     <string name="section_banks">Banks and cards</string>
     <string name="accounts_count">Accounts: %1$d</string>
@@ -302,4 +302,21 @@
     <string name="theme_system">System</string>
     <string name="back">Back</string>
     <string name="budget_empty_sub">Set a monthly limit for a category to see how much is left.</string>
+    <string name="goal_delete">Delete goal “%1$s”</string>
+    <string name="goal_delete_title">Delete “%1$s”?</string>
+    <string name="goal_delete_empty">The goal is empty. Account balances will not change.</string>
+    <string name="goal_delete_saved">There is %1$s saved in this goal.</string>
+    <string name="goal_delete_return">Return the money to an account</string>
+    <string name="goal_delete_keep">Delete without changing balances</string>
+    <string name="goal_delete_keep_hint">The money stays deducted from the accounts.</string>
+    <string name="move_left">Move left</string>
+    <string name="move_right">Move right</string>
+    <string name="fx_line">%1$s → %2$s som · rate %3$s</string>
+    <string name="fx_rate_from">%1$s rate of %2$s</string>
+    <string name="fx_rate_manual">Rate entered by hand</string>
+    <string name="fx_no_rate">No saved rate. Enter the rate or the amount in som.</string>
+    <string name="fx_rate_label">Som per 1 %1$s</string>
+    <string name="fx_keep_som">The amount was in som, do not convert</string>
+    <string name="fx_sources">Exchange rates</string>
+    <string name="fx_sources_desc">National Bank of the Kyrgyz Republic; Rates By Exchange Rate API</string>
 </resources>

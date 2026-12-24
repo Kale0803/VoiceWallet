@@ -49,7 +49,8 @@ class GoalRepository(private val db: AppDatabase, private val accounts: AccountR
      */
     suspend fun contribute(goalId: Long, accountId: Long, amountMinor: Long): OpResult<Long> =
         db.withTransaction {
-            dao.getGoal(goalId) ?: return@withTransaction OpResult.Err(FinanceError.GOAL_NOT_FOUND)
+            dao.getGoal(goalId)?.takeIf { it.deletedAt == null }
+                ?: return@withTransaction OpResult.Err(FinanceError.GOAL_NOT_FOUND)
             val account = db.accountDao().getById(accountId)
                 ?: return@withTransaction OpResult.Err(FinanceError.ACCOUNT_NOT_FOUND)
             val balance = accounts.balanceOf(accountId) ?: return@withTransaction OpResult.Err(FinanceError.ACCOUNT_NOT_FOUND)
@@ -64,4 +65,20 @@ class GoalRepository(private val db: AppDatabase, private val accounts: AccountR
                 )
             )
         }
+
+    /**
+     * Удаление цели одной транзакцией. Если задан [returnToAccountId], вся накопленная сумма сначала
+     * возвращается на этот счёт; иначе балансы не меняются. Взносы остаются в истории счетов.
+     */
+    suspend fun delete(goalId: Long, returnToAccountId: Long?): OpResult<Unit> = db.withTransaction {
+        dao.getGoal(goalId)?.takeIf { it.deletedAt == null }
+            ?: return@withTransaction OpResult.Err(FinanceError.GOAL_NOT_FOUND)
+        val saved = dao.sumSaved(goalId)
+        if (returnToAccountId != null && saved > 0) {
+            val returned = contribute(goalId, returnToAccountId, -saved)
+            if (returned is OpResult.Err) return@withTransaction OpResult.Err(returned.error)
+        }
+        dao.markDeleted(goalId, System.currentTimeMillis())
+        OpResult.Ok(Unit)
+    }
 }

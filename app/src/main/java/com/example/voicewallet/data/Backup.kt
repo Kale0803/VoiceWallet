@@ -94,6 +94,7 @@ object BackupCodec {
             })
             .put("goals", arr(data.goals) {
                 JSONObject().put("id", it.id).put("name", it.name).put("targetMinor", it.targetMinor).put("createdAt", it.createdAt)
+                    .put("deletedAt", it.deletedAt ?: JSONObject.NULL)
             })
             .put("goalContributions", arr(data.contributions) {
                 JSONObject().put("id", it.id).put("goalId", it.goalId).put("accountId", it.accountId)
@@ -198,6 +199,8 @@ object BackupCodec {
                 name = o.text("name", 200),
                 targetMinor = o.long("targetMinor", 1, MAX_MINOR),
                 createdAt = o.long("createdAt", min = 0),
+                // Поле появилось в 1.1.0: в старых копиях его нет, цель считается действующей.
+                deletedAt = if (o.isNull("deletedAt")) null else o.long("deletedAt", min = 0),
             )
         }
         val contributions = root.rows("goalContributions") { o ->

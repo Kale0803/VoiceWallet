@@ -47,7 +47,7 @@ class DatabaseTest {
 
     private fun openFile(): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, FILE)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
             .addCallback(AppDatabase.SEED_ON_CREATE)
             .allowMainThreadQueries()
             .build().also { db = it }
@@ -138,6 +138,69 @@ class DatabaseTest {
         assertEquals(OpResult.Err(FinanceError.INSUFFICIENT_GOAL_FUNDS), goals.contribute(goalId, 1, -4_001))
         assertTrue(goals.contribute(goalId, 1, -1_000) is OpResult.Ok)
         assertEquals(7_000L, balances(d)[1])
+    }
+
+    @Test fun deletingGoalEitherReturnsMoneyOrKeepsBalances() = runBlocking {
+        val d = openMemory()
+        val accounts = AccountRepository(d)
+        val goals = GoalRepository(d, accounts)
+        TransactionRepository(d.transactionDao()).save(tx(TxType.INCOME, 10_000, 1))
+        val returned = (goals.create("Вернуть", 50_000) as OpResult.Ok).value
+        val kept = (goals.create("Оставить", 50_000) as OpResult.Ok).value
+        val empty = (goals.create("Пустая", 50_000) as OpResult.Ok).value
+        goals.contribute(returned, 1, 3_000)
+        goals.contribute(kept, 1, 2_000)
+
+        accounts.setArchived(3, true)
+        assertEquals(OpResult.Err(FinanceError.ACCOUNT_ARCHIVED), goals.delete(returned, 3))
+        assertEquals("при отказе цель на месте", 3, goals.observeProgress().first().size)
+
+        assertEquals(OpResult.Ok(Unit), goals.delete(returned, 2)) // вернуть на другой счёт
+        assertEquals(5_000L, balances(d)[1])
+        assertEquals(3_000L, balances(d)[2])
+        assertEquals(OpResult.Ok(Unit), goals.delete(kept, null))
+        assertEquals(5_000L, balances(d)[1]) // балансы не менялись
+        assertEquals(OpResult.Ok(Unit), goals.delete(empty, 1))
+        assertEquals(5_000L, balances(d)[1])
+
+        assertTrue(goals.observeProgress().first().isEmpty())
+        assertEquals(OpResult.Err(FinanceError.GOAL_NOT_FOUND), goals.delete(returned, 2)) // повтор не удваивает возврат
+        assertEquals(OpResult.Err(FinanceError.GOAL_NOT_FOUND), goals.contribute(kept, 1, 100))
+        assertEquals(3_000L, balances(d)[2])
+        assertEquals("история взносов сохранена", 3, d.goalDao().observeContributions().first().size)
+    }
+
+    @Test fun reorderingAccountsPersistsAndKeepsTheDefaultAccount() = runBlocking {
+        var d = openFile()
+        var accounts = AccountRepository(d)
+        accounts.setArchived(4, true)
+        accounts.reorder(listOf(3, 1, 2, 999))
+        d.close()
+        d = openFile()
+        accounts = AccountRepository(d)
+        assertEquals(listOf(3L, 1L, 2L, 4L), accounts.observeAccounts().first().map { it.id })
+        assertEquals(1L, accounts.defaultAccountId()) // наличные, где бы ни стояла карточка
+    }
+
+    @Test fun migrationFromVersion4KeepsGoals() = runBlocking {
+        createVersion1Database()
+        // Доводим файл до формата 4 теми же шагами, что и прошлые релизы, и добавляем цель с деньгами.
+        val helper = object : SQLiteOpenHelper(context, FILE, null, 4) {
+            override fun onCreate(db: SQLiteDatabase) = Unit
+            override fun onUpgrade(db: SQLiteDatabase, o: Int, n: Int) {
+                (MigrationSql.migrate1to2(1L) + MigrationSql.migrate2to3() + MigrationSql.migrate3to4()).forEach(db::execSQL)
+                db.execSQL("INSERT INTO goals(id,name,targetMinor,createdAt) VALUES (1,'Отпуск',9000,5)")
+                db.execSQL("INSERT INTO goal_contributions(goalId,accountId,amountMinor,timestamp) VALUES (1,1,500,6)")
+            }
+        }
+        helper.writableDatabase.close()
+        helper.close()
+
+        val d = openFile()
+        val goal = GoalRepository(d, AccountRepository(d)).observeProgress().first().single()
+        assertEquals("Отпуск", goal.goal.name)
+        assertEquals(500L, goal.savedMinor)
+        assertEquals(null, goal.goal.deletedAt)
     }
 
     @Test fun dataSurvivesRestart() = runBlocking {

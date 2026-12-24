@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.heightIn
@@ -227,8 +229,16 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
         SectionLabel(stringResource(R.string.section_about))
         SettingsCard {
             SettingRow(stringResource(R.string.version), icon = Icons.Rounded.Info) {
-                Text(BuildConfig.VERSION_NAME, color = cs.onSurfaceVariant)
+                Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = cs.onSurfaceVariant)
             }
+            val uri = LocalUriHandler.current
+            SettingRow(
+                stringResource(R.string.fx_sources),
+                icon = Icons.Rounded.CurrencyExchange,
+                subtitle = stringResource(R.string.fx_sources_desc),
+                chevron = true,
+                onClick = { runCatching { uri.openUri("https://www.exchangerate-api.com") } },
+            ) {}
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Rounded.Shield, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))

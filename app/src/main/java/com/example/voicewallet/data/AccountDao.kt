@@ -14,7 +14,14 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE id = :id")
     suspend fun getById(id: Long): AccountEntity?
 
-    @Query("SELECT id FROM accounts WHERE isArchived = 0 ORDER BY sortOrder, id LIMIT 1")
+    @Query("SELECT * FROM accounts ORDER BY sortOrder, id")
+    suspend fun getAll(): List<AccountEntity>
+
+    @Query("UPDATE accounts SET sortOrder = :sortOrder WHERE id = :id")
+    suspend fun setSortOrder(id: Long, sortOrder: Int)
+
+    // Счёт по умолчанию не зависит от порядка карточек: перетаскивание не должно менять, откуда списываются деньги.
+    @Query("SELECT id FROM accounts WHERE isArchived = 0 ORDER BY CASE WHEN systemKey = 'cash' THEN 0 ELSE 1 END, id LIMIT 1")
     suspend fun firstActiveId(): Long?
 
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM accounts")

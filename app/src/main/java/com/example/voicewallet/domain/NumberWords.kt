@@ -55,7 +55,7 @@ object NumberWords {
         put("жүз", Word(100, Kind.HUNDRED)); put("миң", Word(1_000, Kind.SCALE))
     }
 
-    private val currencyStems = listOf("сом", "руб", "usd", "kgs", "rub", "som", "dollar", "долл", "евро", "eur", "бакс", "buck")
+    private val currencyStems = listOf("сом", "руб", "usd", "kgs", "rub", "som", "dollar", "долл", "евро", "eur", "бакс", "buck", "тенге", "теңге", "tenge", "фунт", "pound", "юан", "yuan", "лир", "lira", "дирхам", "dirham", "йен", "yen")
     private val letters = Regex("\\p{L}+")
     private val gap = Regex("[\\s-]*")
 

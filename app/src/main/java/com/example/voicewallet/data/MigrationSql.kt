@@ -140,6 +140,9 @@ object MigrationSql {
     )
 
     /** Схема для новой установки (Room создаёт таблицы сам; здесь — только стартовые данные). */
+    /** 4 -> 5: пометка удалённой цели. */
+    fun migrate4to5(): List<String> = listOf("ALTER TABLE `goals` ADD COLUMN `deletedAt` INTEGER")
+
     fun seedForFreshInstall(now: Long): List<String> = defaultAccounts(now) + defaultCategories()
 
     /**

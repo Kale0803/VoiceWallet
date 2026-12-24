@@ -364,6 +364,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                     preselectedFromId = p.fromId,
                     preselectedToId = p.toId,
                     initialAmountMinor = p.amountMinor,
+                    initialFx = p.fx,
                     requireExplicit = true,
                     saveState = saveState,
                     onDismiss = vm::clearPending,
@@ -374,6 +375,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 AdjustBalanceDialog(
                     item = item,
                     initialNewBalanceMinor = p.newBalanceMinor,
+                    initialFx = p.fx,
                     saveState = saveState,
                     onDismiss = vm::clearPending,
                     onConfirm = { newBalance, reason -> vm.confirmAdjust(item.account.id, newBalance, reason) {} },

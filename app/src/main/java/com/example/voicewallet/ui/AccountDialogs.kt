@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import com.example.voicewallet.domain.FxQuote
+import com.example.voicewallet.domain.Fx
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,8 +41,13 @@ fun AdjustBalanceDialog(
     /** Сумма, названная голосом; пользователь всё равно подтверждает или правит её. */
     initialNewBalanceMinor: Long? = null,
     saveState: SaveState = SaveState(),
+    initialFx: FxQuote? = null,
 ) {
-    var text by remember { mutableStateOf(Money.plain(initialNewBalanceMinor ?: item.balanceMinor)) }
+    var fx by remember { mutableStateOf(initialFx) }
+    // Без курса поле пустое: подставлять текущий баланс вместо названной суммы нельзя.
+    var text by remember {
+        mutableStateOf(if (initialFx != null && initialNewBalanceMinor == null) "" else Money.plain(initialNewBalanceMinor ?: item.balanceMinor))
+    }
     var reason by remember { mutableStateOf("") }
     val parsed = Money.toMinor(text)
 
@@ -48,7 +55,7 @@ fun AdjustBalanceDialog(
         title = stringResource(R.string.change_balance) + " · " + item.account.displayName(),
         confirmLabel = stringResource(R.string.confirm),
         confirmEnabled = parsed != null,
-        onConfirm = { parsed?.let { onConfirm(it, reason) } },
+        onConfirm = { parsed?.let { value -> onConfirm(value, fx?.let { Fx.withTag(reason, it.noteTag(value)) } ?: reason) } },
         onDismiss = onDismiss,
         busy = saveState.saving,
         error = saveState.error,
@@ -59,6 +66,18 @@ fun AdjustBalanceDialog(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         AmountField(text, { text = it }, allowNegative = true, label = stringResource(R.string.actual_balance))
+        fx?.let { quote ->
+            FxCard(
+                quote = quote,
+                amountText = text,
+                onRate = { v ->
+                    val next = quote.copy(rate = v, date = null, source = null)
+                    fx = next
+                    text = next.somMinor?.let { Money.plain(it) }.orEmpty()
+                },
+                onKeepAsSom = { text = Money.plain(quote.foreignMinor); fx = null },
+            )
+        }
         AppTextField(value = reason, onValueChange = { reason = it }, label = stringResource(R.string.reason_hint))
     }
 }
@@ -78,7 +97,9 @@ fun TransferDialog(
     initialAmountMinor: Long? = null,
     requireExplicit: Boolean = false,
     saveState: SaveState = SaveState(),
+    initialFx: FxQuote? = null,
 ) {
+    var fx by remember { mutableStateOf(initialFx) }
     fun exists(id: Long?) = id != null && accounts.any { it.account.id == id }
     val startFrom = preselectedFromId?.takeIf { exists(it) }
         ?: if (requireExplicit) null else accounts.first().account.id
@@ -97,7 +118,7 @@ fun TransferDialog(
         title = stringResource(R.string.transfer),
         confirmLabel = stringResource(R.string.confirm),
         confirmEnabled = valid,
-        onConfirm = { onConfirm(from!!, to!!, minor, note) },
+        onConfirm = { onConfirm(from!!, to!!, minor, fx?.let { Fx.withTag(note, it.noteTag(minor)) } ?: note) },
         onDismiss = onDismiss,
         busy = saveState.saving,
         error = saveState.error,
@@ -118,6 +139,18 @@ fun TransferDialog(
             }
         }
         AmountField(amount, { amount = it }, label = stringResource(R.string.amount))
+        fx?.let { quote ->
+            FxCard(
+                quote = quote,
+                amountText = amount,
+                onRate = { v ->
+                    val next = quote.copy(rate = v, date = null, source = null)
+                    fx = next
+                    amount = next.somMinor?.let { Money.plain(it) }.orEmpty()
+                },
+                onKeepAsSom = { amount = Money.plain(quote.foreignMinor); fx = null },
+            )
+        }
         AppTextField(value = note, onValueChange = { note = it }, label = stringResource(R.string.note))
     }
 }

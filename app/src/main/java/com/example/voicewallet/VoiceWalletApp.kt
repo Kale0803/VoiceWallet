@@ -1,5 +1,6 @@
 package com.example.voicewallet
 
+import com.example.voicewallet.data.ExchangeRates
 import android.app.Application
 import android.content.Context
 import androidx.room.Room
@@ -28,7 +29,7 @@ import com.example.voicewallet.domain.SmartCategorizer
 /** Простой ручной DI-контейнер. При росте проекта можно заменить на Hilt. */
 class AppContainer(context: Context) {
     private val db = Room.databaseBuilder(context, AppDatabase::class.java, "voicewallet.db")
-        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
         .addCallback(AppDatabase.SEED_ON_CREATE)
         .build()
 
@@ -40,6 +41,8 @@ class AppContainer(context: Context) {
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
     private val network = NetworkStatus(context)
+
+    val exchangeRates = ExchangeRates(context, { network.isOnline() })
 
     /** ИИ-разбор свободной речи: свой прокси, если настроен, иначе Gemini через Firebase, если он подключён. Иначе null: только локальные правила. */
     val assistant: IntentSource? =

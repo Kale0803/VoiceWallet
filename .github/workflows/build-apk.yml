@@ -34,6 +34,17 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
 
+      # Живы ли источники курсов и в каком они формате (тесты приложения работают без сети).
+      - name: Check exchange rate sources
+        continue-on-error: true
+        run: |
+          mkdir -p probe
+          for url in https://www.nbkr.kg/XML/daily.xml https://www.nbkr.kg/XML/weekly.xml https://open.er-api.com/v6/latest/USD; do
+            echo "== $url"
+            curl -sS -m 20 -w '\nHTTP %{http_code} %{url_effective}\n' "$url" | head -c 6000
+            echo
+          done | tee probe/rates.txt
+
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
 
@@ -50,6 +61,7 @@ jobs:
         run: |
           d=$(mktemp -d)
           cp app/build/screenshots/*.png "$d"/
+          cp probe/rates.txt "$d"/ || true
           echo "commit ${{ github.sha }}" > "$d/COMMIT.txt"
           cd "$d"
           git init -q -b ci-screenshots

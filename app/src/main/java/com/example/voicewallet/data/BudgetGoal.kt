@@ -19,6 +19,8 @@ data class GoalEntity(
     val name: String,
     val targetMinor: Long,
     val createdAt: Long,
+    /** Когда цель удалена; null — цель действует. Строка остаётся, чтобы не потерять историю движения денег. */
+    val deletedAt: Long? = null,
 )
 
 /**

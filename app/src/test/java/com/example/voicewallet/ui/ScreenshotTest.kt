@@ -9,6 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -234,5 +238,32 @@ class ScreenshotEmptyTest {
         view.draw(Canvas(bmp))
         File("build/screenshots").apply { mkdirs() }
             .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Кадры заставки в разные моменты: по ним глазами проверяется порядок появления частей логотипа. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotSplashTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun splashFrames() {
+        var time by mutableFloatStateOf(0f)
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                Box(Modifier.fillMaxSize().background(Color(0xFF161513)), Alignment.Center) { SplashArt(time = { time }) }
+            }
+        }
+        File("build/screenshots").mkdirs()
+        for (ms in listOf(200, 420, 650, 1_100)) {
+            time = ms.toFloat()
+            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            File("build/screenshots/splash-$ms.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
     }
 }

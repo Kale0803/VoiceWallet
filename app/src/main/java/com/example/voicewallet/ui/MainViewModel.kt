@@ -1,5 +1,10 @@
 package com.example.voicewallet.ui
 
+import kotlinx.coroutines.withTimeoutOrNull
+import com.example.voicewallet.domain.FxQuote
+import com.example.voicewallet.domain.Fx
+import com.example.voicewallet.domain.ForeignCurrency
+import com.example.voicewallet.domain.ForeignAmount
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -88,6 +93,7 @@ import com.example.voicewallet.domain.CategoryConcepts
 import com.example.voicewallet.domain.GeminiAssistant
 
 const val DAY_MS = 24L * 60 * 60 * 1000
+private const val RATE_WAIT_MS = 5_000L
 
 /** Копия весит килобайты или единицы мегабайт; всё, что больше, точно не она. */
 private const val MAX_BACKUP_BYTES = 64 * 1024 * 1024
@@ -109,6 +115,8 @@ data class Draft(
     val newCategory: NewCategory? = null,
     /** Пользователь выбрал категорию сам: подсказки по описанию её больше не меняют. */
     val categoryPicked: Boolean = false,
+    /** Сумма названа в другой валюте: что и по какому курсу пересчитано. */
+    val fx: FxQuote? = null,
 )
 
 data class Summary(val income: Long = 0, val expense: Long = 0) {
@@ -123,8 +131,8 @@ data class ChatMessage(val id: Long, val fromUser: Boolean, val text: String, va
 
 /** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
 sealed interface PendingAction {
-    data class Transfer(val fromId: Long?, val toId: Long?, val amountMinor: Long?) : PendingAction
-    data class Adjust(val accountId: Long, val newBalanceMinor: Long?) : PendingAction
+    data class Transfer(val fromId: Long?, val toId: Long?, val amountMinor: Long?, val fx: FxQuote? = null) : PendingAction
+    data class Adjust(val accountId: Long, val newBalanceMinor: Long?, val fx: FxQuote? = null) : PendingAction
 }
 
 /** Бюджет категории за текущий месяц. */
@@ -279,6 +287,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         launchSafe { onResult(goalRepo.contribute(goalId, accountId, amountMinor)) }
     }
 
+    /** [returnToAccountId] == null — удалить без изменения балансов. */
+    fun deleteGoal(goalId: Long, returnToAccountId: Long?, onResult: (OpResult<Unit>) -> Unit) {
+        launchSafe { onResult(goalRepo.delete(goalId, returnToAccountId)) }
+    }
+
     // ---- аналитика ----
 
     private val _analyticsPeriod = MutableStateFlow(AnalyticsPeriod.THIS_MONTH)
@@ -411,6 +424,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val events: Flow<UiEvent> = _events.receiveAsFlow()
 
     init {
+        // Курсы обновляются заранее, чтобы были под рукой и без интернета. Неудача ничего не ломает.
+        viewModelScope.launch { runCatching { container.exchangeRates.refreshIfStale() } }
         launchSafe {
             voice.finalResults.collect { submitPhrase(it, TxSource.VOICE) }
         }
@@ -756,7 +771,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
-        val intent = parsed
+        var fx: FxQuote? = null
+        val takesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance
+        val foreign = if (takesMoney) ForeignCurrency.detect(text) else null
+        val intent = if (foreign == null) parsed else {
+            val quote = quoteFor(foreign)
+            fx = quote
+            // Число в чужой валюте никогда не попадает в сумму как сомы: без курса поле остаётся пустым.
+            when (val p = parsed) {
+                is VoiceIntent.AddTransaction -> p.copy(amountMinor = quote.somMinor, note = ForeignCurrency.cleanNote(p.note))
+                is VoiceIntent.Transfer -> p.copy(amountMinor = quote.somMinor)
+                is VoiceIntent.AdjustBalance -> p.copy(newBalanceMinor = quote.somMinor)
+                else -> p
+            }
+        }
+        if (fx != null && fx.somMinor == null) say(str(R.string.fx_no_rate), source)
         fun nameOf(id: Long) = active.firstOrNull { it.account.id == id }?.let { accountName(it.account) }.orEmpty()
         fun namesOf(ids: List<Long>) = ids.joinToString(", ") { nameOf(it) }
 
@@ -786,6 +815,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     source = source,
                     timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
                     autoSource = choice.source,
+                    fx = fx,
                 )
                 if (accountId != 0L) say(str(R.string.ans_draft_ready), source)
             }
@@ -797,12 +827,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val from = (intent.from as? AccountMatch.Found)?.id
                     val to = (intent.to as? AccountMatch.Found)?.id
                     if (from == null || to == null) say(str(R.string.ask_transfer_accounts), source)
-                    _pending.value = PendingAction.Transfer(from, to, intent.amountMinor)
+                    _pending.value = PendingAction.Transfer(from, to, intent.amountMinor, fx)
                 }
             }
 
             is VoiceIntent.AdjustBalance -> when (val m = intent.account) {
-                is AccountMatch.Found -> _pending.value = PendingAction.Adjust(m.id, intent.newBalanceMinor)
+                is AccountMatch.Found -> _pending.value = PendingAction.Adjust(m.id, intent.newBalanceMinor, fx)
                 is AccountMatch.Ambiguous -> say(str(R.string.ask_adjust_account_ambiguous, namesOf(m.ids)), source)
                 AccountMatch.NotMentioned -> say(str(R.string.ask_adjust_account), source)
             }
@@ -894,6 +924,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             is VoiceIntent.Reply -> say(intent.text, source)
             VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
         }
+    }
+
+    private suspend fun quoteFor(foreign: ForeignAmount): FxQuote {
+        // Свежие курсы ждём недолго: без сети или при медленном ответе берём сохранённые, с их датой.
+        val refresh = viewModelScope.launch { runCatching { container.exchangeRates.refreshIfStale() } }
+        withTimeoutOrNull(RATE_WAIT_MS) { refresh.join() }
+        val rate = container.exchangeRates.rate(foreign.code)
+        return FxQuote(foreign.code, foreign.amountMinor, rate?.perUnit.orEmpty(), rate?.date, rate?.source)
+    }
+
+    fun reorderAccounts(ids: List<Long>) {
+        launchSafe { accountRepo.reorder(ids) }
     }
 
     fun newManualDraft(type: TxType = TxType.EXPENSE) {
@@ -1045,7 +1087,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         type = d.type,
                         amountMinor = minor,
                         categoryKey = categoryKey,
-                        note = FinanceRules.normalizeNote(d.note),
+                        note = d.fx?.let { Fx.withTag(d.note, it.noteTag(minor)) } ?: FinanceRules.normalizeNote(d.note),
                         timestamp = d.timestamp,
                         accountId = accountId,
                         source = d.source,

@@ -87,6 +87,15 @@ def tap(text, timeout=15):
     time.sleep(1.2)
 
 
+def scroll_to(text):
+    for _ in range(4):
+        sh("input swipe 540 1900 540 600 200")
+        time.sleep(1)
+        if find(text, 1) is not None:
+            return True
+    return False
+
+
 def shot(name):
     with open(os.path.join(out, name + ".png"), "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
@@ -139,7 +148,7 @@ def rows(sql):
 
 
 def money_state():
-    return {t: rows(f"SELECT * FROM {t} ORDER BY 1") for t in ("accounts", "transactions", "transfers", "categories")}
+    return {t: rows(f"SELECT * FROM {t} ORDER BY 1") for t in ("accounts", "transactions", "transfers", "categories", "goal_contributions")}
 
 
 adb("wait-for-device")
@@ -167,6 +176,8 @@ try:
     def seed(c):
         c.execute("INSERT INTO transactions(type,amountMinor,categoryKey,note,timestamp,accountId,source) "
                   "VALUES('EXPENSE',12345,'other_expense','upgrade-marker',?,1,'MANUAL')", (now,))
+        c.execute("INSERT INTO goals(id,name,targetMinor,createdAt) VALUES(1,'SmokeGoal',90000,?)", (now,))
+        c.execute("INSERT INTO goal_contributions(goalId,accountId,amountMinor,timestamp) VALUES(1,1,700,?)", (now,))
         c.execute("INSERT INTO transfers(fromAccountId,toAccountId,amountMinor,note,timestamp) VALUES(1,2,5000,'t',?)", (now,))
 
     with_db(seed, write=True)
@@ -228,7 +239,71 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    # 6. Тема и язык: переключаются и переживают перезапуск
+    check("версия в настройках берётся из сборки", find("1.1.0 (4)") is not None or scroll_to("1.1.0 (4)"))
+    shot("08b_version")
+    sh("input swipe 540 700 540 2000 200")
+    time.sleep(1)
+
+    # 6. Удаление цели с возвратом денег на счёт
+    launch()
+    tap("Reports")
+    tap("Goals")
+    shot("12_goals")
+    tap("Delete goal “SmokeGoal”")
+    tap("Return the money to an account")
+    tap("Cash")
+    shot("13_goal_delete")
+    tap("Remove")
+    time.sleep(2)
+    deleted = rows("SELECT deletedAt FROM goals WHERE id=1")
+    saved = rows("SELECT COALESCE(SUM(amountMinor),0) FROM goal_contributions WHERE goalId=1")[0][0]
+    check("цель удалена, деньги вернулись на счёт", bool(deleted and deleted[0][0]) and saved == 0, f"{deleted} {saved}")
+
+    # 7. Перетаскивание карточки счёта долгим нажатием
+    order_sql = "SELECT id FROM accounts ORDER BY sortOrder, id"
+    launch()
+    before_order = [r[0] for r in rows(order_sql)]
+    launch()
+    first, second = find("Cash"), find("Simbank")
+    if first is None or second is None:
+        raise RuntimeError("нет карточек счетов на главной")
+    (x1, y1), (x2, _) = center(first), center(second)
+    sh(f"input draganddrop {x1} {y1} {x2 + 120} {y1} 2000")
+    time.sleep(3)
+    shot("14_reordered")
+    after_order = [r[0] for r in rows(order_sql)]
+    check("долгое нажатие и перетаскивание меняют порядок счетов, он сохраняется после перезапуска",
+          after_order != before_order and sorted(after_order) == sorted(before_order), f"{before_order} -> {after_order}")
+
+    # 8. Другая валюта без сети: курс из сохранённого кэша
+    stop()
+    cache = ('<?xml version="1.0" encoding="utf-8" standalone="yes" ?><map>'
+             '<string name="rates">{&quot;USD&quot;:{&quot;rate&quot;:&quot;87.4&quot;,&quot;date&quot;:&quot;2026-12-20&quot;,'
+             '&quot;source&quot;:&quot;nbkr.kg&quot;}}</string><long name="fetched_at" value="1" /></map>')
+    with tempfile.NamedTemporaryFile("w", suffix=".xml", delete=False) as f:
+        f.write(cache)
+    adb("push", f.name, "/data/local/tmp/rates.xml")
+    prefs = f"/data/data/{PKG}/shared_prefs"
+    sh(f"mkdir -p {prefs}; cp /data/local/tmp/rates.xml {prefs}/exchange_rates.xml; "
+       f"chown -R $(stat -c %u:%g /data/data/{PKG}) {prefs}; restorecon -R {prefs}")
+    launch()
+    tap("Voice input")
+    time.sleep(3)
+    tap("Type or say a command")
+    sh("input text 'spent%s5%sdollars%son%scoffee%sfrom%scash'")
+    time.sleep(1)
+    tap("Send")
+    time.sleep(3)
+    shot("15_currency_draft")
+    check("конвертация показана до сохранения", find("5 USD → 437 som · rate 87.4") is not None)
+    tap("Save")
+    time.sleep(3)
+    got = rows("SELECT amountMinor, note FROM transactions WHERE amountMinor=43700")
+    check("5 долларов записаны как 437 сом с пометкой в заметке", len(got) == 1 and "(5 USD × 87.4)" in got[0][1], str(got))
+
+    # 9. Тема и язык: переключаются и переживают перезапуск
+    launch()
+    tap("Settings")
     tap("Dark")
     time.sleep(2)
     shot("09_dark")
@@ -244,7 +319,7 @@ try:
     m = re.search(r"TOTAL PSS:\s+(\d+)", mem) or re.search(r"TOTAL\s+(\d+)", mem)
     log(f"Память (PSS) на главной: {int(m.group(1)) // 1024 if m else '?'} МБ")
 
-    # 7. Случайные нажатия
+    # 10. Случайные нажатия
     count_before = rows("SELECT COUNT(*) FROM accounts")[0][0]
     launch()
     res = sh(f"monkey -p {PKG} -s 42 --pct-syskeys 0 --pct-appswitch 0 --throttle 50 3000", check=False)

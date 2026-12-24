@@ -42,6 +42,15 @@ class BackupCodecTest {
         assertNull(r.data.adjustments[0].reason)
     }
 
+    @Test fun deletedGoalMarkSurvivesAndOldBackupsWithoutItStillLoad() {
+        val deleted = data.copy(goals = data.goals.map { it.copy(deletedAt = 7_000) })
+        val r = BackupCodec.decode(BackupCodec.encode(deleted, 0, 5)) as BackupDecode.Ok
+        assertEquals(7_000L, r.data.goals.single().deletedAt)
+
+        val old = json().also { it.row("goals").remove("deletedAt") }
+        assertNull((decode(old) as BackupDecode.Ok).data.goals.single().deletedAt)
+    }
+
     @Test fun unknownExtraFieldsAreIgnored() {
         val o = json().put("futureField", 1)
         o.row("transactions").put("futureField", "x")

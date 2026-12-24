@@ -20,7 +20,7 @@ object HistoryLearner {
 
     private val stopWords = setOf("для", "что", "при", "под", "над", "про", "the", "for", "and", "with", "from", "this", "that")
 
-    fun normalize(note: String): String = note.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    fun normalize(note: String): String = Fx.withoutTag(note).lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
 
     /** Значимые слова заметки: не короче 3 букв, не числа и не служебные слова. */
     fun stems(note: String): Set<String> =

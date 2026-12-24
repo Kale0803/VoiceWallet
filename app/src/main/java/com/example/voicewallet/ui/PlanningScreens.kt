@@ -29,9 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,8 +88,6 @@ private fun levelColor(level: BudgetLevel): Color = when (level) {
     BudgetLevel.WARN_80 -> MaterialTheme.colorScheme.tertiary
     BudgetLevel.WARN_90, BudgetLevel.OVER -> appColors.expense
 }
-
-private fun amountInput(value: String): String = value.filter { it.isDigit() || it == '.' || it == ',' }
 
 private fun paneContent(padding: PaddingValues) =
     PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 24.dp)
@@ -548,6 +548,7 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
     val cs = MaterialTheme.colorScheme
     var showNew by remember { mutableStateOf(false) }
     var contribution by remember { mutableStateOf<Pair<GoalProgress, Boolean>?>(null) } // цель, возврат?
+    var deleting by remember { mutableStateOf<GoalProgress?>(null) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -581,6 +582,9 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                         )
                     }
                     Text("$pct%", style = MaterialTheme.typography.titleMedium, color = accent)
+                    IconButton(onClick = { deleting = g }) {
+                        Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.goal_delete, g.goal.name), tint = cs.onSurfaceVariant)
+                    }
                 }
                 ProgressBar(pct / 100f, accent)
                 if (reached) Text(stringResource(R.string.goal_reached), style = MaterialTheme.typography.labelLarge, color = appColors.income)
@@ -614,6 +618,9 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
     }
 
     if (showNew) NewGoalForm(vm, onDismiss = { showNew = false })
+    deleting?.let { g ->
+        DeleteGoalForm(vm, g, accounts.filter { !it.account.isArchived }, onDismiss = { deleting = null })
+    }
     contribution?.let { (g, withdraw) ->
         ContributeForm(vm, g, withdraw, accounts.filter { !it.account.isArchived }, onDismiss = { contribution = null })
     }
@@ -682,5 +689,58 @@ private fun ContributeForm(
             keyboardType = KeyboardType.Decimal,
         )
         error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+/** Подтверждение удаления цели. Если в цели есть деньги, пользователь сам решает, что с ними делать. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeleteGoalForm(
+    vm: MainViewModel,
+    goal: GoalProgress,
+    accounts: List<AccountBalance>,
+    onDismiss: () -> Unit,
+) {
+    val hasMoney = goal.savedMinor > 0
+    val currency = stringResource(R.string.currency_symbol)
+    val cs = MaterialTheme.colorScheme
+    // Ни вариант, ни счёт не подставляются молча: речь о деньгах.
+    var giveBack by remember { mutableStateOf<Boolean?>(null) }
+    var accountId by remember { mutableStateOf<Long?>(null) }
+    var error by remember { mutableStateOf<FinanceError?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    FormSheet(
+        title = stringResource(R.string.goal_delete_title, goal.goal.name),
+        confirmLabel = stringResource(R.string.remove),
+        confirmEnabled = !hasMoney || giveBack == false || (giveBack == true && accountId != null),
+        onConfirm = {
+            busy = true
+            vm.deleteGoal(goal.goal.id, accountId.takeIf { giveBack == true }) { res ->
+                busy = false
+                if (res is OpResult.Err) error = res.error else onDismiss()
+            }
+        },
+        onDismiss = onDismiss,
+        busy = busy,
+    ) {
+        if (!hasMoney) {
+            Text(stringResource(R.string.goal_delete_empty), color = cs.onSurfaceVariant)
+        } else {
+            Text(stringResource(R.string.goal_delete_saved, "${Money.format(goal.savedMinor)} $currency"), color = cs.onSurfaceVariant)
+            Pill(stringResource(R.string.goal_delete_return), selected = giveBack == true, onClick = { giveBack = true })
+            Pill(stringResource(R.string.goal_delete_keep), selected = giveBack == false, onClick = { giveBack = false })
+            if (giveBack == true) {
+                Text(stringResource(R.string.goal_account), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    accounts.forEach { a ->
+                        Pill(a.account.displayName(), selected = accountId == a.account.id, onClick = { accountId = a.account.id })
+                    }
+                }
+            }
+            if (giveBack == false) {
+                Text(stringResource(R.string.goal_delete_keep_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+        }
+        error?.let { Text(planningError(it), color = cs.error) }
     }
 }

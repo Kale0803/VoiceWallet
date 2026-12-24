@@ -227,7 +227,7 @@
     <string name="ai_status">ИИ-категоризация</string>
     <string name="ai_on">Прокси настроен</string>
     <string name="ai_off">Выключена (локальные правила)</string>
-    <string name="offline_note">Учёт денег, счета, бюджеты и аналитика работают полностью офлайн. Интернет нужен только для необязательной ИИ-категоризации.</string>
+    <string name="offline_note">Учёт денег, счета, бюджеты и аналитика работают без интернета. Интернет нужен только для необязательного ИИ и обновления курсов валют.</string>
     <string name="section_cash">Наличные</string>
     <string name="section_banks">Банки и карты</string>
     <string name="accounts_count">Счетов: %1$d</string>
@@ -301,4 +301,21 @@
     <string name="theme_system">Системная</string>
     <string name="back">Назад</string>
     <string name="budget_empty_sub">Задайте месячный лимит на категорию, чтобы видеть остаток.</string>
+    <string name="goal_delete">Удалить цель «%1$s»</string>
+    <string name="goal_delete_title">Удалить цель «%1$s»?</string>
+    <string name="goal_delete_empty">В цели нет денег. Балансы счетов не изменятся.</string>
+    <string name="goal_delete_saved">В цели накоплено %1$s.</string>
+    <string name="goal_delete_return">Вернуть деньги на счёт</string>
+    <string name="goal_delete_keep">Удалить без изменения балансов</string>
+    <string name="goal_delete_keep_hint">Деньги останутся списанными со счетов.</string>
+    <string name="move_left">Переместить левее</string>
+    <string name="move_right">Переместить правее</string>
+    <string name="fx_line">%1$s → %2$s сом · курс %3$s</string>
+    <string name="fx_rate_from">Курс %1$s от %2$s</string>
+    <string name="fx_rate_manual">Курс введён вручную</string>
+    <string name="fx_no_rate">Нет сохранённого курса. Введите курс или сумму в сомах.</string>
+    <string name="fx_rate_label">Сомов за 1 %1$s</string>
+    <string name="fx_keep_som">Сумма в сомах, не конвертировать</string>
+    <string name="fx_sources">Курсы валют</string>
+    <string name="fx_sources_desc">Нацбанк КР; Rates By Exchange Rate API</string>
 </resources>

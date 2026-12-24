@@ -20,7 +20,7 @@ interface BudgetDao {
 
 @Dao
 interface GoalDao {
-    @Query("SELECT * FROM goals ORDER BY createdAt, id")
+    @Query("SELECT * FROM goals WHERE deletedAt IS NULL ORDER BY createdAt, id")
     fun observeGoals(): Flow<List<GoalEntity>>
 
     @Query("SELECT * FROM goal_contributions ORDER BY timestamp DESC, id DESC")
@@ -28,6 +28,9 @@ interface GoalDao {
 
     @Query("SELECT * FROM goals WHERE id = :id")
     suspend fun getGoal(id: Long): GoalEntity?
+
+    @Query("UPDATE goals SET deletedAt = :deletedAt WHERE id = :id")
+    suspend fun markDeleted(id: Long, deletedAt: Long)
 
     @Insert
     suspend fun insertGoal(goal: GoalEntity): Long
