@@ -245,6 +245,7 @@ try:
     time.sleep(1)
 
     # 6. Удаление цели с возвратом денег на счёт
+    stop()
     launch()
     tap("Reports")
     tap("Goals")
@@ -261,10 +262,13 @@ try:
 
     # 7. Перетаскивание карточки счёта долгим нажатием
     order_sql = "SELECT id FROM accounts ORDER BY sortOrder, id"
-    launch()
     before_order = [r[0] for r in rows(order_sql)]
     launch()
-    first, second = find("Cash"), find("Simbank")
+    find("Simbank")
+    tree = nodes()
+    # Первое вхождение — карточка в ряду счетов: ниже названия счетов могут повторяться в операциях.
+    first = next((n for n in tree if n.get("text") == "Cash"), None)
+    second = next((n for n in tree if n.get("text") == "Simbank"), None)
     if first is None or second is None:
         raise RuntimeError("нет карточек счетов на главной")
     (x1, y1), (x2, _) = center(first), center(second)
@@ -302,6 +306,7 @@ try:
     check("5 долларов записаны как 437 сом с пометкой в заметке", len(got) == 1 and "(5 USD × 87.4)" in got[0][1], str(got))
 
     # 9. Тема и язык: переключаются и переживают перезапуск
+    stop()
     launch()
     tap("Settings")
     tap("Dark")
