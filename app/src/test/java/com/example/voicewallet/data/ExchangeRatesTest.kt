@@ -64,6 +64,26 @@ class ExchangeRatesTest {
         assertNull(rates.rate("USD"))
     }
 
+    /** Так выглядит настоящий weekly.xml НБКР: между номиналом и курсом стоит ValidFor. */
+    @Test fun weeklyFileWithValidForIsRead() {
+        val xml = """<?xml version="1.0" encoding="windows-1251" ?>
+<CurrencyRates Name="Weekly Exchange Rates" Date="19.12.2026">
+<Currency ISOCode="GBP">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>111,7558</Value>
+</Currency>
+<Currency ISOCode="UZS">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0719</Value>
+</Currency>
+</CurrencyRates>"""
+        val rates = ExchangeRates.parseNbkr(xml)
+        assertEquals(ExchangeRate("111.756", "2026-12-19", ExchangeRates.SOURCE_NBKR), rates["GBP"])
+        assertEquals("0.00719", rates["UZS"]!!.perUnit)
+    }
+
     @Test fun brokenAnswersAreIgnored() {
         assertEquals(emptyMap<String, ExchangeRate>(), ExchangeRates.parseNbkr("<html>error</html>"))
         assertEquals(emptyMap<String, ExchangeRate>(), ExchangeRates.parseOpenApi("""{"result":"error"}"""))

@@ -68,7 +68,7 @@ class ExchangeRates(
 
         private val xmlDate = Regex("""<CurrencyRates[^>]*\bDate="(\d{2}\.\d{2}\.\d{4})"""")
         private val xmlCurrency = Regex(
-            """<Currency\s+ISOCode="([A-Z]{3})"\s*>\s*<Nominal>\s*(\d+)\s*</Nominal>\s*<Value>\s*([\d.,]+)\s*</Value>"""
+            """<Currency\s+ISOCode="([A-Z]{3})"\s*>\s*<Nominal>\s*(\d+)\s*</Nominal>\s*(?:<ValidFor>[^<]*</ValidFor>\s*)?<Value>\s*([\d.,]+)\s*</Value>"""
         )
 
         fun parseNbkr(xml: String): Map<String, ExchangeRate> = runCatching {
