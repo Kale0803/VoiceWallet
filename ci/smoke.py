@@ -143,9 +143,15 @@ def money_state():
 
 
 adb("wait-for-device")
-adb("root")
-time.sleep(3)
-adb("wait-for-device")
+# Только что поднятый эмулятор иногда рвёт соединение на первом «adb root»: повторяем.
+for attempt in range(6):
+    adb("root", check=False)
+    time.sleep(5)
+    adb("wait-for-device")
+    if adb("shell", "id -u", check=False).strip() == "0":
+        break
+else:
+    sys.exit("эмулятор не дал root")
 # Без сети: проверяем офлайн-режим и не тратим квоту Gemini тестовыми фразами.
 sh("svc wifi disable; svc data disable")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
