@@ -36,6 +36,9 @@ class MainViewModelTest {
     private fun enter(vm: MainViewModel, note: String, accountId: Long = 1) {
         vm.newManualDraft(TxType.EXPENSE)
         settle()
+        var opened = 0
+        while (vm.draft.value == null && opened++ < 20) settle()
+        assertNotNull(vm.draft.value)
         vm.updateDraft { it.copy(amount = "100", accountId = accountId, note = note) }
         vm.confirmDraft() // сразу, не дожидаясь подсказки категории
         settle()
