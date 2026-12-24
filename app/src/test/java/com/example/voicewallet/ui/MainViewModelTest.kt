@@ -39,6 +39,9 @@ class MainViewModelTest {
         vm.updateDraft { it.copy(amount = "100", accountId = accountId, note = note) }
         vm.confirmDraft() // сразу, не дожидаясь подсказки категории
         settle()
+        // В холодном процессе первая запись бывает долгой: ждём, пока форма закроется (при ошибке она остаётся).
+        var waited = 0
+        while (accountId == 1L && vm.draft.value != null && waited++ < 20) settle()
     }
 
     @Test
