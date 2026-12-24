@@ -83,6 +83,10 @@ jobs:
         with:
           name: VoiceWallet-apk
           path: new
+      - uses: actions/download-artifact@v4
+        with:
+          name: room-schemas-and-mapping
+          path: extra
       - name: Download the previous build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,6 +107,7 @@ jobs:
         run: |
           d=$(mktemp -d)
           cp smoke/* "$d"/
+          cp -r extra/app/schemas "$d"/ 2>/dev/null || cp -r extra/schemas "$d"/
           echo "commit ${{ github.sha }}" > "$d/COMMIT.txt"
           cd "$d"
           git init -q -b ci-smoke

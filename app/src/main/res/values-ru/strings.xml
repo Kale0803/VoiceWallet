@@ -239,7 +239,7 @@
     <string name="action_expense">Расход</string>
     <string name="action_income">Доход</string>
     <string name="ans_draft_ready">Проверьте данные и подтвердите операцию.</string>
-    <string name="ai_privacy_on">Помощник понимает свободную речь с помощью ИИ. На ваш прокси уходят только фраза и названия счетов, но не балансы и история.</string>
+    <string name="ai_privacy_on">Помощник понимает свободную речь с помощью ИИ (Google Gemini или ваш прокси, если он настроен). Уходят только фраза и названия счетов и категорий, но не балансы и история.</string>
     <string name="ai_user_off">ИИ-помощник выключен. Работают только локальные правила.</string>
     <string name="assistant_title">ИИ-помощник</string>
     <string name="assistant_mode_ai">Понимает свободную речь</string>

@@ -240,7 +240,7 @@
     <string name="action_expense">Expense</string>
     <string name="action_income">Income</string>
     <string name="ans_draft_ready">Check the details and confirm the entry.</string>
-    <string name="ai_privacy_on">Assistant understands free-form phrases with AI. Only the phrase and account names are sent to your proxy, never balances or history.</string>
+    <string name="ai_privacy_on">Assistant understands free-form phrases with AI (Google Gemini, or your proxy if set up). Only the phrase and the names of accounts and categories are sent, never balances or history.</string>
     <string name="ai_user_off">AI assistant is turned off. Local rules only.</string>
     <string name="assistant_title">AI assistant</string>
     <string name="assistant_mode_ai">Understands free-form speech</string>

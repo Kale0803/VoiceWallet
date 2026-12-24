@@ -45,11 +45,25 @@ def nodes():
     return []
 
 
+def dismiss_system_dialog(tree):
+    """На медленном эмуляторе всплывает «System UI isn't responding» и закрывает приложение собой."""
+    wait = [n for n in tree if n.get("text") == "Wait" and n.get("package") == "android"]
+    if wait:
+        log("системное окно «не отвечает» закрыто кнопкой Wait")
+        x, y = center(wait[0])
+        sh(f"input tap {x} {y}")
+        time.sleep(2)
+    return bool(wait)
+
+
 def find(text, timeout=15):
     """Последний узел с таким текстом или описанием: верхние окна идут в дампе позже."""
     end = time.time() + timeout
     while True:
-        hit = [n for n in nodes() if text in (n.get("text"), n.get("content-desc"))]
+        tree = nodes()
+        if dismiss_system_dialog(tree):
+            continue
+        hit = [n for n in tree if text in (n.get("text"), n.get("content-desc"))]
         if hit:
             return hit[-1]
         if time.time() > end:
@@ -66,6 +80,7 @@ def tap(text, timeout=15):
     n = find(text, timeout)
     if n is None:
         shot("missing")
+        log("на экране: " + str([(n.get("package"), n.get("text")) for n in nodes() if n.get("text")][:25]))
         raise RuntimeError(f"не найден элемент «{text}»")
     x, y = center(n)
     sh(f"input tap {x} {y}")
