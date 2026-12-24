@@ -91,7 +91,7 @@ enum class CardStyle(
     ),
 
     SUNSET(CardGroup.NATURE, R.string.card_sunset, listOf(Color(0xFF3B1C5A), Color(0xFFB8456B), Color(0xFFE8884A)), art = {
-        drawCircle(Color(0x66FFE08A), size.height * 0.24f, Offset(size.width * 0.8f, size.height * 0.34f))
+        drawCircle(Color(0x66FFE08A), size.height * 0.24f, Offset(size.width * 0.84f, size.height * 0.45f))
     }),
     MOUNTAINS(CardGroup.NATURE, R.string.card_mountains, listOf(Color(0xFF12355B), Color(0xFF3D7EA6)), art = {
         ridge(Color(0x550B1F33), 0.55f, 0.28f, 0.68f, 0.36f)
@@ -99,8 +99,8 @@ enum class CardStyle(
     }),
     NIGHT(CardGroup.NATURE, R.string.card_night, listOf(Color(0xFF020617), Color(0xFF172554)), art = {
         stars()
-        drawCircle(Color(0xFFF6F2E9), 16f * density, Offset(size.width * 0.82f, size.height * 0.26f))
-        drawCircle(Color(0xFF07102A), 15f * density, Offset(size.width * 0.82f - 8f * density, size.height * 0.26f - 5f * density))
+        drawCircle(Color(0xFFF6F2E9), 16f * density, Offset(size.width * 0.85f, size.height * 0.44f))
+        drawCircle(Color(0xFF07102A), 15f * density, Offset(size.width * 0.85f - 8f * density, size.height * 0.44f - 5f * density))
     });
 
     /** Цвета стрелок подобраны под светлый или тёмный фон. */

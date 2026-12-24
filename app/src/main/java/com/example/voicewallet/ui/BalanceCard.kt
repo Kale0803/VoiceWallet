@@ -99,8 +99,9 @@ fun BalanceCard(
             // Крупный «стикер» за цифрами: украшение, экранному диктору он не нужен.
             Text(
                 sticker,
-                fontSize = 84.sp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 14.dp).clearAndSetSemantics { },
+                fontSize = 62.sp,
+                // Ниже кнопки выбора стиля и выше плиток доходов и расходов.
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 18.dp).clearAndSetSemantics { },
             )
         }
         Column(Modifier.padding(22.dp)) {

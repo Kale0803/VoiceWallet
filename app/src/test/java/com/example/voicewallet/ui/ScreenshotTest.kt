@@ -1,5 +1,7 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.onRoot
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -122,7 +124,14 @@ open class ScreenshotTest {
     }
 
     private fun waitForData() {
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+        try {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            // Что было на экране в момент отказа: без этого причину по журналу не понять.
+            shot("fail-wait")
+            println("ЭКРАН: " + rule.onRoot(useUnmergedTree = true).printToString(maxDepth = 12).take(6000))
+            throw e
+        }
     }
 
     @Test fun screens() {
