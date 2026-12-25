@@ -90,7 +90,7 @@ class RecurringTest {
         val id = create()
         val later = LocalDate.parse("2027-03-31")
         repeat(3) { record(id, schedule(id).nextDay, later) }
-        val january = txs().minByOrNull { it.timestamp }!!
+        val january = txs().minByOrNull { it.id }!!
         db.transactionDao().delete(january)
         assertTrue(repo.save(input(id, today)) is OpResult.Ok)
         assertTrue(record(id, day, later) is OpResult.Ok)

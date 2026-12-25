@@ -169,9 +169,13 @@ open class ScreenshotTest {
                 com.example.voicewallet.data.RecurringInput(
                     0, type, amount, category, title, 1, com.example.voicewallet.data.RepeatPeriod.MONTHLY, date,
                 )
-            repo.save(input(TxType.EXPENSE, 25_000_00, "home", "Аренда", today))
-            repo.save(input(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3)))
-            repo.save(input(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10)))
+            val results = listOf(
+                repo.save(input(TxType.EXPENSE, 25_000_00, "home", "Аренда", today)),
+                repo.save(input(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3))),
+                repo.save(input(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10))),
+            )
+            val stored = repo.observeAll().first().size
+            check(stored == 3) { "расписаний $stored, ответы $results" }
         }
         waitForData()
         shot("51-home-due")
