@@ -185,6 +185,15 @@ open class ScreenshotTest {
         shot("52-forecast")
         click(text(R.string.rp_title))
         shot("53-recurring")
+        settle()
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        val inDb = runBlocking { app.container.recurringRepository.observeAll().first() }
+        val fresh = runBlocking { app.container.recurringRepository.observeOccurrences().first().size }
+        val found = rule.onAllNodesWithText(text(R.string.rp_confirm)).fetchSemanticsNodes().size
+        check(found > 0) {
+            "PLANDIAG db=${inDb.size} vm=${vm.recurring.value.size} done=$fresh events=${vm.forecast.value?.events?.size} " +
+                "today=${vm.today.value.toEpochDay()} rows=${inDb.map { "${it.nextDay}/${it.isEnabled}/${it.accountId}" }}"
+        }
         click(text(R.string.rp_confirm))
         shot("54-confirm")
     }
