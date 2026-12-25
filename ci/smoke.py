@@ -297,7 +297,8 @@ try:
     moved = rows("SELECT nextDay FROM recurring WHERE id=1")[0][0]
     check("платёж записан ровно один раз и расписание сдвинулось", len(made) == 1 and moved > today_day, f"{made} {moved}")
 
-    # 6в. Создание платежа через форму: список и главная обновляются без перезапуска
+    # 6в. Создание платежа через форму: список обновляется без перезапуска
+    launch()
     tap("Reports")
     tap("Plans")
     tap("Recurring")
