@@ -160,36 +160,6 @@ open class ScreenshotTest {
         shot("33-goals")
     }
 
-    @Test fun plans() {
-        seed()
-        waitForData()
-        val today = java.time.LocalDate.now()
-        // Тем же путём, что и форма: через ViewModel экрана, а не в обход него.
-        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        var answers = 0
-        fun add(type: TxType, amount: Long, category: String, title: String, date: java.time.LocalDate) =
-            rule.runOnUiThread {
-                vm.saveRecurring(
-                    com.example.voicewallet.data.RecurringInput(
-                        0, type, amount, category, title, 1, com.example.voicewallet.data.RepeatPeriod.MONTHLY, date,
-                    ),
-                ) { answers++ }
-            }
-        add(TxType.EXPENSE, 25_000_00, "home", "Аренда", today)
-        add(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3))
-        add(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10))
-        rule.waitUntil(10_000) { answers == 3 }
-        shot("51-home-due")
-        click(text(R.string.tab_stats))
-        click(text(R.string.plans_title))
-        click(text(R.string.fc_90))
-        shot("52-forecast")
-        click(text(R.string.rp_title))
-        shot("53-recurring")
-        click(text(R.string.rp_confirm))
-        shot("54-confirm")
-    }
-
     @Test fun planForm() {
         seed()
         waitForData()

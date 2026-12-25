@@ -293,6 +293,40 @@ try:
     moved = rows("SELECT nextDay FROM recurring WHERE id=1")[0][0]
     check("платёж записан ровно один раз и расписание сдвинулось", len(made) == 1 and moved > today_day, f"{made} {moved}")
 
+    # 6в. Создание платежа через форму: список и главная обновляются без перезапуска
+    tap("Reports")
+    tap("Plans")
+    tap("Recurring")
+    tap("Add payment")
+    time.sleep(2)
+    tap("Name")
+    sh("input text SmokeNet")
+    tap("Amount")
+    sh("input text 555")
+    sh("input keyevent 4")  # спрятать клавиатуру
+    time.sleep(1)
+    tap("Bills & services")
+    if find("Cash", 2) is None:
+        sh("input swipe 540 1600 540 900 300")
+        time.sleep(1)
+    tap("Cash")
+    shot("18_plan_form")
+    tap("Save")
+    time.sleep(3)
+    shot("19_plan_saved")
+    stored = rows("SELECT amountMinor FROM recurring WHERE title='SmokeNet'")
+    check("платёж из формы записан в базу", stored == [(55500,)], str(stored))
+    check("новый платёж сразу виден в списке", find("SmokeNet", 5) is not None)
+    check("у платежа на сегодня есть кнопка подтверждения", find("Confirm or skip", 5) is not None)
+    tap("Confirm or skip")
+    time.sleep(1)
+    tap("Record operation")
+    time.sleep(3)
+    shot("20_plan_recorded")
+    check("после записи кнопка подтверждения исчезает без перезапуска", find("Confirm or skip", 2) is None)
+    got = rows("SELECT amountMinor FROM transactions WHERE note='SmokeNet'")
+    check("по платежу из формы создана одна операция", len(got) == 1, str(got))
+
     # 7. Перетаскивание карточки счёта долгим нажатием
     order_sql = "SELECT id FROM accounts ORDER BY sortOrder, id"
     before_order = [r[0] for r in rows(order_sql)]
