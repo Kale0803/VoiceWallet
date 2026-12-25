@@ -162,22 +162,23 @@ open class ScreenshotTest {
 
     @Test fun plans() {
         seed()
-        val today = java.time.LocalDate.now()
-        runBlocking {
-            val repo = app.container.recurringRepository
-            fun input(type: TxType, amount: Long, category: String, title: String, date: java.time.LocalDate) =
-                com.example.voicewallet.data.RecurringInput(
-                    0, type, amount, category, title, 1, com.example.voicewallet.data.RepeatPeriod.MONTHLY, date,
-                )
-            val results = listOf(
-                repo.save(input(TxType.EXPENSE, 25_000_00, "home", "Аренда", today)),
-                repo.save(input(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3))),
-                repo.save(input(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10))),
-            )
-            val stored = repo.observeAll().first().size
-            check(stored == 3) { "расписаний $stored, ответы $results" }
-        }
         waitForData()
+        val today = java.time.LocalDate.now()
+        // Тем же путём, что и форма: через ViewModel экрана, а не в обход него.
+        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        var answers = 0
+        fun add(type: TxType, amount: Long, category: String, title: String, date: java.time.LocalDate) =
+            rule.runOnUiThread {
+                vm.saveRecurring(
+                    com.example.voicewallet.data.RecurringInput(
+                        0, type, amount, category, title, 1, com.example.voicewallet.data.RepeatPeriod.MONTHLY, date,
+                    ),
+                ) { answers++ }
+            }
+        add(TxType.EXPENSE, 25_000_00, "home", "Аренда", today)
+        add(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3))
+        add(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10))
+        rule.waitUntil(10_000) { answers == 3 }
         shot("51-home-due")
         click(text(R.string.tab_stats))
         click(text(R.string.plans_title))
@@ -185,15 +186,6 @@ open class ScreenshotTest {
         shot("52-forecast")
         click(text(R.string.rp_title))
         shot("53-recurring")
-        settle()
-        val vm = androidx.lifecycle.ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        val inDb = runBlocking { app.container.recurringRepository.observeAll().first() }
-        val fresh = runBlocking { app.container.recurringRepository.observeOccurrences().first().size }
-        val found = rule.onAllNodesWithText(text(R.string.rp_confirm)).fetchSemanticsNodes().size
-        check(found > 0) {
-            "PLANDIAG db=${inDb.size} vm=${vm.recurring.value.size} done=$fresh events=${vm.forecast.value?.events?.size} " +
-                "today=${vm.today.value.toEpochDay()} rows=${inDb.map { "${it.nextDay}/${it.isEnabled}/${it.accountId}" }}"
-        }
         click(text(R.string.rp_confirm))
         shot("54-confirm")
     }

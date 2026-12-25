@@ -5,7 +5,9 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +72,39 @@ class MainViewModelTest {
         assertEquals(emptyList<TransactionEntity>(), saved())
         assertEquals(emptyList<String>(), custom().map { it.id })
         assertNotNull(vm.draft.value)
+    }
+
+    /** Экраны платежей и прогноза обновляются после сохранения и подтверждения, без перезапуска. */
+    @Test
+    fun recurringPaymentAppearsInListAndForecast() {
+        val vm = MainViewModel(app)
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
+        scope.launch { vm.recurring.collect {} }
+        scope.launch { vm.forecast.collect {} }
+        fun waitFor(condition: () -> Boolean) {
+            var n = 0
+            while (!condition() && n++ < 20) settle()
+        }
+        waitFor { vm.forecast.value != null }
+
+        vm.saveRecurring(
+            com.example.voicewallet.data.RecurringInput(
+                0, TxType.EXPENSE, 500, "bills", "Интернет", 1,
+                com.example.voicewallet.data.RepeatPeriod.MONTHLY, java.time.LocalDate.now(),
+            ),
+        ) {}
+        waitFor { vm.recurring.value.size == 1 && vm.forecast.value?.hasData == true }
+        assertEquals(1, vm.recurring.value.size)
+        assertEquals(true, vm.forecast.value?.hasData)
+
+        val item = vm.recurring.value.single()
+        vm.recordRecurring(item.id, item.nextDay, 500, 1) {}
+        vm.recordRecurring(item.id, item.nextDay, 500, 1) {}
+        waitFor { vm.recurring.value.single().nextDay > item.nextDay }
+        settle()
+        assertEquals(1, saved().size)
+        assertEquals(true, vm.recurring.value.single().nextDay > item.nextDay)
+        scope.cancel()
     }
 
     @Test
