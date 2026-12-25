@@ -19,6 +19,9 @@ data class BackupData(
     val budgets: List<BudgetEntity>,
     val goals: List<GoalEntity>,
     val contributions: List<GoalContributionEntity>,
+    /** Появились в 1.4.0: в старых копиях их нет. */
+    val recurring: List<RecurringEntity> = emptyList(),
+    val occurrences: List<OccurrenceEntity> = emptyList(),
 )
 
 /** Краткое описание файла копии для окна подтверждения. */
@@ -49,6 +52,8 @@ object BackupCodec {
     const val FORMAT = 1
 
     private const val MAX_ROWS = 1_000_000
+    /** Номер дня примерно до 2243 года. */
+    private const val MAX_DAY = 100_000L
     private const val MAX_MINOR = Money.MAX_MINOR
     /** Балансы и разницы корректировок складываются из многих операций, поэтому их предел шире. */
     private const val MAX_BALANCE = MAX_MINOR * 100
@@ -99,6 +104,16 @@ object BackupCodec {
             .put("goalContributions", arr(data.contributions) {
                 JSONObject().put("id", it.id).put("goalId", it.goalId).put("accountId", it.accountId)
                     .put("amountMinor", it.amountMinor).put("timestamp", it.timestamp)
+            })
+            .put("recurring", arr(data.recurring) {
+                JSONObject().put("id", it.id).put("type", it.type.name).put("amountMinor", it.amountMinor)
+                    .put("categoryKey", it.categoryKey).put("title", it.title).put("accountId", it.accountId)
+                    .put("period", it.period.name).put("anchorDay", it.anchorDay).put("nextDay", it.nextDay)
+                    .put("isEnabled", it.isEnabled).put("createdAt", it.createdAt)
+            })
+            .put("recurringOccurrences", arr(data.occurrences) {
+                JSONObject().put("scheduleId", it.scheduleId).put("dueDay", it.dueDay).put("status", it.status.name)
+                    .put("transactionId", it.transactionId ?: JSONObject.NULL).put("resolvedAt", it.resolvedAt)
             })
             .toString()
     }
@@ -213,11 +228,38 @@ object BackupCodec {
             )
         }
 
+        val recurring = if (!root.has("recurring")) emptyList() else root.rows("recurring") { o ->
+            RecurringEntity(
+                id = o.id(),
+                type = o.enum<TxType>("type"),
+                amountMinor = o.long("amountMinor", 1, MAX_MINOR),
+                categoryKey = o.text("categoryKey", 100),
+                title = o.text("title", FinanceRules.MAX_NAME),
+                accountId = o.long("accountId", min = 1),
+                period = o.enum<RepeatPeriod>("period"),
+                anchorDay = o.long("anchorDay", 0, MAX_DAY),
+                nextDay = o.long("nextDay", 0, MAX_DAY),
+                isEnabled = o.bool("isEnabled"),
+                createdAt = o.long("createdAt", min = 0),
+            ).also { if (it.nextDay < it.anchorDay) bad() }
+        }
+        val occurrences = if (!root.has("recurringOccurrences")) emptyList() else root.rows("recurringOccurrences") { o ->
+            OccurrenceEntity(
+                scheduleId = o.long("scheduleId", min = 1),
+                dueDay = o.long("dueDay", 0, MAX_DAY),
+                status = o.enum<OccurrenceStatus>("status"),
+                transactionId = if (o.isNull("transactionId")) null else o.long("transactionId", min = 1),
+                resolvedAt = o.long("resolvedAt", min = 0),
+            )
+        }
+
         // Без счетов и категорий приложение пустое и неработоспособное: такую копию не принимаем.
         if (accounts.isEmpty() || categories.isEmpty()) bad()
         unique(accounts.map { it.id }); unique(categories.map { it.id }); unique(transactions.map { it.id })
         unique(transfers.map { it.id }); unique(adjustments.map { it.id }); unique(goals.map { it.id })
         unique(contributions.map { it.id }); unique(budgets.map { it.categoryId })
+
+        unique(recurring.map { it.id }); unique(occurrences.map { it.scheduleId to it.dueDay })
 
         // Ссылки, на которых держится база (внешние ключи). Каждая обязана вести на существующую запись.
         val accountIds = accounts.map { it.id }.toSet()
@@ -227,7 +269,19 @@ object BackupCodec {
         if (adjustments.any { it.accountId !in accountIds }) bad()
         if (contributions.any { it.accountId !in accountIds || it.goalId !in goalIds }) bad()
 
-        val data = BackupData(accounts, categories, transactions, transfers, adjustments, budgets, goals, contributions)
+        val scheduleIds = recurring.map { it.id }.toSet()
+        if (recurring.any { it.accountId !in accountIds }) bad()
+        if (occurrences.any { it.scheduleId !in scheduleIds }) bad()
+
+        // Ссылку на удалённую операцию не переносим: после восстановления этот номер может занять другая.
+        val transactionIds = transactions.map { it.id }.toSet()
+        val linked = occurrences.map {
+            if (it.transactionId == null || it.transactionId in transactionIds) it else it.copy(transactionId = null)
+        }
+
+        val data = BackupData(
+            accounts, categories, transactions, transfers, adjustments, budgets, goals, contributions, recurring, linked,
+        )
         return BackupDecode.Ok(data, BackupSummary(exportedAt, accounts.size, transactions.size, transfers.size))
     }
 

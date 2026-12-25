@@ -16,7 +16,12 @@ interface BackupDao {
     @Query("SELECT * FROM goals ORDER BY id") suspend fun goals(): List<GoalEntity>
     @Query("SELECT * FROM goal_contributions ORDER BY id") suspend fun contributions(): List<GoalContributionEntity>
 
+    @Query("SELECT * FROM recurring ORDER BY id") suspend fun recurring(): List<RecurringEntity>
+    @Query("SELECT * FROM recurring_occurrences ORDER BY scheduleId, dueDay") suspend fun occurrences(): List<OccurrenceEntity>
+
     // Порядок удаления важен: у дочерних таблиц внешние ключи RESTRICT.
+    @Query("DELETE FROM recurring_occurrences") suspend fun clearOccurrences()
+    @Query("DELETE FROM recurring") suspend fun clearRecurring()
     @Query("DELETE FROM goal_contributions") suspend fun clearContributions()
     @Query("DELETE FROM transfers") suspend fun clearTransfers()
     @Query("DELETE FROM balance_adjustments") suspend fun clearAdjustments()
@@ -34,4 +39,6 @@ interface BackupDao {
     @Insert suspend fun insertBudgets(items: List<BudgetEntity>)
     @Insert suspend fun insertGoals(items: List<GoalEntity>)
     @Insert suspend fun insertContributions(items: List<GoalContributionEntity>)
+    @Insert suspend fun insertRecurring(items: List<RecurringEntity>)
+    @Insert suspend fun insertOccurrences(items: List<OccurrenceEntity>)
 }

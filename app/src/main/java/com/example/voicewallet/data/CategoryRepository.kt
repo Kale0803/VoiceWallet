@@ -89,6 +89,7 @@ class CategoryRepository(private val db: AppDatabase) {
         }
         val moved = dao.operationCount(id)
         dao.moveOperations(id, moveToId)
+        dao.moveSchedules(id, moveToId)
         dao.deleteBudget(id)
         dao.delete(id)
         OpResult.Ok(moved)

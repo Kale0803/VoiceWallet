@@ -15,8 +15,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BudgetEntity::class,
         GoalEntity::class,
         GoalContributionEntity::class,
+        RecurringEntity::class,
+        OccurrenceEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +28,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun budgetDao(): BudgetDao
     abstract fun goalDao(): GoalDao
+    abstract fun recurringDao(): RecurringDao
     abstract fun backupDao(): BackupDao
 
     companion object {
@@ -54,6 +57,13 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 MigrationSql.migrate4to5().forEach(db::execSQL)
+            }
+        }
+
+        /** Версия 5 -> 6: регулярные платежи. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MigrationSql.migrate5to6().forEach(db::execSQL)
             }
         }
 

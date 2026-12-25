@@ -3,6 +3,7 @@
 
 Запуск: smoke.py OLD.apk NEW.apk OUT_DIR. Нужен эмулятор с root (образ google_apis).
 """
+from datetime import date
 import os, re, sqlite3, statistics, subprocess, sys, tempfile, time
 import xml.etree.ElementTree as ET
 
@@ -239,7 +240,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.3.0 (6)") is not None or scroll_to("1.3.0 (6)"))
+    check("версия в настройках берётся из сборки", find("1.4.0 (7)") is not None or scroll_to("1.4.0 (7)"))
     shot("08b_version")
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
@@ -259,6 +260,38 @@ try:
     deleted = rows("SELECT deletedAt FROM goals WHERE id=1")
     saved = rows("SELECT COALESCE(SUM(amountMinor),0) FROM goal_contributions WHERE goalId=1")[0][0]
     check("цель удалена, деньги вернулись на счёт", bool(deleted and deleted[0][0]) and saved == 0, f"{deleted} {saved}")
+
+    # 6б. Регулярный платёж на сегодня: двойное подтверждение и перезапуск дают ровно одну операцию
+    stop()
+    today_day = date.fromisoformat(sh("date +%Y-%m-%d").strip()).toordinal() - date(1970, 1, 1).toordinal()
+
+    def seed_schedule(c):
+        c.execute("INSERT INTO recurring(id,type,amountMinor,categoryKey,title,accountId,period,anchorDay,nextDay,isEnabled,createdAt) "
+                  "VALUES(1,'EXPENSE',77700,'bills','SmokeRent',1,'MONTHLY',?,?,1,?)", (today_day, today_day, now))
+
+    with_db(seed_schedule, write=True)
+    launch()
+    tap("Reports")
+    tap("Plans")
+    shot("15_forecast")
+    check("прогноз показывает ожидаемый остаток", find("Expected balance") is not None)
+    check("до подтверждения операция не создана", not rows("SELECT id FROM transactions WHERE note='SmokeRent'"))
+    tap("Recurring")
+    shot("16_recurring")
+    tap("Confirm or skip")
+    time.sleep(1)
+    shot("17_confirm")
+    record = find("Record operation")
+    if record is None:
+        raise RuntimeError("нет кнопки Record operation")
+    x, y = center(record)
+    sh(f"input tap {x} {y}; input tap {x} {y}")
+    time.sleep(3)
+    stop()
+    launch()
+    made = rows("SELECT amountMinor FROM transactions WHERE note='SmokeRent'")
+    moved = rows("SELECT nextDay FROM recurring WHERE id=1")[0][0]
+    check("платёж записан ровно один раз и расписание сдвинулось", len(made) == 1 and moved > today_day, f"{made} {moved}")
 
     # 7. Перетаскивание карточки счёта долгим нажатием
     order_sql = "SELECT id FROM accounts ORDER BY sortOrder, id"

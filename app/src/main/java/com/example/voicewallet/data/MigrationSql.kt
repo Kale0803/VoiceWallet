@@ -139,10 +139,26 @@ object MigrationSql {
         "CREATE INDEX IF NOT EXISTS `index_goal_contributions_accountId` ON `goal_contributions` (`accountId`)",
     )
 
-    /** Схема для новой установки (Room создаёт таблицы сам; здесь — только стартовые данные). */
     /** 4 -> 5: пометка удалённой цели. */
     fun migrate4to5(): List<String> = listOf("ALTER TABLE `goals` ADD COLUMN `deletedAt` INTEGER")
 
+    /** 5 -> 6: расписания регулярных платежей и решения по датам. Старые таблицы не меняются. */
+    fun migrate5to6(): List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS `recurring` (" +
+            "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` TEXT NOT NULL, `amountMinor` INTEGER NOT NULL, " +
+            "`categoryKey` TEXT NOT NULL, `title` TEXT NOT NULL, `accountId` INTEGER NOT NULL, `period` TEXT NOT NULL, " +
+            "`anchorDay` INTEGER NOT NULL, `nextDay` INTEGER NOT NULL, `isEnabled` INTEGER NOT NULL, " +
+            "`createdAt` INTEGER NOT NULL, " +
+            "FOREIGN KEY(`accountId`) REFERENCES `accounts`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "CREATE INDEX IF NOT EXISTS `index_recurring_accountId` ON `recurring` (`accountId`)",
+        "CREATE TABLE IF NOT EXISTS `recurring_occurrences` (" +
+            "`scheduleId` INTEGER NOT NULL, `dueDay` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+            "`transactionId` INTEGER, `resolvedAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`scheduleId`, `dueDay`), " +
+            "FOREIGN KEY(`scheduleId`) REFERENCES `recurring`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+    )
+
+    /** Для новой установки: таблицы создаёт Room, здесь только стартовые данные. */
     fun seedForFreshInstall(now: Long): List<String> = defaultAccounts(now) + defaultCategories()
 
     /**

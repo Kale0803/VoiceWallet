@@ -160,6 +160,41 @@ open class ScreenshotTest {
         shot("33-goals")
     }
 
+    @Test fun plans() {
+        seed()
+        val today = java.time.LocalDate.now()
+        runBlocking {
+            val repo = app.container.recurringRepository
+            fun input(type: TxType, amount: Long, category: String, title: String, date: java.time.LocalDate) =
+                com.example.voicewallet.data.RecurringInput(
+                    0, type, amount, category, title, 1, com.example.voicewallet.data.RepeatPeriod.MONTHLY, date,
+                )
+            repo.save(input(TxType.EXPENSE, 25_000_00, "home", "Аренда", today))
+            repo.save(input(TxType.EXPENSE, 1_200_00, "bills", "Интернет", today.plusDays(3)))
+            repo.save(input(TxType.INCOME, 60_000_00, "salary", "Зарплата", today.plusDays(10)))
+        }
+        waitForData()
+        shot("51-home-due")
+        click(text(R.string.tab_stats))
+        click(text(R.string.plans_title))
+        click(text(R.string.fc_90))
+        shot("52-forecast")
+        click(text(R.string.rp_title))
+        shot("53-recurring")
+        click(text(R.string.rp_confirm))
+        shot("54-confirm")
+    }
+
+    @Test fun planForm() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.plans_title))
+        click(text(R.string.rp_title))
+        click(text(R.string.rp_add))
+        shot("55-plan-form")
+    }
+
     @Test fun expenseForm() {
         seed()
         waitForData()

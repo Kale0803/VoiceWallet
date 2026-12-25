@@ -12,6 +12,11 @@ enum class FinanceError {
     GOAL_NOT_FOUND,
     INSUFFICIENT_FUNDS,
     INSUFFICIENT_GOAL_FUNDS,
+    SCHEDULE_NOT_FOUND,
+    /** Эта дата расписания уже записана или пропущена. */
+    ALREADY_RECORDED,
+    /** Срок платежа ещё не наступил или расписание на паузе. */
+    NOT_DUE,
 }
 
 sealed interface OpResult<out T> {

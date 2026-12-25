@@ -64,7 +64,7 @@ import kotlin.math.roundToInt
 /** Вкладка «Статистика»: обзор месяца, аналитика, бюджеты и цели. */
 @Composable
 fun StatsScreen(vm: MainViewModel, padding: PaddingValues, section: Int, onSection: (Int) -> Unit) {
-    val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title)
+    val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title, R.string.plans_title)
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp)) {
         ScreenHeader(stringResource(R.string.tab_stats), modifier = Modifier.padding(horizontal = 20.dp))
         SegmentedControl(
@@ -79,7 +79,8 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues, section: Int, onSecti
                 0 -> StatsOverview(vm, inner)
                 1 -> AnalyticsPane(vm, inner)
                 2 -> BudgetsPane(vm, inner)
-                else -> GoalsPane(vm, inner)
+                3 -> GoalsPane(vm, inner)
+                else -> PlansPane(vm, inner)
             }
         }
     }

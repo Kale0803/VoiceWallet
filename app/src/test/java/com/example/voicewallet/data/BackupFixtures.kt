@@ -27,5 +27,12 @@ object BackupFixtures {
         budgets = listOf(BudgetEntity("food", 3_000_000, 5_000)),
         goals = listOf(GoalEntity(1, "Отпуск", 9_000_000, 6_000)),
         contributions = listOf(GoalContributionEntity(1, 1, 1, -30_000, ts(2026, 12, 20, 13, 0))),
+        recurring = listOf(
+            RecurringEntity(1, TxType.EXPENSE, 25_000, "food", "Аренда, \"дом\"", 1, RepeatPeriod.MONTHLY, 20_800, 20_831, false, 7_000),
+        ),
+        occurrences = listOf(
+            OccurrenceEntity(1, 20_800, OccurrenceStatus.PAID, 1, 7_100),
+            OccurrenceEntity(1, 20_801, OccurrenceStatus.SKIPPED, null, 7_200),
+        ),
     )
 }

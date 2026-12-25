@@ -19,6 +19,8 @@ class BackupRepository(private val db: AppDatabase) {
             budgets = dao.budgets(),
             goals = dao.goals(),
             contributions = dao.contributions(),
+            recurring = dao.recurring(),
+            occurrences = dao.occurrences(),
         )
     }
 
@@ -28,6 +30,8 @@ class BackupRepository(private val db: AppDatabase) {
      * Данные должны быть уже проверены [BackupCodec.decode].
      */
     suspend fun restore(data: BackupData) = db.withTransaction {
+        dao.clearOccurrences()
+        dao.clearRecurring()
         dao.clearContributions()
         dao.clearTransfers()
         dao.clearAdjustments()
@@ -45,5 +49,7 @@ class BackupRepository(private val db: AppDatabase) {
         dao.insertTransfers(data.transfers)
         dao.insertAdjustments(data.adjustments)
         dao.insertContributions(data.contributions)
+        dao.insertRecurring(data.recurring)
+        dao.insertOccurrences(data.occurrences)
     }
 }

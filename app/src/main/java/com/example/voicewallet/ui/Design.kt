@@ -237,7 +237,7 @@ fun SegmentedControl(
                 Text(
                     label,
                     // На узких экранах четыре подписи не помещаются крупным кеглем.
-                    style = if (LocalConfiguration.current.screenWidthDp < 360) MaterialTheme.typography.labelMedium
+                    style = if (LocalConfiguration.current.screenWidthDp < 360 || labels.size > 4) MaterialTheme.typography.labelMedium
                     else MaterialTheme.typography.labelLarge,
                     color = color,
                     maxLines = 1,

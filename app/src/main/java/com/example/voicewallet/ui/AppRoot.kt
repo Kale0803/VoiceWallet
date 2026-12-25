@@ -237,6 +237,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
     // Приложение свернули или выключили экран: микрофон не должен слушать в фоне.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.voice.stop() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
 
     val accountList by vm.accounts.collectAsStateWithLifecycle()
     val accountNames = accountList.associate { it.account.id to it.account.displayName() }
@@ -298,6 +299,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                             onTransfer = { transferFrom = null; showTransfer = true },
                             onOpenSettings = { tab = 4 },
                             onOpenBudgets = { statsSection = 2; tab = 2 },
+                            onOpenPlans = { statsSection = 4; tab = 2 },
                         )
                         1 -> HistoryScreen(vm, padding)
                         2 -> StatsScreen(vm, padding, statsSection, onSection = { statsSection = it })

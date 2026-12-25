@@ -1,5 +1,13 @@
 package com.example.voicewallet.ui
 
+import com.example.voicewallet.data.OccurrenceStatus
+import com.example.voicewallet.data.RepeatPeriod
+import com.example.voicewallet.domain.Forecasting
+import com.example.voicewallet.domain.ForecastHorizon
+import com.example.voicewallet.domain.Forecast
+import com.example.voicewallet.data.RecurringInput
+import com.example.voicewallet.data.OccurrenceEntity
+import com.example.voicewallet.data.RecurringEntity
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.voicewallet.domain.FxQuote
 import com.example.voicewallet.domain.Fx
@@ -300,6 +308,74 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** [returnToAccountId] == null — удалить без изменения балансов. */
     fun deleteGoal(goalId: Long, returnToAccountId: Long?, onResult: (OpResult<Unit>) -> Unit) {
         launchSafe { onResult(goalRepo.delete(goalId, returnToAccountId)) }
+    }
+
+    // ---- регулярные платежи и прогноз ----
+
+    private val recurringRepo = container.recurringRepository
+
+    val recurring: StateFlow<List<RecurringEntity>> = recurringRepo.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val occurrences: StateFlow<List<OccurrenceEntity>> = recurringRepo.observeOccurrences()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Сегодняшняя дата; обновляется при возврате в приложение, чтобы после полуночи сроки были верными. */
+    private val _today = MutableStateFlow(LocalDate.now())
+    val today: StateFlow<LocalDate> = _today.asStateFlow()
+
+    fun refreshToday() { _today.value = LocalDate.now() }
+
+    private val _horizon = MutableStateFlow(ForecastHorizon.MONTH_END)
+    val horizon: StateFlow<ForecastHorizon> = _horizon.asStateFlow()
+
+    fun setHorizon(value: ForecastHorizon) { _horizon.value = value }
+
+    /** null, пока база не прочитана. Строится прямо из потоков базы, чтобы не показать прогноз по пустым спискам. */
+    val forecast: StateFlow<Forecast?> = combine(
+        combine(_today, _horizon, ::Pair),
+        recurringRepo.observeAll(),
+        recurringRepo.observeOccurrences(),
+        accountRepo.observeBalances(),
+        repo.observeAll(),
+    ) { (day, horizon), schedules, done, balances, txs ->
+        val active = balances.filter { !it.account.isArchived }
+        Forecasting.build(
+            today = day,
+            horizon = horizon,
+            balanceMinor = active.sumOf { it.balanceMinor },
+            schedules = schedules,
+            activeAccounts = active.map { it.account.id }.toSet(),
+            transactions = txs,
+            fromSchedules = done.mapNotNull { it.transactionId }.toSet(),
+            zone = ZoneId.systemDefault(),
+            finished = schedules.filter { s ->
+                s.period == RepeatPeriod.ONCE && done.any { o ->
+                    o.scheduleId == s.id && o.dueDay == s.nextDay &&
+                        (o.status == OccurrenceStatus.SKIPPED || txs.any { it.id == o.transactionId })
+                }
+            }.map { it.id }.toSet(),
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun saveRecurring(input: RecurringInput, onResult: (OpResult<Long>) -> Unit) {
+        launchSafe { onResult(recurringRepo.save(input)) }
+    }
+
+    fun setRecurringEnabled(id: Long, enabled: Boolean) {
+        launchSafe { recurringRepo.setEnabled(id, enabled) }
+    }
+
+    fun deleteRecurring(id: Long) {
+        launchSafe { recurringRepo.delete(id) }
+    }
+
+    fun recordRecurring(id: Long, dueDay: Long, amountMinor: Long, accountId: Long, onResult: (OpResult<Long>) -> Unit) {
+        launchSafe { onResult(recurringRepo.record(id, dueDay, amountMinor, accountId)) }
+    }
+
+    fun skipRecurring(id: Long, dueDay: Long, onResult: (OpResult<Unit>) -> Unit) {
+        launchSafe { onResult(recurringRepo.skip(id, dueDay)) }
     }
 
     // ---- аналитика ----

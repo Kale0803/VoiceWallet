@@ -77,6 +77,7 @@ fun HomeScreen(
     onTransfer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBudgets: () -> Unit,
+    onOpenPlans: () -> Unit = {},
 ) {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
@@ -86,6 +87,10 @@ fun HomeScreen(
     val budgets by vm.budgetItems.collectAsStateWithLifecycle()
     // Напоминаем только о бюджете, который уже на пределе; самый заполненный из них.
     val alert = budgets.filter { it.status.level != BudgetLevel.OK }.maxByOrNull { it.status.percent }
+
+    val schedules by vm.recurring.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val due = schedules.count { it.isEnabled && it.nextDay <= today.toEpochDay() }
 
     val active = accounts.filter { !it.account.isArchived }
     val recent = remember(txs) { txs.take(5) }
@@ -146,6 +151,10 @@ fun HomeScreen(
 
         if (alert != null) {
             item(key = "budget-alert") { Box(side) { BudgetAlert(alert, onOpenBudgets) } }
+        }
+
+        if (due > 0) {
+            item(key = "due-payments") { Box(side) { DuePaymentsAlert(due, onOpenPlans) } }
         }
 
         item(key = "accounts") {

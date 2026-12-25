@@ -15,6 +15,7 @@ import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.NetworkStatus
+import com.example.voicewallet.data.RecurringRepository
 import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.CategoryConcepts
 import com.example.voicewallet.domain.HistoryCategorizer
@@ -29,7 +30,7 @@ import com.example.voicewallet.domain.SmartCategorizer
 /** Простой ручной DI-контейнер. При росте проекта можно заменить на Hilt. */
 class AppContainer(context: Context) {
     private val db = Room.databaseBuilder(context, AppDatabase::class.java, "voicewallet.db")
-        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5)
+        .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6)
         .addCallback(AppDatabase.SEED_ON_CREATE)
         .build()
 
@@ -38,6 +39,7 @@ class AppContainer(context: Context) {
     val categoryRepository = CategoryRepository(db)
     val budgetRepository = BudgetRepository(db)
     val goalRepository = GoalRepository(db, accountRepository)
+    val recurringRepository = RecurringRepository(db)
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
     private val network = NetworkStatus(context)

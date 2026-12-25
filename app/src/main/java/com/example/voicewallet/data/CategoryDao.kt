@@ -32,6 +32,9 @@ interface CategoryDao {
     @Query("UPDATE transactions SET categoryKey = :toId WHERE categoryKey = :fromId")
     suspend fun moveOperations(fromId: String, toId: String)
 
+    @Query("UPDATE recurring SET categoryKey = :toId WHERE categoryKey = :fromId")
+    suspend fun moveSchedules(fromId: String, toId: String)
+
     @Query("DELETE FROM budgets WHERE categoryId = :id")
     suspend fun deleteBudget(id: String)
 
