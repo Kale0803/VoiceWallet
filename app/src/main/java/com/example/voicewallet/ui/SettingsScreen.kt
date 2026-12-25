@@ -1,5 +1,9 @@
 package com.example.voicewallet.ui
 
+import com.example.voicewallet.voice.checkLanguageSupport
+import com.example.voicewallet.voice.VoiceLang
+import com.example.voicewallet.voice.LanguageSupport
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -162,6 +166,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
             ChoiceRow(stringResource(R.string.voice_language)) { LangPill(lang, vm::setLang) }
+            if (lang == VoiceLang.KY) KyrgyzSupportNote()
             RowDivider()
             SettingRow(
                 stringResource(R.string.voice_replies),
@@ -313,4 +318,24 @@ private fun SettingRow(
         trailing()
         if (chevron) Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
     }
+}
+
+/** Показываем только то, что сообщает сама служба речи телефона, без обещаний. */
+@Composable
+private fun KyrgyzSupportNote() {
+    val context = LocalContext.current
+    var support by remember { mutableStateOf(LanguageSupport.UNKNOWN) }
+    LaunchedEffect(Unit) { checkLanguageSupport(context, VoiceLang.KY.tag) { support = it } }
+    Text(
+        stringResource(
+            when (support) {
+                LanguageSupport.LISTED -> R.string.ky_listed
+                LanguageSupport.NOT_LISTED -> R.string.ky_not_listed
+                LanguageSupport.UNKNOWN -> R.string.ky_unknown
+            }
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }

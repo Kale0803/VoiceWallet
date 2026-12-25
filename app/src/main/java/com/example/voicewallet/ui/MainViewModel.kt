@@ -29,6 +29,10 @@ import com.example.voicewallet.data.TxType
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.AccountAliases
 import com.example.voicewallet.domain.AiAccount
+import com.example.voicewallet.domain.AmountIssue
+import com.example.voicewallet.domain.DateIssue
+import com.example.voicewallet.domain.PhraseGuard
+import com.example.voicewallet.domain.SpokenDate
 import com.example.voicewallet.domain.AccountMatch
 import com.example.voicewallet.domain.AccountRef
 import com.example.voicewallet.domain.Analytics
@@ -117,6 +121,12 @@ data class Draft(
     val categoryPicked: Boolean = false,
     /** Сумма названа в другой валюте: что и по какому курсу пересчитано. */
     val fx: FxQuote? = null,
+    /** Фраза, из которой заполнена форма: чтобы было с чем сверить. */
+    val heard: String? = null,
+    /** Что уточнить по сумме; показывается, пока поле суммы пустое. */
+    val amountQuestion: String? = null,
+    /** Что уточнить по дате; пока не null, сохранить нельзя. */
+    val dateQuestion: String? = null,
 )
 
 data class Summary(val income: Long = 0, val expense: Long = 0) {
@@ -482,6 +492,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         addChat(fromUser = false, text = text)
     }
 
+    /** Пользователь закрыл помощника: ни запись, ни незаконченный разбор не должны потом открыть форму. */
+    fun abandonAssistant() {
+        voice.stop()
+        cancelAssistant()
+    }
+
     fun startListening() {
         resetAssistant()
         voice.start(_lang.value)
@@ -780,8 +796,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         var fx: FxQuote? = null
+        // Неоднозначную фразу не превращаем в операцию молча, даже если ИИ уверен в ответе.
+        val check = PhraseGuard.check(text)
+        val changesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance
+        if (changesMoney && check.negated) return say(str(R.string.ask_negated), source)
+        val amountQuestion = check.amount?.let {
+            str(
+                when (it) {
+                    AmountIssue.SEVERAL -> R.string.ask_amount_several
+                    AmountIssue.EITHER -> R.string.ask_amount_either
+                    AmountIssue.UNCLEAR -> R.string.ask_amount_unclear
+                }
+            )
+        }
+        // Перевод и корректировку без точной суммы не открываем вовсе: просим повторить.
+        if (amountQuestion != null && (parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance)) {
+            return say(amountQuestion, source)
+        }
+        // У переводов и корректировок нет даты: будущую нельзя молча провести сегодняшней.
+        if ((parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance) &&
+            SpokenDate.find(PhraseGuard.splitComment(text).first.lowercase(), today).issue == DateIssue.FUTURE
+        ) {
+            return say(str(R.string.ask_date_future), source)
+        }
         val takesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance
-        val foreign = if (takesMoney) ForeignCurrency.detect(text) else null
+        val spoken = if (takesMoney) ForeignCurrency.detect(PhraseGuard.splitComment(text).first) else null
+        // Сумма неоднозначна и названа в другой валюте: пересчитывать нечего, но о валюте надо сказать.
+        val foreign = spoken.takeIf { amountQuestion == null }
         val intent = if (foreign == null) parsed else {
             val quote = quoteFor(foreign)
             fx = quote
@@ -812,10 +853,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
                 val note = intent.note.ifBlank { text }
+                val amountMinor = intent.amountMinor.takeIf { amountQuestion == null }
+                val dateQuestion = when (SpokenDate.find(PhraseGuard.splitComment(text).first.lowercase(), today).issue) {
+                    DateIssue.FUTURE -> str(R.string.ask_date_future)
+                    DateIssue.VAGUE -> str(R.string.ask_date_vague)
+                    null -> null
+                }
                 val choice = container.categorizer.choose(note, intent.type, intent.category)
                 _draft.value = Draft(
                     type = intent.type,
-                    amount = intent.amountMinor?.let { Money.plain(it) }.orEmpty(),
+                    amount = amountMinor?.let { Money.plain(it) }.orEmpty(),
                     note = note,
                     categoryKey = choice.key,
                     newCategory = choice.new,
@@ -824,8 +871,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     timestamp = System.currentTimeMillis() - intent.daysAgo * DAY_MS,
                     autoSource = choice.source,
                     fx = fx,
+                    heard = text.trim(),
+                    // Без курса поле пустое по другой причине: это объясняет карточка валюты.
+                    amountQuestion = amountQuestion
+                        ?.let { q -> spoken?.let { q + " " + str(R.string.ask_amount_in_som, it.code) } ?: q }
+                        ?: str(R.string.ask_amount_missing).takeIf { amountMinor == null && fx == null },
+                    dateQuestion = dateQuestion,
                 )
-                if (accountId != 0L) say(str(R.string.ans_draft_ready), source)
+                val question = listOfNotNull(_draft.value?.amountQuestion, dateQuestion).joinToString(" ")
+                if (question.isNotEmpty()) say(question, source)
+                else if (accountId != 0L) say(str(R.string.ans_draft_ready), source)
             }
 
             is VoiceIntent.Transfer -> {
@@ -1076,6 +1131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun confirmDraft() {
         val d = _draft.value ?: return
+        if (d.dateQuestion != null) return
         val minor = Money.toMinor(d.amount)?.takeIf { it > 0 } ?: return
         // Счёт никогда не подставляется молча: без выбора счёта операция не сохраняется.
         val accountId = d.accountId.takeIf { it != 0L } ?: return

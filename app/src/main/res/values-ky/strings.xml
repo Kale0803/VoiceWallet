@@ -22,7 +22,7 @@
     <string name="say_hint">Мисалы: «кофе 250» же «маяна 50 миң»</string>
     <string name="processing">Сүйлөмдү талдап жатам…</string>
     <string name="voice_unavailable">Бул түзмөктө сүйлөөнү таануу жеткиликсиз</string>
-    <string name="mic_permission_denied">Үн менен киргизүү үчүн микрофонго уруксат керек</string>
+    <string name="mic_permission_denied">Үн менен киргизүү үчүн микрофонго уруксат керек. Суроо чыкпаса, телефондун жөндөөлөрүнөн VoiceWallet үчүн уруксат бериңиз.</string>
     <string name="recognition_error">Сүйлөөнү тануу мүмкүн болгон жок (код %1$d). Кайра аракет кылыңыз.</string>
     <string name="recognition_lang_unavailable">Бул тилде таануу түзмөктө жеткиликсиз. RU же EN тандаңыз.</string>
     <string name="deleted">Операция өчүрүлдү</string>
@@ -379,4 +379,19 @@
         <item>бүгүн канча короттум</item>
         <item>бул айда канча киреше</item>
     </string-array>
+    <string name="heard_phrase">Угулганы: «%1$s»</string>
+    <string name="save_again">Кайра сактоо</string>
+    <string name="other_date">Башка күн</string>
+    <string name="duplicate_warning">Дал ушундай операция жаңы эле жазылды. Экинчи сатып алуу болсо гана сактаңыз.</string>
+    <string name="ask_negated">Бул жаңы операцияга окшобойт, ошондуктан эч нерсе жазылган жок. Жазууну тарыхтан өзгөртүүгө же өчүрүүгө болот.</string>
+    <string name="ask_amount_several">Бир нече сумма угулду. Бир жолу бир операция жазылат: сумманы жазыңыз же кезеги менен айтыңыз.</string>
+    <string name="ask_amount_either">Сумманын эки варианты угулду. Кайсынысы туура?</string>
+    <string name="ask_amount_unclear">Сумма так эмес. Аны сан менен жазыңыз.</string>
+    <string name="ask_amount_missing">Сумма угулган жок. Аны жазыңыз.</string>
+    <string name="ask_date_future">Келечектеги күнгө окшойт. Операциянын күнүн тандаңыз.</string>
+    <string name="ask_date_vague">Так кайсы күнү? Күндү тандаңыз.</string>
+    <string name="ky_listed">Бул телефондун таануу кызматы кыргыз тилин көрсөтөт. Таануу сапаты текшерилген эмес.</string>
+    <string name="ky_not_listed">Бул телефондун таануу кызматы кыргыз тилин көрсөтпөйт. Үн менен киргизүү иштебей же орусча текст кайтарышы мүмкүн.</string>
+    <string name="ky_unknown">Бул телефон кыргызчаны тааныйбы, белгисиз. Аракет кылып, текстти текшериңиз.</string>
+    <string name="ask_amount_in_som">Башка валюта аталды (%1$s): сумманы сом менен жазыңыз.</string>
 </resources>

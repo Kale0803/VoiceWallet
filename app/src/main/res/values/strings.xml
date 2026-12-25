@@ -28,7 +28,7 @@
     <string name="say_hint">Say e.g. “coffee 250” or “salary 50 thousand”</string>
     <string name="processing">Understanding…</string>
     <string name="voice_unavailable">Speech recognition is not available on this device</string>
-    <string name="mic_permission_denied">Microphone permission is required for voice input</string>
+    <string name="mic_permission_denied">Microphone access is needed for voice input. If no prompt appears, allow it in the phone settings for VoiceWallet.</string>
     <string name="recognition_error">Could not recognize speech (code %1$d). Try again.</string>
     <string name="recognition_lang_unavailable">This speech language is not available on this device. Switch to RU or EN.</string>
 
@@ -395,4 +395,19 @@
         <item>biggest expenses this month</item>
         <item>how much did I spend yesterday</item>
     </string-array>
+    <string name="heard_phrase">Heard: “%1$s”</string>
+    <string name="save_again">Save again</string>
+    <string name="other_date">Other date</string>
+    <string name="duplicate_warning">The same entry was saved a moment ago. Save it only if this is a second purchase.</string>
+    <string name="ask_negated">This does not sound like a new entry, so I saved nothing. You can edit or delete entries in History.</string>
+    <string name="ask_amount_several">I heard several amounts. I record one entry at a time: type the amount or say them one by one.</string>
+    <string name="ask_amount_either">I heard two possible amounts. Which one is right?</string>
+    <string name="ask_amount_unclear">The amount is ambiguous. Type it in figures.</string>
+    <string name="ask_amount_missing">I did not catch the amount. Type it in.</string>
+    <string name="ask_date_future">That sounds like a future date. Pick the date of the operation.</string>
+    <string name="ask_date_vague">Which day exactly? Pick the date.</string>
+    <string name="ky_listed">This phone’s speech service lists Kyrgyz. Recognition quality has not been verified.</string>
+    <string name="ky_not_listed">This phone’s speech service does not list Kyrgyz. Voice input may fail or return Russian text.</string>
+    <string name="ky_unknown">It is not known whether this phone recognizes Kyrgyz. Try it and check the text.</string>
+    <string name="ask_amount_in_som">You named another currency (%1$s): enter the amount already in som.</string>
 </resources>

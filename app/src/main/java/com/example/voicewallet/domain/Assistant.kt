@@ -158,7 +158,12 @@ object IntentParser {
         fun pick(a: AccountMatch, b: AccountMatch) = if (a == AccountMatch.NotMentioned) b else a
         return when {
             ai is VoiceIntent.AddTransaction && local is VoiceIntent.AddTransaction ->
-                ai.copy(amountMinor = ai.amountMinor ?: local.amountMinor, account = pick(ai.account, local.account))
+                ai.copy(
+                    amountMinor = ai.amountMinor ?: local.amountMinor,
+                    account = pick(ai.account, local.account),
+                    // Явно названную дату локальный разбор считает точнее модели.
+                    daysAgo = if (local.daysAgo != 0) local.daysAgo else ai.daysAgo,
+                )
             ai is VoiceIntent.Transfer && local is VoiceIntent.Transfer ->
                 VoiceIntent.Transfer(ai.amountMinor ?: local.amountMinor, pick(ai.from, local.from), pick(ai.to, local.to))
             else -> ai
@@ -169,6 +174,14 @@ object IntentParser {
     private val kyrgyzTransfer = Regex("(?<![\\p{L}])(котор(?![\\p{L}])|которуп|которуу|которду|которгон|которчу|өткөр|жөнөт|жибер)")
 
     fun parse(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
+        val (main, comment) = PhraseGuard.splitComment(raw)
+        val intent = parseCommand(main, accounts, today)
+        return if (comment != null && intent is VoiceIntent.AddTransaction) {
+            intent.copy(note = PhraseGuard.withComment(intent.note, comment))
+        } else intent
+    }
+
+    private fun parseCommand(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
         val text = raw.trim().lowercase()
         if (text.isEmpty()) return VoiceIntent.Unknown
 
@@ -248,7 +261,7 @@ object IntentParser {
         // 8. По умолчанию — новая операция
         val withoutAccount = removeSpans(text, hits, stripPreposition = true)
         val cleaned = withoutAccount.replace(addVerbs, " ").replace(fillerOn, " ")
-        val parsed = PhraseParser.parse(cleaned)
+        val parsed = PhraseParser.parse(cleaned, today)
         return VoiceIntent.AddTransaction(
             type = parsed.type,
             amountMinor = parsed.amountMinor,

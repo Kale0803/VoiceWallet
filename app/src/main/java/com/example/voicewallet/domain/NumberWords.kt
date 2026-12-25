@@ -35,6 +35,7 @@ object NumberWords {
         for (f in listOf("тысяча", "тысячу", "тысячи", "тысяч", "тыс", "тыща", "тыщу", "тыщи", "тыщ", "косарь", "косаря", "косарей")) put(f, Word(1_000, Kind.SCALE))
         for (f in listOf("сотка", "сотку", "сотки", "соток", "сотня", "сотню", "сотни", "сотен")) put(f, Word(100, Kind.HUNDRED))
         add(this, 50, "полтинник", "полтинника")
+        add(this, 500, "пятихатка", "пятихатку", "пятихатки")
         for (f in listOf("миллион", "миллиона", "миллионов")) put(f, Word(1_000_000, Kind.SCALE))
 
         // английский
@@ -48,11 +49,11 @@ object NumberWords {
         put("and", Word(0, Kind.CONNECTOR))
 
         // кыргызский
-        add(this, 1, "бир"); add(this, 2, "эки"); add(this, 3, "үч"); add(this, 4, "төрт"); add(this, 5, "беш")
+        add(this, 1, "бир"); add(this, 2, "эки"); add(this, 3, "үч", "уч"); add(this, 4, "төрт"); add(this, 5, "беш")
         add(this, 6, "алты"); add(this, 7, "жети"); add(this, 8, "сегиз"); add(this, 9, "тогуз"); add(this, 10, "он", weak = true)
-        add(this, 20, "жыйырма"); add(this, 30, "отуз"); add(this, 40, "кырк"); add(this, 50, "элүү"); add(this, 60, "алтымыш")
+        add(this, 20, "жыйырма"); add(this, 30, "отуз"); add(this, 40, "кырк"); add(this, 50, "элүү", "элуу"); add(this, 60, "алтымыш")
         add(this, 70, "жетимиш"); add(this, 80, "сексен"); add(this, 90, "токсон")
-        put("жүз", Word(100, Kind.HUNDRED)); put("миң", Word(1_000, Kind.SCALE))
+        put("жүз", Word(100, Kind.HUNDRED)); put("жуз", Word(100, Kind.HUNDRED)); put("миң", Word(1_000, Kind.SCALE))
     }
 
     private val currencyStems = listOf("сом", "руб", "usd", "kgs", "rub", "som", "dollar", "долл", "евро", "eur", "бакс", "buck", "тенге", "теңге", "tenge", "фунт", "pound", "юан", "yuan", "лир", "lira", "дирхам", "dirham", "йен", "yen")
@@ -73,8 +74,44 @@ object NumberWords {
     private val scaled = Regex(
         """(?<![\d.,])(\d{1,3}(?:[ \u00A0]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*""" +
             """(миллион\p{L}*|млн|million|тысяч\p{L}*|тыщ\p{L}*|тыс\.?|thousand|миң\p{L}*|косар\p{L}*|k|сотк\p{L}*|соток|сотни|сотен)""" +
-            """(?!\p{L})(?:\s+(\d{3}|\d{2}(?=\s*сом))(?![\d.,]))?"""
+            """(?!\p{L})(?:\s+(?:и\s+|and\s+)?(\d{3}|\d{2}(?=\s*сом))(?![\d.,]))?"""
     )
+    /** Обороты, которые называют число целиком: «пару сотен», «half a million», «эки жарым миң». */
+    private val phrases: List<Pair<Regex, String>> = listOf(
+        """пол(?:торы|тора)\s+(?:сотни|сотен|сотки)""" to "150",
+        """(?:пару|пара)\s+(?:сотен|соток|сотни)""" to "200",
+        """(?:пару|пара)\s+(?:тысяч|тыщ)""" to "2000",
+        """(?:a\s+)?couple\s+(?:of\s+)?hundred""" to "200",
+        """(?:a\s+)?couple\s+(?:of\s+)?thousand""" to "2000",
+        """half\s+a\s+million""" to "500000",
+        """half\s+a\s+thousand""" to "500",
+        """a\s+hundred""" to "100",
+        """a\s+thousand""" to "1000",
+        """a\s+million""" to "1000000",
+        """a\s+grand""" to "1000",
+    ).map { (pattern, value) -> Regex("""(?<![\p{L}\p{N}])(?:$pattern)(?![\p{L}])""") to value }
+
+    private val halfBases = listOf("один одна бир one", "два две эки two", "три үч уч three", "четыре төрт four", "пять беш five")
+        .flatMapIndexed { i, forms -> forms.split(' ').map { it to i + 1 } }.toMap()
+    private val andHalf = Regex(
+        """(?<![\p{L}\p{N}])(\d{1,3}|${halfBases.keys.joinToString("|")})\s+(?:с половиной|жарым|and a half)\s+""" +
+            """(тысяч\p{L}*|тыщ\p{L}*|thousand|миң\p{L}*|миллион\p{L}*|million|сотни|сотен|hundred|жүз|жуз)(?!\p{L})"""
+    )
+
+    private fun expandHalves(text: String): String = andHalf.replace(text) { m ->
+        val base = m.groupValues[1].toLongOrNull() ?: halfBases.getValue(m.groupValues[1]).toLong()
+        val unit = m.groupValues[2]
+        val scale = when {
+            unit.startsWith("миллион") || unit == "million" -> 1_000_000L
+            unit.startsWith("сот") || unit == "hundred" || unit.startsWith("жү") || unit == "жуз" -> 100L
+            else -> 1_000L
+        }
+        (base * scale + scale / 2).toString()
+    }
+
+    /** «1.5к» (кириллицей) и «2 grand» сразу после цифр. */
+    private val shortThousand = Regex("""(?<=\d)(?:к|\s+grand)(?!\p{L})""")
+
     private val tyiyn = Regex("""(\d+)\s*сом\p{L}*\s+(\d{1,2})\s*тыйын\p{L}*""")
 
     private fun expandScaled(text: String): String = scaled.replace(text) { m ->
@@ -92,22 +129,45 @@ object NumberWords {
 
     /** Разговорные формы вокруг цифр: «полторы тысячи», «2 тысячи 500», «300 сом 50 тыйын». Вызывать до [normalize]. */
     fun expandColloquial(raw: String): String {
-        val halved = halves.fold(raw) { acc, (regex, value) -> regex.replace(acc, value) }
+        val phrased = phrases.fold(raw.replace(shortThousand, " тысяч")) { acc, (regex, value) -> regex.replace(acc, value) }
+        val halved = halves.fold(expandHalves(phrased)) { acc, (regex, value) -> regex.replace(acc, value) }
         return tyiyn.replace(expandScaled(halved)) { "${it.groupValues[1]}.${it.groupValues[2].padStart(2, '0')} сом" }
+    }
+
+    private fun tokens(text: String) =
+        letters.findAll(text).map { Tok(it.value, it.range.first, it.range.last + 1, dictionary[it.value]) }.toList()
+
+    private fun followedByCurrency(text: String, toks: List<Tok>, r: Run): Boolean {
+        val next = toks.getOrNull(r.last + 1) ?: return false
+        return gap.matches(text.substring(toks[r.last].end, next.start)) && currencyStems.any { next.text.startsWith(it) }
+    }
+
+    /** Все числа словами в цифры, даже если их несколько: нужно, чтобы заметить «двести … и триста …». */
+    internal fun normalizeAll(text: String): String {
+        val toks = tokens(text)
+        return findRuns(text, toks)
+            .filter { !it.weakOnly && (it.value >= 10 || followedByCurrency(text, toks, it)) }
+            .asReversed()
+            .fold(text) { acc, r -> acc.replaceRange(toks[r.first].start, toks[r.last].end, r.value.toString()) }
+    }
+
+    /** «три пятьдесят», «two fifty»: два числа подряд, и непонятно, это 350, 3.50 или 50. */
+    internal fun hasAdjacentNumbers(text: String): Boolean {
+        val toks = tokens(text)
+        return findRuns(text, toks).zipWithNext().any { (a, b) ->
+            !a.weakOnly && !b.weakOnly && b.value >= 10 && b.first == a.last + 1 &&
+                gap.matches(text.substring(toks[a.last].end, toks[b.first].start))
+        }
     }
 
     fun normalize(text: String): String {
         if (text.any { it.isDigit() }) return text
-        val toks = letters.findAll(text).map { Tok(it.value, it.range.first, it.range.last + 1, dictionary[it.value]) }.toList()
+        val toks = tokens(text)
         if (toks.none { it.word != null && it.word.kind != Kind.CONNECTOR }) return text
 
         val runs = findRuns(text, toks)
-        fun followedByCurrency(r: Run): Boolean {
-            val next = toks.getOrNull(r.last + 1) ?: return false
-            return gap.matches(text.substring(toks[r.last].end, next.start)) && currencyStems.any { next.text.startsWith(it) }
-        }
-        val candidates = runs.filter { !it.weakOnly && (it.value >= 10 || followedByCurrency(it)) }
-        val chosen = candidates.firstOrNull { followedByCurrency(it) } ?: candidates.lastOrNull() ?: return text
+        val candidates = runs.filter { !it.weakOnly && (it.value >= 10 || followedByCurrency(text, toks, it)) }
+        val chosen = candidates.firstOrNull { followedByCurrency(text, toks, it) } ?: candidates.lastOrNull() ?: return text
         return text.replaceRange(toks[chosen.first].start, toks[chosen.last].end, chosen.value.toString())
     }
 
@@ -144,7 +204,8 @@ object NumberWords {
                         allowed
                     }
                     Kind.HUNDRED -> {
-                        val allowed = cls == Cls.NONE || cls == Cls.UNITS
+                        // «twelve hundred» = 1200, «twenty five hundred» = 2500.
+                        val allowed = cls != Cls.HUNDREDS
                         if (allowed) { cur = (if (cur == 0L) 1 else cur) * 100; cls = Cls.HUNDREDS }
                         allowed
                     }

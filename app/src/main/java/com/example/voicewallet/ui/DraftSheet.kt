@@ -24,7 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +36,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +58,7 @@ import com.example.voicewallet.domain.Money
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -66,6 +74,8 @@ fun DraftSheet(
     onCancel: () -> Unit,
     onDelete: (() -> Unit)?,
     saveState: SaveState = SaveState(),
+    /** Такая же операция только что записана: предупреждаем, но не запрещаем. */
+    repeat: Boolean = false,
 ) {
     val cs = MaterialTheme.colorScheme
     val currency = stringResource(R.string.currency_symbol)
@@ -83,12 +93,25 @@ fun DraftSheet(
         ChronoUnit.DAYS.between(date, LocalDate.now()).toInt()
     }
 
+    var pickDate by remember { mutableStateOf(false) }
+    if (pickDate) {
+        PastDatePicker(
+            initialDaysAgo = offset,
+            onDismiss = { pickDate = false },
+            onPick = { days ->
+                pickDate = false
+                onChange { it.copy(timestamp = System.currentTimeMillis() - days * DAY_MS, dateQuestion = null) }
+            },
+        )
+    }
+    val showRepeat = repeat && !saveState.saving
+
     val columns = if (LocalConfiguration.current.screenWidthDp < 360) 3 else 4
 
     FormSheet(
         title = stringResource(if (draft.id == 0L) R.string.new_transaction else R.string.edit_transaction),
-        confirmLabel = stringResource(R.string.save),
-        confirmEnabled = amountValid && draft.accountId != 0L,
+        confirmLabel = stringResource(if (showRepeat) R.string.save_again else R.string.save),
+        confirmEnabled = amountValid && draft.accountId != 0L && draft.dateQuestion == null,
         onConfirm = onSave,
         onDismiss = onCancel,
         showCancel = false,
@@ -102,6 +125,21 @@ fun DraftSheet(
             }
         } else null,
     ) {
+        draft.heard?.let {
+            Text(
+                stringResource(R.string.heard_phrase, it),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+        listOfNotNull(
+            draft.amountQuestion?.takeIf { !amountValid },
+            draft.dateQuestion,
+            stringResource(R.string.duplicate_warning).takeIf { showRepeat },
+        ).forEach {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = appColors.expense)
+        }
+
         TypeToggle(draft.type, onTypeChange)
 
         AmountField(
@@ -169,18 +207,19 @@ fun DraftSheet(
             ).forEach { (days, label) ->
                 Pill(
                     stringResource(label),
-                    selected = offset == days,
-                    onClick = { onChange { it.copy(timestamp = System.currentTimeMillis() - days * DAY_MS) } },
+                    selected = offset == days && draft.dateQuestion == null,
+                    onClick = { onChange { it.copy(timestamp = System.currentTimeMillis() - days * DAY_MS, dateQuestion = null) } },
                 )
             }
             if (offset !in 0..2) {
                 Pill(
                     DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
                         .format(LocalDate.now().minusDays(offset.toLong())),
-                    selected = true,
-                    onClick = {},
+                    selected = draft.dateQuestion == null,
+                    onClick = { onChange { it.copy(dateQuestion = null) } },
                 )
             }
+            Pill(stringResource(R.string.other_date), selected = false, onClick = { pickDate = true })
         }
 
         // Категория
@@ -231,6 +270,34 @@ fun DraftSheet(
             CategoryGuess.Source.DEFAULT -> AutoHint(R.string.auto_default)
             null -> Unit
         }
+    }
+}
+
+/** Только прошедшие дни и сегодня: будущих операций приложение не записывает. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PastDatePicker(initialDaysAgo: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val today = LocalDate.now()
+    fun utcMillis(date: LocalDate) = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = utcMillis(today.minusDays(initialDaysAgo.toLong().coerceAtLeast(0))),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= utcMillis(today)
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val millis = state.selectedDateMillis ?: return@TextButton onDismiss()
+                val date = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                onPick(ChronoUnit.DAYS.between(date, today).toInt())
+            }) { Text(stringResource(R.string.confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

@@ -12,15 +12,15 @@ class RuleCategorizer : Categorizer {
     private val rules: Map<Category, List<String>> = mapOf(
         Category.FOOD to listOf(
             "продукт", "магазин", "супермаркет", "еда", "еды", "кафе", "ресторан", "обед", "ужин",
-            "завтрак", "кофе", "чай", "пицц", "бургер", "шаурм", "столов", "булоч", "хлеб",
-            "молок", "овощ", "фрукт", "перекус", "доставка еды",
+            "завтрак", "кофе", "чай", "пицц", "бургер", "шаурм", "шашлык", "самса", "самсы", "обедал", "поел", "покушал", "столов", "булоч", "хлеб",
+            "молок", "овощ", "фрукт", "=нан", "перекус", "доставка еды",
             "азык", "тамак", "сүт", "grocer", "food", "coffee", "lunch", "dinner", "breakfast", "restaurant", "cafe",
-            "pizza", "burger", "snack", "tea",
+            "pizza", "burger", "snack", "=tea",
         ),
         Category.TRANSPORT to listOf(
             "такси", "метро", "автобус", "маршрутк", "троллейбус", "проезд", "бензин", "заправк",
             "парковк", "убер", "яндекс го",
-            "жол кире", "унаа", "taxi", "uber", "bus", "fuel", "gas", "petrol", "parking", "metro", "train",
+            "жол кире", "жол акы", "унаа", "taxi", "uber", "=bus", "fuel", "=gas", "petrol", "parking", "metro", "train",
         ),
         Category.HOME to listOf(
             "аренд", "квартир", "ремонт", "мебел", "хозтовар", "посуд",
@@ -31,9 +31,9 @@ class RuleCategorizer : Categorizer {
             "дарыкана", "дары", "дарыгер", "pharmacy", "doctor", "medicine", "dentist", "hospital",
         ),
         Category.FUN to listOf(
-            "кино", "театр", "концерт", "игр", "подписк", "netflix", "spotify", "бар", "клуб",
+            "кино", "театр", "концерт", "игр", "подписк", "netflix", "spotify", "=бар", "=бара", "=баре", "клуб",
             "развлеч",
-            "cinema", "movie", "concert", "game", "subscription", "bar",
+            "cinema", "movie", "concert", "game", "subscription", "=bar",
         ),
         Category.SHOPPING to listOf(
             "одежд", "обув", "куртк", "джинс", "покупк", "маркетплейс", "озон", "wildberries",
@@ -75,7 +75,12 @@ class RuleCategorizer : Categorizer {
         val best = Category.forType(type)
             .map { cat ->
                 val score = rules[cat].orEmpty().count { stem ->
-                    if (' ' in stem) normalized.contains(stem) else words.any { it.startsWith(stem) }
+                    when {
+                        ' ' in stem -> normalized.contains(stem)
+                        // «=слово» — только слово целиком: «бар» не должен ловить «баранину», а «bus» — «business».
+                        stem.startsWith('=') -> stem.drop(1) in words
+                        else -> words.any { it.startsWith(stem) }
+                    }
                 }
                 cat to score
             }

@@ -126,4 +126,50 @@ class MainViewModelTest {
         assertEquals(-50_000L, balances[1L])
         assertEquals(50_000L, balances[2L])
     }
+
+    private fun say(vm: MainViewModel, phrase: String) {
+        vm.setAiEnabled(false)
+        vm.submitPhrase(phrase)
+        var waited = 0
+        while ((vm.processing.value || waited < 2) && waited++ < 20) settle()
+    }
+
+    @Test
+    fun ambiguousPhraseIsNotSavedUntilClarified() {
+        val vm = MainViewModel(app)
+        say(vm, "300 на такси и 200 на обед наличными")
+        assertEquals("", vm.draft.value?.amount)
+        assertNotNull(vm.draft.value?.amountQuestion)
+        vm.confirmDraft()
+        settle()
+        assertEquals(emptyList<TransactionEntity>(), saved())
+
+        say(vm, "завтра такси 200 наличными")
+        assertNotNull(vm.draft.value?.dateQuestion)
+        vm.confirmDraft()
+        settle()
+        assertEquals(emptyList<TransactionEntity>(), saved())
+    }
+
+    @Test
+    fun negatedPhraseAndUnclearTransferOpenNothing() {
+        val vm = MainViewModel(app)
+        say(vm, "не покупал кофе за 200")
+        assertNull(vm.draft.value)
+        say(vm, "переведи три пятьдесят с наличных на мбанк")
+        assertNull(vm.pending.value)
+        assertNull(vm.draft.value)
+        say(vm, "завтра переведи 500 с наличных на мбанк")
+        assertNull(vm.pending.value)
+    }
+
+    @Test
+    fun closingTheAssistantDropsAnUnfinishedPhrase() {
+        val vm = MainViewModel(app)
+        vm.setAiEnabled(false)
+        vm.submitPhrase("такси 200 наличными")
+        vm.abandonAssistant()
+        settle()
+        assertNull(vm.draft.value)
+    }
 }

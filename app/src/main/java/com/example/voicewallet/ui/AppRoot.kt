@@ -94,9 +94,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.voicewallet.R
+import com.example.voicewallet.domain.DuplicateCheck
+import com.example.voicewallet.domain.Money
 import com.example.voicewallet.voice.VoiceRecognizer
 import kotlinx.coroutines.launch
 
@@ -231,6 +235,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     }
 
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
+    // Приложение свернули или выключили экран: микрофон не должен слушать в фоне.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.voice.stop() }
 
     val accountList by vm.accounts.collectAsStateWithLifecycle()
     val accountNames = accountList.associate { it.account.id to it.account.displayName() }
@@ -339,7 +345,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                 onMic = ::onMicClick,
                 onStop = vm::stopListening,
                 // Закрытие отменяет запись: поздний результат не должен открыть форму.
-                onDismiss = { showAssistant = false; vm.voice.stop() },
+                onDismiss = { showAssistant = false; vm.abandonAssistant() },
             )
         }
 
@@ -385,7 +391,11 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         }
 
         draft?.let { d ->
+            val transactions by vm.transactions.collectAsStateWithLifecycle()
+            val amount = Money.toMinor(d.amount)
             DraftSheet(
+                repeat = d.id == 0L && amount != null &&
+                    DuplicateCheck.isRepeat(transactions, d.type, amount, d.accountId, d.timestamp),
                 draft = d,
                 accounts = accounts,
                 onChange = vm::updateDraft,

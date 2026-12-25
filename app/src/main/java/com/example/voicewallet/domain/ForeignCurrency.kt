@@ -30,7 +30,7 @@ object ForeignCurrency {
     private const val NUMBER = """([1-9]\d{0,2}(?:[ \u00A0,.]\d{3})+(?!\d)|\d+)(?:[.,](\d{1,2}))?"""
     private const val ADJECTIVE =
         """(?:(?:американск|российск|русск|казахск|казахстанск|китайск|английск|британск|турецк|японск|american|russian|chinese|british|us)\p{L}*\s+)?"""
-    private const val CENTS = """(?:\s+(?:и\s+)?(\d{1,2})\s*(?:цент\p{L}*|копе\p{L}*|cents?|тиын\p{L}*))?"""
+    private const val CENTS = """(?:\s+(?:(?:и|and)\s+)?(\d{1,2})\s*(?:цент\p{L}*|копе\p{L}*|cents?|тиын\p{L}*))?"""
     private val anyWord = words.values.joinToString("|")
     private val symbolClass = symbols.keys.joinToString("", "[", "]")
 
@@ -39,7 +39,7 @@ object ForeignCurrency {
     private val uzbek = Regex("""(?<![\d\p{L}.,])$NUMBER\s*узбекск\p{L}*\s+сум\p{L}*""")
     private val som = Regex("""\d\s*(?:сом(?:ов|а|у|ы|го|дук|ду)?|som|kgs)(?![\p{L}])""")
     private val leftovers = Regex(
-        """(?<![\p{L}])(?:$ADJECTIVE(?:$anyWord|узбекск\p{L}*\s+сум\p{L}*)|\d{1,2}\s*(?:цент\p{L}*|копе\p{L}*|cents?))(?![\p{L}])|$symbolClass""",
+        """(?<![\p{L}])(?:$ADJECTIVE(?:$anyWord|узбекск\p{L}*\s+сум\p{L}*)|(?:(?<![\p{L}])(?:and|и)\s+)?\d{1,2}\s*(?:цент\p{L}*|копе\p{L}*|cents?))(?![\p{L}])|$symbolClass""",
         RegexOption.IGNORE_CASE,
     )
 

@@ -27,7 +27,7 @@
     <string name="say_hint">Скажите, например: «кофе 250» или «зарплата 50 тысяч»</string>
     <string name="processing">Разбираю фразу…</string>
     <string name="voice_unavailable">Распознавание речи недоступно на этом устройстве</string>
-    <string name="mic_permission_denied">Для голосового ввода нужен доступ к микрофону</string>
+    <string name="mic_permission_denied">Для голосового ввода нужен доступ к микрофону. Если запрос не появляется, разрешите его в настройках телефона для VoiceWallet.</string>
     <string name="recognition_error">Не удалось распознать речь (код %1$d). Попробуйте ещё раз.</string>
     <string name="recognition_lang_unavailable">Этот язык распознавания недоступен на устройстве. Переключитесь на RU или EN.</string>
 
@@ -394,4 +394,19 @@
         <item>самые большие расходы за месяц</item>
         <item>сколько я потратил вчера</item>
     </string-array>
+    <string name="heard_phrase">Услышано: «%1$s»</string>
+    <string name="save_again">Сохранить ещё раз</string>
+    <string name="other_date">Другая дата</string>
+    <string name="duplicate_warning">Такая же операция только что записана. Сохраняйте, только если это вторая покупка.</string>
+    <string name="ask_negated">Это не похоже на новую операцию, поэтому я ничего не записал. Изменить или удалить запись можно в истории.</string>
+    <string name="ask_amount_several">Услышал несколько сумм. За раз записываю одну операцию: впишите сумму или назовите их по очереди.</string>
+    <string name="ask_amount_either">Услышал два варианта суммы. Какая верная?</string>
+    <string name="ask_amount_unclear">Сумма звучит неоднозначно. Впишите её цифрами.</string>
+    <string name="ask_amount_missing">Не расслышал сумму. Впишите её.</string>
+    <string name="ask_date_future">Похоже на будущую дату. Выберите дату операции.</string>
+    <string name="ask_date_vague">В какой именно день? Выберите дату.</string>
+    <string name="ky_listed">Служба речи этого телефона заявляет кыргызский. Качество распознавания не проверено.</string>
+    <string name="ky_not_listed">Служба речи этого телефона не заявляет кыргызский. Голосовой ввод может не сработать или вернуть русский текст.</string>
+    <string name="ky_unknown">Неизвестно, распознаёт ли этот телефон кыргызский. Попробуйте и проверьте текст.</string>
+    <string name="ask_amount_in_som">Названа другая валюта (%1$s): впишите сумму уже в сомах.</string>
 </resources>
