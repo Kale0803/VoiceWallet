@@ -47,7 +47,7 @@ class VoiceRecognizerTest {
         putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, ArrayList(listOfNotNull(text)))
     }
 
-    private fun wait(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
+    private fun passTime(millis: Long) = shadowOf(Looper.getMainLooper()).idleFor(millis, TimeUnit.MILLISECONDS)
 
     @Test
     fun repeatedResultIsDeliveredOnceAndEngineReleased() = collect {
@@ -76,7 +76,7 @@ class VoiceRecognizerTest {
     @Test
     fun silenceEndsWithTimeoutAndReleases() {
         voice.start(VoiceLang.RU)
-        wait(VoiceRecognizer.NO_SPEECH_MS + 1)
+        passTime(VoiceRecognizer.NO_SPEECH_MS + 1)
 
         assertEquals(VoiceRecognizer.State.Error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT), voice.state.value)
         assertEquals(1, engines.single().released)
