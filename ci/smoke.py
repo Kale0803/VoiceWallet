@@ -242,6 +242,26 @@ try:
 
     check("версия в настройках берётся из сборки", find("1.7.0 (10)") is not None or scroll_to("1.7.0 (10)"))
     shot("08b_version")
+
+    # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
+    # иначе на медленном эмуляторе пауза между ними бывает длиннее 700 мс.
+    opened = False
+    for _ in range(3):
+        row = find("1.7.0 (10)")
+        if row is None:
+            break
+        x, y = center(row)
+        sh(f"for i in 1 2 3 4 5 6 7; do input tap {x} {y} & sleep 0.25; done; wait")
+        time.sleep(2)
+        if find("Secret room", 3) is not None:
+            opened = True
+            break
+    shot("08c_secret_room")
+    check("семь быстрых нажатий на версию открывают секретную комнату", opened)
+    if opened:
+        sh("input keyevent 4")
+        time.sleep(2)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.7.0 (10)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 

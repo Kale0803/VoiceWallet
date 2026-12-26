@@ -122,8 +122,5 @@ tasks.withType<Test>().configureEach {
     forkEvery = 1
     // Зависший тест должен ронять сборку, а не держать её часами.
     timeout.set(Duration.ofMinutes(15))
-    testLogging {
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-        showStandardStreams = name.contains("Debug")
-    }
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
