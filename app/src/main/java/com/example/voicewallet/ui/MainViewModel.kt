@@ -192,11 +192,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** null, пока секретную комнату ни разу не открывали. */
     val secretRoomOpenedAt: StateFlow<Long?> = container.secretRoom.openedAt
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun unlockSecretRoom() {
-        launchQuietly { container.secretRoom.unlock() }
-    }
+    fun unlockSecretRoom() = container.secretRoom.unlock()
 
     val voice = VoiceRecognizer(app)
     private val speaker = Speaker(app)

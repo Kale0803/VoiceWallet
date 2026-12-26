@@ -105,7 +105,6 @@ dependencies {
     implementation(libs.biometric)
     implementation(libs.fragment.ktx)
     implementation(libs.security.crypto)
-    implementation(libs.datastore.preferences)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

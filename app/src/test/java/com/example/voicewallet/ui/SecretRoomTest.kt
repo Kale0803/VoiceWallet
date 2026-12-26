@@ -8,9 +8,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
 import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.SecretRoomStore
 import java.io.File
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -25,11 +24,13 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34])
 class SecretRoomStoreTest {
     @Test
-    fun keepsTheFirstDate() = runBlocking {
-        val store = ApplicationProvider.getApplicationContext<VoiceWalletApp>().container.secretRoom
-        store.unlock(1_000)
-        store.unlock(2_000)
-        assertEquals(1_000L, store.openedAt.first())
+    fun keepsTheFirstDate() {
+        val app = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+        app.container.secretRoom.unlock(1_000)
+        app.container.secretRoom.unlock(2_000)
+        assertEquals(1_000L, app.container.secretRoom.openedAt.value)
+        // Новый экземпляр читает то же с диска, как после перезапуска.
+        assertEquals(1_000L, SecretRoomStore(app).openedAt.value)
     }
 }
 

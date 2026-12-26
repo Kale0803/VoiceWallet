@@ -261,8 +261,8 @@ try:
     if opened:
         shown = any("First opened" in (n.get("text") or "") for n in nodes())
         check("дата открытия комнаты показана", shown)
-        saved_size = sh(f"wc -c < /data/data/{PKG}/files/datastore/voicewallet_secret.preferences_pb", check=False).strip()
-        check("дата открытия комнаты записана на диск", saved_size.isdigit() and int(saved_size) > 0, saved_size)
+        saved = sh(f"cat /data/data/{PKG}/shared_prefs/voicewallet_secret.xml", check=False)
+        check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
         check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.7.0 (10)", 3) is not None)

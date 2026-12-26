@@ -291,5 +291,5 @@ data/      Room: сущности, DAO, AccountRepository, MigrationSql
 
 - Открытие: 7 нажатий на номер версии с паузами не больше 700 мс, подсказка с 4-го (`domain/SecretTapCounter.kt`).
 - Экран: `ui/SecretRoomScreen.kt`, картинки `res/drawable-nodpi/secret_*.webp`.
-- Дата первого открытия в DataStore (`data/SecretRoomStore.kt`). Достижение `ach_secret_room` = дата есть; показ достижения появится вместе с системой достижений.
+- Дата первого открытия в SharedPreferences (`data/SecretRoomStore.kt`): DataStore из ТЗ в release-сборке не отдавал записанное значение на экран. Достижение `ach_secret_room` = дата есть; показ достижения появится вместе с системой достижений.
 - Noodle выключен: нет ни персонажа, ни кольца.
