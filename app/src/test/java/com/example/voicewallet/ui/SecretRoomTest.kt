@@ -70,9 +70,11 @@ class SecretRoomTest {
 
     @Test
     fun sevenTapsOpenAndBackReturns() {
-        settle()
+        // Сначала должна уйти заставка: пока она на экране, нажатие достаётся ей.
+        repeat(3) { settle() }
         rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         settle()
+        rule.onNodeWithText(text(R.string.section_about)).assertExists()
         openRoom()
         assertEquals(1, rooms())
         val first = runBlocking { app.container.secretRoom.openedAt.first() }
