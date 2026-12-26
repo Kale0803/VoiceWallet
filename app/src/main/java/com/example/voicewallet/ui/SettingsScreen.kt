@@ -18,14 +18,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -33,6 +38,8 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -43,10 +50,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +71,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.BuildConfig
 import com.example.voicewallet.R
+import com.example.voicewallet.security.AutoLockOption
+import com.example.voicewallet.security.BiometricAvailability
+import com.example.voicewallet.security.BiometricSupport
+import com.example.voicewallet.security.PinHasher
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit) {
@@ -162,6 +175,8 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
                 })
             }
         }
+
+        SecuritySettingsSection(vm)
 
         SectionLabel(stringResource(R.string.section_voice_ai))
         SettingsCard {
@@ -317,6 +332,276 @@ private fun SettingRow(
         }
         trailing()
         if (chevron) Icon(Icons.Rounded.ChevronRight, null, tint = cs.onSurfaceVariant)
+    }
+}
+
+/**
+ * Раздел «Безопасность»: биометрия, PIN, автоблокировка, скрытие в недавних, скрытие баланса.
+ * Ничего не включено по умолчанию — старые настройки и поведение не меняются, пока пользователь сам
+ * не зайдёт сюда. Защищает только экран входа и не отправляет ничего из данных наружу.
+ */
+@Composable
+private fun SecuritySettingsSection(vm: MainViewModel) {
+    val cs = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val biometricEnabled by vm.biometricEnabled.collectAsStateWithLifecycle()
+    val hasPin by vm.hasPin.collectAsStateWithLifecycle()
+    val autoLockOption by vm.autoLockOption.collectAsStateWithLifecycle()
+    val hideInRecents by vm.hideInRecents.collectAsStateWithLifecycle()
+    val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
+    // Проверяется заново при каждом входе на экран: пользователь мог включить/выключить биометрию в системе.
+    val availability = remember { BiometricSupport.availability(context) }
+    val biometricReady = availability == BiometricAvailability.READY
+
+    var showPinSetup by remember { mutableStateOf(false) }
+    var showPinRemove by remember { mutableStateOf(false) }
+    var showAutoLock by remember { mutableStateOf(false) }
+
+    if (showPinSetup) PinSetupDialog(vm, isChange = hasPin, onDismiss = { showPinSetup = false })
+    if (showPinRemove) PinRemoveConfirmDialog(vm, onDismiss = { showPinRemove = false })
+    if (showAutoLock) {
+        AutoLockDialog(selected = autoLockOption, onSelect = vm::setAutoLockOption, onDismiss = { showAutoLock = false })
+    }
+
+    SectionLabel(stringResource(R.string.section_security))
+    SettingsCard {
+        SettingRow(
+            stringResource(R.string.security_biometric),
+            icon = Icons.Rounded.Fingerprint,
+            subtitle = stringResource(
+                when {
+                    !biometricReady -> R.string.security_biometric_unavailable
+                    !hasPin -> R.string.security_need_pin
+                    else -> R.string.security_biometric_desc
+                },
+            ),
+        ) {
+            Switch(checked = biometricEnabled && biometricReady, enabled = biometricReady && hasPin, onCheckedChange = vm::setBiometricEnabled)
+        }
+        RowDivider()
+        SettingRow(
+            stringResource(R.string.security_pin),
+            icon = Icons.Rounded.Dialpad,
+            subtitle = stringResource(
+                when {
+                    !vm.canUsePin -> R.string.security_pin_unavailable
+                    hasPin -> R.string.security_pin_status_set
+                    else -> R.string.security_pin_status_none
+                },
+            ),
+            chevron = vm.canUsePin,
+            onClick = if (vm.canUsePin) ({ showPinSetup = true }) else null,
+        ) {
+            if (hasPin) {
+                TextButton(onClick = { showPinRemove = true }) {
+                    Text(stringResource(R.string.security_pin_remove_action), color = cs.error)
+                }
+            }
+        }
+        RowDivider()
+        SettingRow(
+            stringResource(R.string.security_autolock),
+            icon = Icons.Rounded.Timer,
+            subtitle = if (hasPin) autoLockLabel(autoLockOption) else stringResource(R.string.security_need_pin),
+            chevron = hasPin,
+            onClick = if (hasPin) ({ showAutoLock = true }) else null,
+        ) {}
+        RowDivider()
+        SettingRow(
+            stringResource(R.string.security_hide_recents),
+            icon = Icons.Rounded.Apps,
+            subtitle = stringResource(R.string.security_hide_recents_desc),
+        ) {
+            Switch(checked = hideInRecents, onCheckedChange = vm::setHideInRecents)
+        }
+        RowDivider()
+        SettingRow(
+            stringResource(R.string.security_hide_balances),
+            icon = Icons.Rounded.VisibilityOff,
+            subtitle = stringResource(R.string.security_hide_balances_desc),
+        ) {
+            Switch(checked = hideBalances, onCheckedChange = vm::setHideBalances)
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+        Icon(Icons.Rounded.Shield, null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(stringResource(R.string.security_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun autoLockLabel(option: AutoLockOption): String = stringResource(
+    when (option) {
+        AutoLockOption.IMMEDIATELY -> R.string.security_autolock_immediately
+        AutoLockOption.MIN_1 -> R.string.security_autolock_1m
+        AutoLockOption.MIN_5 -> R.string.security_autolock_5m
+        AutoLockOption.MIN_15 -> R.string.security_autolock_15m
+        AutoLockOption.NEVER -> R.string.security_autolock_never
+    },
+)
+
+@Composable
+private fun AutoLockDialog(selected: AutoLockOption, onSelect: (AutoLockOption) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.security_autolock)) },
+        text = {
+            Column {
+                AutoLockOption.entries.forEach { option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(option); onDismiss() }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = option == selected, onClick = { onSelect(option); onDismiss() })
+                        Spacer(Modifier.width(8.dp))
+                        Text(autoLockLabel(option))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
+}
+
+/** Новый PIN: цифры вводятся дважды (не вслепую, без подтверждающего поля ввода). */
+@Composable
+private fun PinSetupDialog(vm: MainViewModel, isChange: Boolean, onDismiss: () -> Unit) {
+    var confirmStep by remember { mutableStateOf(false) }
+    var firstPin by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val tooShort = stringResource(R.string.pin_too_short)
+    val mismatch = stringResource(R.string.pin_mismatch)
+    val saveFailed = stringResource(R.string.pin_save_failed)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(if (isChange) R.string.pin_change_title else R.string.pin_set_title)) },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    stringResource(if (!confirmStep) R.string.pin_enter_new else R.string.pin_confirm_new),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(12.dp))
+                PinDots(filled = pin.length)
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(16.dp))
+                PinPad(
+                    canConfirm = pin.length >= 4,
+                    onDigit = { d -> if (pin.length < 8) { pin += d; error = null } },
+                    onBackspace = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
+                    onConfirm = {
+                        if (!confirmStep) {
+                            if (!PinHasher.isValidPin(pin)) {
+                                error = tooShort
+                            } else {
+                                firstPin = pin
+                                pin = ""
+                                confirmStep = true
+                            }
+                        } else if (pin != firstPin) {
+                            error = mismatch
+                            pin = ""
+                            firstPin = ""
+                            confirmStep = false
+                        } else if (vm.setPin(pin)) {
+                            onDismiss()
+                        } else {
+                            error = saveFailed
+                        }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.pin_forgot_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun PinRemoveConfirmDialog(vm: MainViewModel, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pin_remove_title)) },
+        text = { Text(stringResource(R.string.pin_remove_body)) },
+        confirmButton = {
+            TextButton(onClick = { vm.removePin(); onDismiss() }) {
+                Text(stringResource(R.string.security_pin_remove_action), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Ряд точек — сколько цифр уже введено; сколько всего понадобится, заранее не известно. */
+@Composable
+fun PinDots(filled: Int, modifier: Modifier = Modifier, maxShown: Int = 8) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(maxShown) { i ->
+            val on = i < filled
+            Box(
+                Modifier
+                    .size(if (on) 14.dp else 10.dp)
+                    .clip(CircleShape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+            )
+        }
+    }
+}
+
+/** Простая цифровая клавиатура: не системная IME, вводится и видна только внутри приложения. */
+@Composable
+fun PinPad(
+    canConfirm: Boolean,
+    onDigit: (Char) -> Unit,
+    onBackspace: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf("123", "456", "789").forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                row.forEach { d -> PinPadKey(d.toString()) { onDigit(d) } }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            PinPadKey("⌫", enabled = true) { onBackspace() }
+            PinPadKey("0") { onDigit('0') }
+            PinPadKey("✓", enabled = canConfirm) { onConfirm() }
+        }
+    }
+}
+
+@Composable
+private fun PinPadKey(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(cs.surfaceContainerHighest)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.headlineSmall, color = if (enabled) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.4f))
     }
 }
 

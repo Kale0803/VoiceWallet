@@ -27,4 +27,10 @@ object Money {
     /** Для отображения: 125050 -> "1,250.5" (по локали устройства). */
     fun format(minor: Long): String =
         DecimalFormat("#,##0.##").format(BigDecimal(minor).movePointLeft(2))
+
+    /** Точки вместо суммы, когда включено «скрывать баланс». */
+    const val MASK = "• • • •"
+
+    /** [format], но вместо цифр — [MASK], если [hidden]. Сама сумма при этом никуда не логируется. */
+    fun masked(minor: Long, hidden: Boolean): String = if (hidden) MASK else format(minor)
 }

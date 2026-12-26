@@ -467,4 +467,46 @@
     <string name="fc_short_history">Истории меньше 30 дней: обычные траты не оцениваются и не учтены.</string>
     <string name="fc_other_spend">Прочие траты в среднем %1$s в день. В расчёт выше они НЕ входят. Операции, совпадающие с расписанием, здесь не считаются.</string>
     <string name="fc_with_other">Ориентир, если так продолжится: %1$s</string>
+
+    <!-- Безопасность -->
+    <string name="section_security">Безопасность</string>
+    <string name="security_biometric">Вход по биометрии</string>
+    <string name="security_biometric_desc">Отпечаток или лицо, если телефон это поддерживает</string>
+    <string name="security_biometric_unavailable">На телефоне не настроена подходящая биометрия</string>
+    <string name="security_need_pin">Сначала задайте PIN-код</string>
+    <string name="security_pin">PIN-код</string>
+    <string name="security_pin_unavailable">Защищённое хранилище на этом телефоне недоступно</string>
+    <string name="security_pin_status_set">Включён. Нажмите, чтобы изменить</string>
+    <string name="security_pin_status_none">Выключен. Нажмите, чтобы задать</string>
+    <string name="security_pin_remove_action">Убрать</string>
+    <string name="security_autolock">Автоблокировка</string>
+    <string name="security_autolock_immediately">Сразу после выхода из приложения</string>
+    <string name="security_autolock_1m">Через 1 минуту</string>
+    <string name="security_autolock_5m">Через 5 минут</string>
+    <string name="security_autolock_15m">Через 15 минут</string>
+    <string name="security_autolock_never">Только при перезапуске приложения</string>
+    <string name="security_hide_recents">Скрывать в списке приложений</string>
+    <string name="security_hide_recents_desc">Также запрещает скриншоты</string>
+    <string name="security_hide_balances">Скрывать суммы баланса</string>
+    <string name="security_hide_balances_desc">Маскирует балансы; история остаётся видна</string>
+    <string name="security_note">Замок закрывает только экран приложения и не заменяет блокировку телефона. Это не абсолютная защита.</string>
+    <string name="pin_set_title">Новый PIN-код</string>
+    <string name="pin_change_title">Изменить PIN-код</string>
+    <string name="pin_enter_new">Введите 4–8 цифр</string>
+    <string name="pin_confirm_new">Повторите PIN-код</string>
+    <string name="pin_too_short">Не меньше 4 цифр</string>
+    <string name="pin_mismatch">PIN-коды не совпали, начните заново</string>
+    <string name="pin_save_failed">Не удалось сохранить PIN-код</string>
+    <string name="pin_forgot_warning">Забытый PIN восстановить нельзя. Без биометрии придётся очистить данные приложения, поэтому делайте резервную копию.</string>
+    <string name="pin_remove_title">Убрать PIN-код?</string>
+    <string name="pin_remove_body">Замок приложения и вход по биометрии будут отключены.</string>
+    <string name="lock_title">VoiceWallet заблокирован</string>
+    <string name="lock_use_biometric">Войти по биометрии</string>
+    <string name="lock_use_pin_instead">Ввести PIN</string>
+    <string name="lock_enter_pin">Введите PIN-код</string>
+    <string name="lock_wrong_pin">Неверный PIN-код</string>
+    <string name="lock_too_many_attempts">Слишком много попыток. Осталось секунд:</string>
+    <string name="lock_try_biometric_again">Снова по биометрии</string>
+    <string name="biometric_prompt_title">Вход в VoiceWallet</string>
+    <string name="biometric_prompt_subtitle">Подтвердите, что это вы</string>
 </resources>

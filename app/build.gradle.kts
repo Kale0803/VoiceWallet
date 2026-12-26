@@ -33,8 +33,8 @@ android {
         applicationId = "com.example.voicewallet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "1.5.0"
 
         // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
         // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
@@ -98,6 +98,12 @@ dependencies {
 
     implementation(libs.coroutines.android)
     implementation(libs.firebase.ai)
+
+    // Блокировка приложения: официальный BiometricPrompt, FragmentActivity для него и
+    // зашифрованное хранилище настроек (PIN-хэш, переключатели) под Android Keystore.
+    implementation(libs.biometric)
+    implementation(libs.fragment.ktx)
+    implementation(libs.security.crypto)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

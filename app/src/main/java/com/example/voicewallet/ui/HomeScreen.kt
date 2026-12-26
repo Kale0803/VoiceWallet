@@ -96,12 +96,13 @@ fun HomeScreen(
     val recent = remember(txs) { txs.take(5) }
     val side = Modifier.padding(horizontal = 16.dp)
     val cardStyle by vm.cardStyle.collectAsStateWithLifecycle()
+    val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
     var pickingStyle by rememberSaveable { mutableStateOf(false) }
     val balance = BalanceData(total, summary.income, summary.expense)
     // Выбираются здесь, а не внутри списка: иначе менялись бы при каждой прокрутке.
     val hints = homeHints()
     if (pickingStyle) {
-        CardStyleSheet(balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false })
+        CardStyleSheet(balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false }, hidden = hideBalances)
     }
 
     LazyColumn(
@@ -126,7 +127,13 @@ fun HomeScreen(
 
         item(key = "balance") {
             Box(side) {
-                BalanceCard(balance, cardStyle, onChangeStyle = { pickingStyle = true })
+                BalanceCard(
+                    balance,
+                    cardStyle,
+                    onChangeStyle = { pickingStyle = true },
+                    hidden = hideBalances,
+                    onToggleHidden = vm::toggleHideBalances,
+                )
             }
         }
 
@@ -166,7 +173,7 @@ fun HomeScreen(
                 // Вертикальный запас, чтобы приподнятую карточку не обрезало краем списка.
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             ) { item ->
-                AccountTile(item, onClick = onOpenAccounts)
+                AccountTile(item, hidden = hideBalances, onClick = onOpenAccounts)
             }
         }
 
@@ -233,7 +240,7 @@ private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AccountTile(item: AccountBalance, onClick: () -> Unit) {
+private fun AccountTile(item: AccountBalance, hidden: Boolean = false, onClick: () -> Unit) {
     AppCard(
         shape = RoundedCornerShape(18.dp),
         onClick = onClick,
@@ -249,7 +256,7 @@ private fun AccountTile(item: AccountBalance, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
-                Text(Money.format(item.balanceMinor), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                Text(Money.masked(item.balanceMinor, hidden), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
     }

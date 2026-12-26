@@ -25,8 +25,11 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -69,6 +72,7 @@ fun AccountType.icon(): ImageVector = when (this) {
 fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromId: Long?) -> Unit) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val total by vm.totalBalance.collectAsStateWithLifecycle()
+    val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
     val currency = stringResource(R.string.currency_symbol)
 
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -92,22 +96,33 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
         }
         item(key = "total") {
             HeroCard {
-                Text(
-                    stringResource(R.string.total_balance),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color.White.copy(alpha = 0.72f),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.total_balance),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = vm::toggleHideBalances, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            stringResource(R.string.security_hide_balances),
+                            tint = Color.White.copy(alpha = 0.72f),
+                        )
+                    }
+                }
                 AnimatedMoney(
                     minor = total,
                     style = MaterialTheme.typography.displaySmall,
                     color = Color.White,
                     suffix = " $currency",
+                    hidden = hideBalances,
                 )
                 Spacer(Modifier.height(14.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val cashSum = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
-                    HeroBadge("${stringResource(R.string.cash_label)} ${Money.format(cashSum)}")
-                    HeroBadge("${stringResource(R.string.banks_label)} ${Money.format(active.sumOf { it.balanceMinor } - cashSum)}")
+                    HeroBadge("${stringResource(R.string.cash_label)} ${Money.masked(cashSum, hideBalances)}")
+                    HeroBadge("${stringResource(R.string.banks_label)} ${Money.masked(active.sumOf { it.balanceMinor } - cashSum, hideBalances)}")
                 }
             }
         }
@@ -132,17 +147,17 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
         val banks = active.filter { it.account.type != AccountType.CASH }
         if (cash.isNotEmpty()) {
             item(key = "cash-section") {
-                AccountSection(stringResource(R.string.section_cash), cash, currency) { selectedId = it }
+                AccountSection(stringResource(R.string.section_cash), cash, currency, hidden = hideBalances) { selectedId = it }
             }
         }
         if (banks.isNotEmpty()) {
             item(key = "banks-section") {
-                AccountSection(stringResource(R.string.section_banks), banks, currency) { selectedId = it }
+                AccountSection(stringResource(R.string.section_banks), banks, currency, hidden = hideBalances) { selectedId = it }
             }
         }
         if (archived.isNotEmpty()) {
             item(key = "archived-section") {
-                AccountSection(stringResource(R.string.archived_title), archived, currency, dimmed = true) { selectedId = it }
+                AccountSection(stringResource(R.string.archived_title), archived, currency, dimmed = true, hidden = hideBalances) { selectedId = it }
             }
         }
     }
@@ -163,6 +178,7 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
             vm = vm,
             item = item,
             canTransfer = active.size >= 2 && !item.account.isArchived,
+            hidden = hideBalances,
             onTransfer = { selectedId = null; onTransfer(item.account.id) },
             onDismiss = { selectedId = null },
         )
@@ -183,21 +199,28 @@ private fun HeroBadge(text: String) {
 
 /** Группа счетов: заголовок с суммой группы и карточка со строками. */
 @Composable
-private fun AccountSection(title: String, list: List<AccountBalance>, currency: String, dimmed: Boolean = false, onClick: (Long) -> Unit) {
+private fun AccountSection(
+    title: String,
+    list: List<AccountBalance>,
+    currency: String,
+    dimmed: Boolean = false,
+    hidden: Boolean = false,
+    onClick: (Long) -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionHeader(
             title,
             // Архивные счета не входят в общий баланс, поэтому их сумму не показываем.
-            trailingText = if (dimmed) null else "${Money.format(list.sumOf { it.balanceMinor })} $currency",
+            trailingText = if (dimmed) null else "${Money.masked(list.sumOf { it.balanceMinor }, hidden)} $currency",
         )
         Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
-            list.forEach { item -> AccountRow(item, dimmed) { onClick(item.account.id) } }
+            list.forEach { item -> AccountRow(item, dimmed, hidden) { onClick(item.account.id) } }
         }
     }
 }
 
 @Composable
-private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, onClick: () -> Unit) {
+private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, hidden: Boolean = false, onClick: () -> Unit) {
     val currency = stringResource(R.string.currency_symbol)
     val cs = MaterialTheme.colorScheme
     Row(
@@ -224,7 +247,7 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, onClick: (
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            Money.format(item.balanceMinor) + " $currency",
+            Money.masked(item.balanceMinor, hidden) + " $currency",
             style = MaterialTheme.typography.titleMedium,
             color = if (dimmed) cs.onSurfaceVariant else cs.onSurface,
         )
@@ -237,6 +260,7 @@ private fun AccountDetailSheet(
     vm: MainViewModel,
     item: AccountBalance,
     canTransfer: Boolean,
+    hidden: Boolean = false,
     onTransfer: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -268,7 +292,7 @@ private fun AccountDetailSheet(
                 Text(item.account.displayName(), style = MaterialTheme.typography.titleLarge)
             }
             Text(
-                Money.format(item.balanceMinor) + " $currency",
+                Money.masked(item.balanceMinor, hidden) + " $currency",
                 style = MaterialTheme.typography.displaySmall,
             )
 

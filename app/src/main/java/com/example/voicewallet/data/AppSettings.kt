@@ -39,6 +39,11 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_AI, true)
         set(value) = prefs.edit().putBoolean(KEY_AI, value).apply()
 
+    /** Скрывать суммы баланса на главной и на счетах. Не секрет — просто настройка показа, можно хранить открыто. */
+    var hideBalances: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_BALANCES, false)
+        set(value) = prefs.edit().putBoolean(KEY_HIDE_BALANCES, value).apply()
+
     private companion object {
         const val KEY_CARD_STYLE = "card_style"
         const val KEY_AI = "ai_assistant"
@@ -46,5 +51,6 @@ class AppSettings(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_VOICE_REPLIES = "voice_replies"
         const val KEY_VOICE_LANG = "voice_lang"
+        const val KEY_HIDE_BALANCES = "hide_balances"
     }
 }

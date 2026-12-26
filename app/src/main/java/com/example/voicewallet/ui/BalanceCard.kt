@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +73,9 @@ fun BalanceCard(
     modifier: Modifier = Modifier,
     onChangeStyle: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    /** Включено «скрывать баланс»: суммы заменяются точками, пока не нажмут на глаз. */
+    hidden: Boolean = false,
+    onToggleHidden: (() -> Unit)? = null,
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
@@ -112,16 +117,33 @@ fun BalanceCard(
                     color = muted,
                     modifier = Modifier.weight(1f),
                 )
-                Box(Modifier.size(width = 40.dp, height = 20.dp)) {
-                    if (onChangeStyle != null) {
-                        IconButton(onClick = onChangeStyle, modifier = Modifier.align(Alignment.Center).size(40.dp)) {
-                            Icon(Icons.Rounded.Palette, stringResource(R.string.card_style_title), tint = muted)
+                Box(Modifier.height(20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onToggleHidden != null) {
+                            IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
+                                Icon(
+                                    if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    stringResource(R.string.security_hide_balances),
+                                    tint = muted,
+                                )
+                            }
+                        }
+                        if (onChangeStyle != null) {
+                            IconButton(onClick = onChangeStyle, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Rounded.Palette, stringResource(R.string.card_style_title), tint = muted)
+                            }
                         }
                     }
                 }
             }
             Spacer(Modifier.height(4.dp))
-            AnimatedMoney(minor = data.total, style = MaterialTheme.typography.displayMedium, color = ink, suffix = " $currency")
+            AnimatedMoney(
+                minor = data.total,
+                style = MaterialTheme.typography.displayMedium,
+                color = ink,
+                suffix = " $currency",
+                hidden = hidden,
+            )
             style.caption(data)?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
@@ -131,12 +153,12 @@ fun BalanceCard(
                 MonthTile(
                     Icons.Rounded.ArrowDownward, style.incomeTint, ink,
                     if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month",
-                    "+${Money.format(data.income)}", Modifier.weight(1f),
+                    if (hidden) Money.MASK else "+${Money.format(data.income)}", Modifier.weight(1f),
                 )
                 MonthTile(
                     Icons.Rounded.ArrowUpward, style.expenseTint, ink,
                     if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month",
-                    "−${Money.format(data.expense)}", Modifier.weight(1f),
+                    if (hidden) Money.MASK else "−${Money.format(data.expense)}", Modifier.weight(1f),
                 )
             }
         }
@@ -165,7 +187,13 @@ private fun MonthTile(icon: ImageVector, tint: Color, ink: Color, label: String,
 /** Выбор стиля: вкладки по темам, под ними карточки с настоящими цифрами. Нажатие сразу применяет. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CardStyleSheet(data: BalanceData, selected: CardStyle, onSelect: (CardStyle) -> Unit, onDismiss: () -> Unit) {
+fun CardStyleSheet(
+    data: BalanceData,
+    selected: CardStyle,
+    onSelect: (CardStyle) -> Unit,
+    onDismiss: () -> Unit,
+    hidden: Boolean = false,
+) {
     var group by remember { mutableStateOf(selected.group) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -197,6 +225,7 @@ fun CardStyleSheet(data: BalanceData, selected: CardStyle, onSelect: (CardStyle)
                         BalanceCard(
                             data,
                             style,
+                            hidden = hidden,
                             modifier = Modifier
                                 .then(
                                     if (style == selected) {

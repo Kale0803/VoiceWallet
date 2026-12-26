@@ -26,6 +26,7 @@ import com.example.voicewallet.domain.ProxyAssistant
 import com.example.voicewallet.domain.ProxyCategorizer
 import com.example.voicewallet.domain.RuleCategorizer
 import com.example.voicewallet.domain.SmartCategorizer
+import com.example.voicewallet.security.SecurityPrefs
 
 /** Простой ручной DI-контейнер. При росте проекта можно заменить на Hilt. */
 class AppContainer(context: Context) {
@@ -42,6 +43,8 @@ class AppContainer(context: Context) {
     val recurringRepository = RecurringRepository(db)
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
+    /** Отдельное (зашифрованное) хранилище: PIN и переключатели блокировки экрана не смешиваются с обычными настройками. */
+    val security = SecurityPrefs.create(context)
     private val network = NetworkStatus(context)
 
     val exchangeRates = ExchangeRates(context, { network.isOnline() })

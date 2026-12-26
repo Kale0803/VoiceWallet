@@ -468,4 +468,46 @@
     <string name="fc_short_history">Less than 30 days of history: everyday spending is not estimated or included.</string>
     <string name="fc_other_spend">Other spending averaged %1$s a day. It is NOT included above. Operations matching a schedule are not counted here.</string>
     <string name="fc_with_other">Rough guide if that continues: %1$s</string>
+
+    <!-- Безопасность -->
+    <string name="section_security">Security</string>
+    <string name="security_biometric">Biometric unlock</string>
+    <string name="security_biometric_desc">Fingerprint or face, if the phone allows it</string>
+    <string name="security_biometric_unavailable">No suitable biometrics set up on this phone</string>
+    <string name="security_need_pin">Set a PIN first</string>
+    <string name="security_pin">PIN code</string>
+    <string name="security_pin_unavailable">Protected storage is unavailable on this phone</string>
+    <string name="security_pin_status_set">On. Tap to change</string>
+    <string name="security_pin_status_none">Off. Tap to set</string>
+    <string name="security_pin_remove_action">Remove</string>
+    <string name="security_autolock">Auto-lock</string>
+    <string name="security_autolock_immediately">As soon as you leave the app</string>
+    <string name="security_autolock_1m">After 1 minute</string>
+    <string name="security_autolock_5m">After 5 minutes</string>
+    <string name="security_autolock_15m">After 15 minutes</string>
+    <string name="security_autolock_never">Only when the app is restarted</string>
+    <string name="security_hide_recents">Hide in recent apps</string>
+    <string name="security_hide_recents_desc">Also blocks screenshots</string>
+    <string name="security_hide_balances">Hide balances</string>
+    <string name="security_hide_balances_desc">Masks balances; history stays visible</string>
+    <string name="security_note">The lock covers the app screen only and does not replace your phone lock. It is not absolute protection.</string>
+    <string name="pin_set_title">Set a PIN</string>
+    <string name="pin_change_title">Change PIN</string>
+    <string name="pin_enter_new">Enter 4–8 digits</string>
+    <string name="pin_confirm_new">Repeat the PIN</string>
+    <string name="pin_too_short">At least 4 digits</string>
+    <string name="pin_mismatch">PINs do not match, start again</string>
+    <string name="pin_save_failed">Could not save the PIN</string>
+    <string name="pin_forgot_warning">A forgotten PIN cannot be recovered. Without biometrics you would have to clear app data, so keep a backup.</string>
+    <string name="pin_remove_title">Remove PIN?</string>
+    <string name="pin_remove_body">The app lock and biometric unlock will be turned off.</string>
+    <string name="lock_title">VoiceWallet is locked</string>
+    <string name="lock_use_biometric">Unlock with biometrics</string>
+    <string name="lock_use_pin_instead">Use PIN</string>
+    <string name="lock_enter_pin">Enter your PIN</string>
+    <string name="lock_wrong_pin">Wrong PIN</string>
+    <string name="lock_too_many_attempts">Too many attempts. Seconds left:</string>
+    <string name="lock_try_biometric_again">Try biometrics again</string>
+    <string name="biometric_prompt_title">Unlock VoiceWallet</string>
+    <string name="biometric_prompt_subtitle">Confirm it is you</string>
 </resources>

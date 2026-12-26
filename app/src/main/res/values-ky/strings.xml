@@ -452,4 +452,46 @@
     <string name="fc_short_history">Тарых 30 күндөн аз: күнүмдүк чыгымдар бааланбайт жана эсепке алынбайт.</string>
     <string name="fc_other_spend">Башка чыгымдар күнүнө орточо %1$s. Жогорудагы эсепке алар КИРБЕЙТ. Тартипке дал келген операциялар бул жерде эсептелбейт.</string>
     <string name="fc_with_other">Ушундай улана берсе, болжолдуу: %1$s</string>
+
+    <!-- Безопасность -->
+    <string name="section_security">Коопсуздук</string>
+    <string name="security_biometric">Биометрия менен кирүү</string>
+    <string name="security_biometric_desc">Телефон колдосо, бармак изи же жүз менен</string>
+    <string name="security_biometric_unavailable">Телефондо ылайыктуу биометрия жөндөлгөн эмес</string>
+    <string name="security_need_pin">Адегенде PIN-код коюңуз</string>
+    <string name="security_pin">PIN-код</string>
+    <string name="security_pin_unavailable">Бул телефондо корголгон сактагыч жеткиликсиз</string>
+    <string name="security_pin_status_set">Күйүк. Өзгөртүү үчүн басыңыз</string>
+    <string name="security_pin_status_none">Өчүк. Коюу үчүн басыңыз</string>
+    <string name="security_pin_remove_action">Алып салуу</string>
+    <string name="security_autolock">Авто кулпулоо</string>
+    <string name="security_autolock_immediately">Колдонмодон чыкканда дароо</string>
+    <string name="security_autolock_1m">1 мүнөттөн кийин</string>
+    <string name="security_autolock_5m">5 мүнөттөн кийин</string>
+    <string name="security_autolock_15m">15 мүнөттөн кийин</string>
+    <string name="security_autolock_never">Колдонмо кайра ачылганда гана</string>
+    <string name="security_hide_recents">Акыркы колдонмолордо жашыруу</string>
+    <string name="security_hide_recents_desc">Скриншотту да чектейт</string>
+    <string name="security_hide_balances">Баланс суммаларын жашыруу</string>
+    <string name="security_hide_balances_desc">Баланстарды жашырат; тарых көрүнүп турат</string>
+    <string name="security_note">Кулпу колдонмонун экранын гана жабат, телефондун кулпусун алмаштырбайт. Бул толук коргоо эмес.</string>
+    <string name="pin_set_title">Жаңы PIN-код</string>
+    <string name="pin_change_title">PIN-кодду өзгөртүү</string>
+    <string name="pin_enter_new">4–8 сан киргизиңиз</string>
+    <string name="pin_confirm_new">PIN-кодду кайталаңыз</string>
+    <string name="pin_too_short">Кеминде 4 сан</string>
+    <string name="pin_mismatch">PIN-коддор дал келген жок, кайра баштаңыз</string>
+    <string name="pin_save_failed">PIN-кодду сактоо мүмкүн болбоду</string>
+    <string name="pin_forgot_warning">Унутулган PIN калыбына келбейт. Биометрия жок болсо, колдонмонун маалыматын тазалоого туура келет, ошондуктан камдык көчүрмө сактаңыз.</string>
+    <string name="pin_remove_title">PIN-код алынсынбы?</string>
+    <string name="pin_remove_body">Колдонмонун кулпусу жана биометрия менен кирүү өчүрүлөт.</string>
+    <string name="lock_title">VoiceWallet кулпуланган</string>
+    <string name="lock_use_biometric">Биометрия менен кирүү</string>
+    <string name="lock_use_pin_instead">PIN киргизүү</string>
+    <string name="lock_enter_pin">PIN-кодду киргизиңиз</string>
+    <string name="lock_wrong_pin">PIN-код туура эмес</string>
+    <string name="lock_too_many_attempts">Аракет өтө көп. Калган секунд:</string>
+    <string name="lock_try_biometric_again">Биометрияны кайра колдонуу</string>
+    <string name="biometric_prompt_title">VoiceWalletке кирүү</string>
+    <string name="biometric_prompt_subtitle">Бул сиз экениңизди ырастаңыз</string>
 </resources>

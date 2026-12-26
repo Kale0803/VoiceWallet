@@ -90,6 +90,8 @@ fun AnimatedMoney(
     modifier: Modifier = Modifier,
     prefix: String = "",
     suffix: String = "",
+    /** Включено «скрывать баланс»: вместо суммы — точки, без анимации счётчика. */
+    hidden: Boolean = false,
 ) {
     var from by remember { mutableLongStateOf(minor) }
     var to by remember { mutableLongStateOf(minor) }
@@ -101,6 +103,10 @@ fun AnimatedMoney(
             progress.snapTo(0f)
             progress.animateTo(1f, tween(600))
         }
+    }
+    if (hidden) {
+        Text("$prefix${Money.MASK}$suffix", style = style, color = color, modifier = modifier, maxLines = 1, softWrap = false)
+        return
     }
     val shown = if (progress.value >= 1f) to else from + ((to - from) * progress.value.toDouble()).toLong()
     val text = "$prefix${Money.format(shown)}$suffix"

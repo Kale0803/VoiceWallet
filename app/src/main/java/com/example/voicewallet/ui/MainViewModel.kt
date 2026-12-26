@@ -103,6 +103,8 @@ import com.example.voicewallet.data.AppLanguage
 import com.example.voicewallet.data.ThemeMode
 import com.example.voicewallet.domain.CategoryConcepts
 import com.example.voicewallet.domain.GeminiAssistant
+import com.example.voicewallet.security.AppLockLogic
+import com.example.voicewallet.security.AutoLockOption
 
 const val DAY_MS = 24L * 60 * 60 * 1000
 private const val RATE_WAIT_MS = 5_000L
@@ -189,6 +191,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val voice = VoiceRecognizer(app)
     private val speaker = Speaker(app)
     private val settings = container.settings
+    private val security = container.security
 
     val transactions: StateFlow<List<TransactionEntity>> = repo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -548,6 +551,93 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setThemeMode(value: ThemeMode) {
         settings.themeMode = value
         _themeMode.value = value
+    }
+
+    // ---- безопасность: блокировка входа и скрытие баланса ----
+
+    private val _hideBalances = MutableStateFlow(settings.hideBalances)
+    val hideBalances: StateFlow<Boolean> = _hideBalances.asStateFlow()
+
+    fun toggleHideBalances() = setHideBalances(!_hideBalances.value)
+
+    fun setHideBalances(value: Boolean) {
+        settings.hideBalances = value
+        _hideBalances.value = value
+    }
+
+    private val _biometricEnabled = MutableStateFlow(security.biometricEnabled)
+    val biometricEnabled: StateFlow<Boolean> = _biometricEnabled.asStateFlow()
+
+    fun setBiometricEnabled(value: Boolean) {
+        security.biometricEnabled = value
+        _biometricEnabled.value = security.biometricEnabled
+    }
+
+    private val _hasPin = MutableStateFlow(security.hasPin())
+    val hasPin: StateFlow<Boolean> = _hasPin.asStateFlow()
+
+    /** Хранилище не зашифровано (редкий сбой Keystore): PIN предлагать нельзя — он лежал бы открытым текстом. */
+    val canUsePin: Boolean get() = security.encryptedStorageAvailable
+
+    /** false — не удалось сохранить (например, неверный формат); состояние не меняется. */
+    fun setPin(pin: String): Boolean {
+        val ok = security.setPin(pin)
+        if (ok) _hasPin.value = true
+        return ok
+    }
+
+    fun removePin() {
+        security.clearPin()
+        _hasPin.value = false
+        _biometricEnabled.value = false
+    }
+
+    fun tryPin(pin: String): Boolean = security.tryPin(pin, System.currentTimeMillis())
+
+    fun pinLockoutRemainingMillis(): Long = security.pinLockoutRemainingMillis(System.currentTimeMillis())
+
+    private val _autoLockOption = MutableStateFlow(security.autoLockOption)
+    val autoLockOption: StateFlow<AutoLockOption> = _autoLockOption.asStateFlow()
+
+    fun setAutoLockOption(value: AutoLockOption) {
+        security.autoLockOption = value
+        _autoLockOption.value = value
+    }
+
+    private val _hideInRecents = MutableStateFlow(security.hideInRecents)
+    val hideInRecents: StateFlow<Boolean> = _hideInRecents.asStateFlow()
+
+    fun setHideInRecents(value: Boolean) {
+        security.hideInRecents = value
+        _hideInRecents.value = value
+    }
+
+    // Блокировка экрана приложения. Новый ViewModel (запуск приложения) начинает запертым, если задан PIN.
+    private var pausedAtMillis: Long? = null
+
+    private val _locked = MutableStateFlow(security.isAppLockConfigured())
+    val locked: StateFlow<Boolean> = _locked.asStateFlow()
+
+    fun onAppBackgrounded() {
+        pausedAtMillis = System.currentTimeMillis()
+    }
+
+    fun onAppForegrounded() {
+        val shouldLock = AppLockLogic.shouldLockOnForeground(
+            configured = security.isAppLockConfigured(),
+            cold = false,
+            option = security.autoLockOption,
+            pausedAtMillis = pausedAtMillis,
+            nowMillis = System.currentTimeMillis(),
+        )
+        // Один уход в фон учитывается один раз: иначе поворот экрана позже запер бы по старой отметке.
+        pausedAtMillis = null
+        if (shouldLock) _locked.value = true
+    }
+
+    /** Экран блокировки подтвердил вход: биометрия или PIN. */
+    fun unlock() {
+        _locked.value = false
     }
 
     private fun aiReason(raw: String): String = when {

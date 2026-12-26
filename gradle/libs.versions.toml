@@ -12,6 +12,9 @@ robolectric = "4.14.1"
 testCore = "1.6.1"
 googleServices = "4.4.2"
 firebaseAi = "18.0.0"
+biometric = "1.1.0"
+securityCrypto = "1.0.0"
+fragmentKtx = "1.7.1"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -34,6 +37,9 @@ compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 firebase-ai = { module = "com.google.firebase:firebase-ai", version.ref = "firebaseAi" }
 test-core = { module = "androidx.test:core", version.ref = "testCore" }
+biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
+security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+fragment-ktx = { module = "androidx.fragment:fragment-ktx", version.ref = "fragmentKtx" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
