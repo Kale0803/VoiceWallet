@@ -37,6 +37,28 @@ class SecretRoomTest {
     private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
     private fun text(id: Int) = rule.activity.getString(id)
 
+    private fun step(name: String) = System.err.println("SECRET-STEP $name")
+
+    /** Если тест завис, печатаем стеки и завершаем процесс: иначе причину не узнать. */
+    private val watchdog = thread(isDaemon = true) {
+        try {
+            Thread.sleep(150_000)
+        } catch (e: InterruptedException) {
+            return@thread
+        }
+        Thread.getAllStackTraces()
+            .filter { (t, _) -> t.name.contains("Main") || t.name.contains("Test") || t.name.contains("Dispatcher") }
+            .forEach { (t, stack) ->
+                System.err.println("SECRET-DUMP ${t.name} ${t.state}")
+                stack.take(60).forEach { System.err.println("SECRET-DUMP   at $it") }
+            }
+        System.err.flush()
+        Thread.sleep(3_000)
+        Runtime.getRuntime().halt(3)
+    }
+
+    @org.junit.After fun stopWatchdog() = watchdog.interrupt()
+
     private fun settle() {
         rule.mainClock.autoAdvance = false
         repeat(15) {
@@ -74,12 +96,16 @@ class SecretRoomTest {
 
     private fun openRoom() {
         val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        step("scroll")
         rule.onNodeWithText(version, useUnmergedTree = true).performScrollTo()
         repeat(7) {
+            step("tap $it")
             rule.onNodeWithText(version).performClick()
             rule.mainClock.advanceTimeByFrame()
         }
+        step("settle after taps")
         settle()
+        step("opened")
     }
 
     @Test
@@ -93,9 +119,12 @@ class SecretRoomTest {
         rule.onNodeWithText(text(R.string.section_about)).assertExists()
         openRoom()
         assertEquals(1, rooms())
+        step("read date")
         val first = openedAt()
         assertNotNull(first)
+        step("shot")
         shot("secret-room")
+        step("back")
 
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         settle()
