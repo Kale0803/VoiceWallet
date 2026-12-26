@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 private val Context.secretRoom by preferencesDataStore(name = "voicewallet_secret")
 
@@ -15,7 +17,10 @@ class SecretRoomStore(private val context: Context) {
 
     /** Записывает дату только один раз. */
     suspend fun unlock(now: Long = System.currentTimeMillis()) {
-        context.secretRoom.edit { if (it[KEY_OPENED_AT] == null) it[KEY_OPENED_AT] = now }
+        // Не на главном потоке: тело edit выполняется в контексте вызывающего.
+        withContext(Dispatchers.IO) {
+            context.secretRoom.edit { if (it[KEY_OPENED_AT] == null) it[KEY_OPENED_AT] = now }
+        }
     }
 
     companion object {

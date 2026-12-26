@@ -14,6 +14,7 @@ import com.example.voicewallet.MainActivity
 import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import java.io.File
+import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -45,6 +46,19 @@ class SecretRoomTest {
         }
     }
 
+    /** Читаем в стороннем потоке и прокручиваем главный: блокировать его ожиданием DataStore нельзя. */
+    private fun openedAt(): Long? {
+        var value: Long? = null
+        val reader = thread(isDaemon = true) { value = runBlocking { app.container.secretRoom.openedAt.first() } }
+        var waited = 0
+        while (reader.isAlive && waited++ < 500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+        check(!reader.isAlive) { "DataStore не ответил" }
+        return value
+    }
+
     private fun shot(name: String) {
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
@@ -70,6 +84,8 @@ class SecretRoomTest {
 
     @Test
     fun sevenTapsOpenAndBackReturns() {
+        // Без бесконечного вращения кольца: тесту нужен неподвижный экран.
+        rule.runOnUiThread { app.container.noodle.setAnimations(false) }
         // Сначала должна уйти заставка: пока она на экране, нажатие достаётся ей.
         repeat(3) { settle() }
         rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
@@ -77,7 +93,7 @@ class SecretRoomTest {
         rule.onNodeWithText(text(R.string.section_about)).assertExists()
         openRoom()
         assertEquals(1, rooms())
-        val first = runBlocking { app.container.secretRoom.openedAt.first() }
+        val first = openedAt()
         assertNotNull(first)
         shot("secret-room")
 
@@ -90,7 +106,7 @@ class SecretRoomTest {
         rule.runOnUiThread { app.container.noodle.setEnabled(false) }
         openRoom()
         assertEquals(1, rooms())
-        assertEquals(first, runBlocking { app.container.secretRoom.openedAt.first() })
+        assertEquals(first, openedAt())
         shot("secret-room-no-noodle")
     }
 }

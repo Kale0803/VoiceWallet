@@ -119,5 +119,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
     // Каждый класс в своём процессе: тесты экранов не должны зависеть от того, что осталось после соседних.
     forkEvery = 1
+    // Зависший тест должен ронять сборку, а не держать её часами.
+    timeout.set(java.time.Duration.ofMinutes(15))
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
