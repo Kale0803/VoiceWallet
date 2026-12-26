@@ -1,0 +1,320 @@
+package com.example.voicewallet.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.example.voicewallet.MainActivity
+import com.example.voicewallet.R
+import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.data.TxType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import java.io.File
+
+/**
+ * Рисует настоящие экраны приложения (настоящая Room, настоящий AppRoot) в PNG для визуальной проверки.
+ * Без эмулятора: Robolectric с нативной графикой. Картинки: app/build/screenshots/.
+ * Тест не сравнивает пиксели, он падает только если экран не удалось открыть или нарисовать.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+open class ScreenshotTest {
+    protected open val prefix = ""
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val out = File("build/screenshots").apply { mkdirs() }
+    private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+
+    private fun text(id: Int) = rule.activity.getString(id)
+
+    private fun settle() {
+        // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
+        rule.mainClock.autoAdvance = false
+        repeat(3) {
+            rule.mainClock.advanceTimeBy(600)
+            // Room отвечает из фоновых потоков: даём им закончить.
+            Thread.sleep(100)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        rule.mainClock.advanceTimeBy(600)
+    }
+
+    private fun click(label: String) {
+        settle()
+        rule.onAllNodesWithText(label).onFirst().performClick()
+    }
+
+    private fun shot(name: String) {
+        settle()
+        // captureToImage ждёт «тишины» и упирается в таймаут из-за бесконечных анимаций,
+        // поэтому рисуем окно напрямую на Bitmap (Robolectric NATIVE это поддерживает).
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        view.draw(canvas)
+        // Шторки и диалоги живут в отдельном окне, его дорисовываем поверх.
+        ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.let { dialog ->
+            canvas.save()
+            canvas.translate((view.width - dialog.width) / 2f, (view.height - dialog.height) / 2f)
+            dialog.draw(canvas)
+            canvas.restore()
+        }
+        File(out, "$prefix$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun seed() {
+        val repo = app.container.repository
+        val now = System.currentTimeMillis()
+        val h = 3_600_000L
+        // счета из сидов: 1 Наличные, 2 Simbank, 3 Optima, 4 MBank
+        val rows = listOf(
+            Triple(TxType.INCOME, 14_500_00L, "salary" to 1L),
+            Triple(TxType.INCOME, 42_250_00L, "salary" to 2L),
+            Triple(TxType.INCOME, 38_000_00L, "salary" to 3L),
+            Triple(TxType.INCOME, 31_450_00L, "salary" to 4L),
+        ).map { (t, a, c) -> TransactionEntity(type = t, amountMinor = a, categoryKey = c.first, note = "Остаток", timestamp = now - 40 * 24 * h, accountId = c.second) }
+        val recent = listOf(
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 250_00, categoryKey = "food", note = "Кофе", timestamp = now - 1 * h, accountId = 2),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 1_450_00, categoryKey = "shopping", note = "Продукты", timestamp = now - 3 * h, accountId = 4),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 180_00, categoryKey = "transport", note = "Такси", timestamp = now - 26 * h, accountId = 1),
+            TransactionEntity(type = TxType.INCOME, amountMinor = 50_000_00, categoryKey = "salary", note = "Зарплата", timestamp = now - 28 * h, accountId = 3),
+            TransactionEntity(type = TxType.EXPENSE, amountMinor = 7_800_00, categoryKey = "transport", note = "Бензин", timestamp = now - 50 * h, accountId = 2),
+        )
+        runBlocking {
+            (rows + recent).forEach { repo.save(it) }
+            app.container.budgetRepository.setLimit("food", 5_000_00)
+            app.container.budgetRepository.setLimit("transport", 7_000_00)
+            app.container.goalRepository.create("Отпуск", 120_000_00)
+        }
+    }
+
+    private fun waitForData() {
+        try {
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+        } catch (e: Throwable) {
+            // Что было на экране в момент отказа: без этого причину по журналу не понять.
+            shot("fail-wait")
+            val saved = runBlocking { app.container.repository.observeAll().first().size }
+            throw AssertionError("Операций в базе: $saved, на экране они не появились", e)
+        }
+    }
+
+    @Test fun screens() {
+        seed()
+        waitForData()
+        shot("1-home")
+        click(text(R.string.tab_history))
+        shot("2-history")
+        click(text(R.string.tab_stats))
+        shot("3-stats")
+        click(text(R.string.tab_accounts))
+        shot("4-accounts")
+        click(text(R.string.tab_home))
+        settle()
+        rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        shot("5-settings")
+    }
+
+    @Test fun reports() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        shot("31-analytics")
+        click(text(R.string.budgets_title))
+        shot("32-budgets")
+        click(text(R.string.goals_title))
+        shot("33-goals")
+    }
+
+    @Test fun planForm() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.plans_title))
+        click(text(R.string.rp_title))
+        click(text(R.string.rp_add))
+        shot("55-plan-form")
+    }
+
+    @Test fun expenseForm() {
+        seed()
+        waitForData()
+        click(text(R.string.action_expense))
+        shot("6-form")
+    }
+
+    @Test fun transferForm() {
+        seed()
+        waitForData()
+        click(text(R.string.transfer))
+        shot("7-transfer")
+    }
+
+    @Test fun assistant() {
+        seed()
+        waitForData()
+        rule.onAllNodesWithContentDescription(text(R.string.voice_input)).onFirst().performClick()
+        shot("8-assistant")
+    }
+
+    @Test fun accountSheet() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_accounts))
+        click(text(R.string.acct_simbank))
+        shot("41-account")
+    }
+}
+
+/** Те же экраны в тёмной теме: именно её описывают макеты. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-night-xxhdpi")
+class ScreenshotDarkTest : ScreenshotTest() {
+    override val prefix = "dark-"
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-w411dp-h891dp-xxhdpi")
+class ScreenshotEnglishTest : ScreenshotTest() {
+    override val prefix = "en-"
+}
+
+/** Кыргызские подписи самые длинные, поэтому проверяем их на узком телефоне. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ky-w320dp-h640dp-xhdpi")
+class ScreenshotKyrgyzTest : ScreenshotTest() {
+    override val prefix = "ky-"
+}
+
+/** Маленький и узкий телефон: здесь первыми обрезаются подписи и наезжают элементы. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w320dp-h640dp-xhdpi")
+class ScreenshotSmallTest : ScreenshotTest() {
+    override val prefix = "small-"
+}
+
+/**
+ * Пустое состояние. Компонент рисуется напрямую: в общем процессе тестов база переживает соседние
+ * классы, и «пустое приложение» получить надёжно не выходит.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotEmptyTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun emptyState() {
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), Alignment.Center) {
+                        EmptyState(listOf("кофе 250", "вчера такси 120", "зарплата 50 тысяч"), onExample = {})
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText(rule.activity.getString(R.string.empty_title)).assertExists()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").apply { mkdirs() }
+            .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Кадры заставки в разные моменты: по ним глазами проверяется порядок появления частей логотипа. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotSplashTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun splashFrames() {
+        var time by mutableFloatStateOf(0f)
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                Box(Modifier.fillMaxSize().background(Color(0xFF161513)), Alignment.Center) { SplashArt(time = { time }) }
+            }
+        }
+        File("build/screenshots").mkdirs()
+        for (ms in listOf(200, 420, 650, 1_100)) {
+            time = ms.toFloat()
+            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            File("build/screenshots/splash-$ms.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+}
+
+/** Все стили карточки баланса на одном листе: читаемость текста проверяется глазами. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h1900dp-xhdpi")
+class ScreenshotCardsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun cardStyles() {
+        val data = BalanceData(total = 166_520_00, income = 50_000_00, expense = 9_680_00)
+        var page by mutableFloatStateOf(0f)
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Column(Modifier.fillMaxSize().background(Color(0xFF0C0D11)).padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                        CardStyle.entries.chunked(8)[page.toInt()].forEach { BalanceCard(data, it, onChangeStyle = {}) }
+                    }
+                }
+            }
+        }
+        File("build/screenshots").mkdirs()
+        repeat(CardStyle.entries.chunked(8).size) { i ->
+            page = i.toFloat()
+            rule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            val view = rule.activity.window.decorView
+            val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bmp))
+            File("build/screenshots/cards-$i.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+}

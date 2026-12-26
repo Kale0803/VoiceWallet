@@ -1,16 +1,18 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,29 +20,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
@@ -51,11 +56,38 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Вкладка «Статистика»: обзор месяца, аналитика, бюджеты и цели. */
 @Composable
-fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
+fun StatsScreen(vm: MainViewModel, padding: PaddingValues, section: Int, onSection: (Int) -> Unit) {
+    val titles = listOf(R.string.overview_title, R.string.analytics_title, R.string.budgets_title, R.string.goals_title, R.string.plans_title)
+    Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding() + 8.dp)) {
+        ScreenHeader(stringResource(R.string.tab_stats), modifier = Modifier.padding(horizontal = 20.dp))
+        SegmentedControl(
+            labels = titles.map { stringResource(it) },
+            selected = section,
+            onSelect = onSection,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        val inner = PaddingValues(top = 0.dp, bottom = padding.calculateBottomPadding())
+        Crossfade(section, modifier = Modifier.weight(1f), label = "statsSection") { current ->
+            when (current) {
+                0 -> StatsOverview(vm, inner)
+                1 -> AnalyticsPane(vm, inner)
+                2 -> BudgetsPane(vm, inner)
+                3 -> GoalsPane(vm, inner)
+                else -> PlansPane(vm, inner)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
     val stats by vm.stats.collectAsStateWithLifecycle()
     val month by vm.statsMonth.collectAsStateWithLifecycle()
     val type by vm.statsType.collectAsStateWithLifecycle()
@@ -74,141 +106,160 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues) {
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = padding.calculateTopPadding() + 8.dp,
+            top = padding.calculateTopPadding() + 4.dp,
             bottom = padding.calculateBottomPadding() + 24.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineMedium)
-        }
-
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = { vm.shiftStatsMonth(-1) }) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = null)
-                }
-                Text(monthLabel, style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { vm.shiftStatsMonth(1) }, enabled = canGoNext) {
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null)
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                MonthArrow(back = true, enabled = true) { vm.shiftStatsMonth(-1) }
+                Text(
+                    monthLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                MonthArrow(back = false, enabled = canGoNext) { vm.shiftStatsMonth(1) }
             }
         }
 
         item { TypeToggle(type, vm::setStatsType) }
 
         item {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            CategoryBreakdown(
+                items = stats.items,
+                total = stats.total,
+                totalLabel = stringResource(if (type == TxType.EXPENSE) R.string.expense else R.string.income),
+                currency = currency,
             ) {
-                DonutChart(
-                    items = stats.items,
-                    modifier = Modifier.size(220.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            stringResource(if (type == TxType.EXPENSE) R.string.expense else R.string.income),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        AnimatedMoney(
-                            minor = stats.total,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            currency,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
                 if (stats.total > 0) {
                     val today = LocalDate.now()
                     val days = if (month == YearMonth.from(today)) today.dayOfMonth else month.lengthOfMonth()
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         "${stringResource(R.string.avg_per_day)}: ${Money.format(stats.total / days)} $currency",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
             }
         }
 
         if (stats.items.isEmpty()) {
-            item {
+            item { EmptyBlock(Icons.Rounded.PieChart, stringResource(R.string.no_data)) }
+        }
+    }
+}
+
+@Composable
+private fun MonthArrow(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.filledTonalIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        Icon(if (back) Icons.Rounded.ChevronLeft else Icons.Rounded.ChevronRight, contentDescription = null)
+    }
+}
+
+/**
+ * Кольцевая диаграмма со списком категорий под ней. Список служит легендой;
+ * нажатие на строку или сектор выделяет категорию и показывает её сумму в центре.
+ */
+@Composable
+internal fun CategoryBreakdown(
+    items: List<CategoryTotal>,
+    total: Long,
+    totalLabel: String,
+    currency: String,
+    modifier: Modifier = Modifier,
+    showChart: Boolean = true,
+    footer: @Composable () -> Unit = {},
+) {
+    var selected by remember(items) { mutableStateOf<String?>(null) }
+    val picked = items.firstOrNull { it.categoryKey == selected }
+    val catalog = LocalCategories.current
+    val cs = MaterialTheme.colorScheme
+    val toggle: (String) -> Unit = { key -> selected = if (selected == key) null else key }
+
+    Column(
+        modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(top = if (showChart) 20.dp else 4.dp, bottom = if (showChart) 12.dp else 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (showChart) DonutChart(items = items, modifier = Modifier.size(192.dp), selectedKey = selected, onSelect = toggle) {
+            Column(Modifier.padding(horizontal = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    stringResource(R.string.no_data),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
+                    picked?.let { catalog.resolve(it.categoryKey).title() } ?: totalLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                AnimatedMoney(
+                    minor = picked?.amountMinor ?: total,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = cs.onSurface,
+                )
+                Text(
+                    picked?.let { "${(it.share * 100).roundToInt()}%" } ?: currency,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = cs.onSurfaceVariant,
                 )
             }
-        } else {
-            items(stats.items, key = { it.category.key }) { item ->
-                CategoryRow(item, currency)
+        }
+        footer()
+        if (items.isNotEmpty()) {
+            if (showChart) Spacer(Modifier.height(12.dp))
+            items.forEach { item ->
+                CategoryRow(item, currency, selected = item.categoryKey == selected) { toggle(item.categoryKey) }
             }
         }
     }
 }
 
 @Composable
-private fun CategoryRow(item: CategoryTotal, currency: String) {
-    val color = item.category.style().color
+private fun CategoryRow(item: CategoryTotal, currency: String, selected: Boolean, onClick: () -> Unit) {
+    val category = LocalCategories.current.resolve(item.categoryKey)
+    val cs = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) cs.surfaceContainer else androidx.compose.ui.graphics.Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIcon(item.category, size = 44.dp)
-        Spacer(Modifier.width(14.dp))
+        CategoryIcon(category, size = 40.dp)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(stringResource(item.category.label), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${Money.format(item.amountMinor)} $currency",
-                    style = MaterialTheme.typography.titleMedium,
+                    category.title(),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(8.dp))
+                Text("${Money.format(item.amountMinor)} $currency", style = MaterialTheme.typography.titleSmall)
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(item.share.coerceIn(0.02f, 1f))
-                            .clip(CircleShape)
-                            .background(color),
-                    )
-                }
+                ProgressBar(item.share, category.style().color, Modifier.weight(1f), height = 5.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "${(item.share * 100).roundToInt()}%",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.width(34.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
             }
         }
@@ -219,6 +270,8 @@ private fun CategoryRow(item: CategoryTotal, currency: String) {
 private fun DonutChart(
     items: List<CategoryTotal>,
     modifier: Modifier = Modifier,
+    selectedKey: String?,
+    onSelect: (String) -> Unit,
     center: @Composable () -> Unit,
 ) {
     val progress = remember { Animatable(0f) }
@@ -226,33 +279,44 @@ private fun DonutChart(
         progress.snapTo(0f)
         progress.animateTo(1f, tween(800))
     }
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val catalog = LocalCategories.current
+    val colors = items.map { catalog.resolve(it.categoryKey).style().color }
+    val select by rememberUpdatedState(onSelect)
 
     Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val strokeWidth = 26.dp.toPx()
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(items) {
+                detectTapGestures { tap ->
+                    val dx = tap.x - size.width / 2f
+                    val dy = tap.y - size.height / 2f
+                    val radius = min(size.width, size.height) / 2f
+                    // Реагируем только на кольцо (с запасом), а не на центр с суммой.
+                    if (hypot(dx, dy) < radius * 0.65f || hypot(dx, dy) > radius * 1.1f) return@detectTapGestures
+                    val angle = (Math.toDegrees(atan2(dy, dx).toDouble()).toFloat() + 450f) % 360f
+                    var end = 0f
+                    items.firstOrNull { end += 360f * it.share; angle <= end }?.let { select(it.categoryKey) }
+                }
+            },
+        ) {
+            val strokeWidth = 22.dp.toPx()
             val diameter = min(size.width, size.height) - strokeWidth
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
             val arcSize = Size(diameter, diameter)
 
-            drawArc(
-                color = track,
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(strokeWidth),
-            )
+            if (items.isEmpty()) {
+                drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth))
+            }
 
-            val gap = if (items.size > 1) 3f else 0f
+            val gap = if (items.size > 1) 2.5f else 0f
             var start = -90f
-            items.forEach { item ->
+            items.forEachIndexed { index, item ->
                 val full = 360f * item.share * progress.value
                 val sweep = (full - gap).coerceAtLeast(0f)
                 if (sweep > 0f) {
+                    val dimmed = selectedKey != null && selectedKey != item.categoryKey
                     drawArc(
-                        color = item.category.style().color,
+                        color = if (dimmed) colors[index].copy(alpha = 0.3f) else colors[index],
                         startAngle = start + gap / 2f,
                         sweepAngle = sweep,
                         useCenter = false,
