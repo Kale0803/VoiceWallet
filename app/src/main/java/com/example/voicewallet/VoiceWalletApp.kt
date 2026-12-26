@@ -15,6 +15,7 @@ import com.example.voicewallet.data.CategoryEntity
 import com.example.voicewallet.data.CategoryRepository
 import com.example.voicewallet.data.GoalRepository
 import com.example.voicewallet.data.NetworkStatus
+import com.example.voicewallet.data.NoodleController
 import com.example.voicewallet.data.RecurringRepository
 import com.example.voicewallet.data.TransactionRepository
 import com.example.voicewallet.domain.CategoryConcepts
@@ -43,6 +44,8 @@ class AppContainer(context: Context) {
     val recurringRepository = RecurringRepository(db)
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
+    /** Реакции маскота и его настройки. */
+    val noodle = NoodleController(context.getSharedPreferences("voicewallet_noodle", Context.MODE_PRIVATE))
     /** Отдельное (зашифрованное) хранилище: PIN и переключатели блокировки экрана не смешиваются с обычными настройками. */
     val security = SecurityPrefs.create(context)
     private val network = NetworkStatus(context)

@@ -33,8 +33,8 @@ android {
         applicationId = "com.example.voicewallet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.5.0"
+        versionCode = 9
+        versionName = "1.6.0"
 
         // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
         // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.

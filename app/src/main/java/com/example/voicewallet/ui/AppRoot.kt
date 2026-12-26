@@ -105,7 +105,7 @@ import com.example.voicewallet.voice.VoiceRecognizer
 import kotlinx.coroutines.launch
 
 @Composable
-fun AppRoot(vm: MainViewModel = viewModel()) {
+fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -237,11 +237,16 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     DisposableEffect(Unit) { onDispose { vm.voice.stop() } }
     // Приложение свернули или выключили экран: микрофон не должен слушать в фоне.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.voice.stop() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshToday(); vm.checkNoodleBudgets() }
 
     val accountList by vm.accounts.collectAsStateWithLifecycle()
     val accountNames = accountList.associate { it.account.id to it.account.displayName() }
-    CompositionLocalProvider(LocalCategories provides catalog, LocalAccountNames provides accountNames) {
+    val noodleEnabled by vm.noodle.enabled.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        LocalCategories provides catalog,
+        LocalAccountNames provides accountNames,
+        LocalNoodleEnabled provides noodleEnabled,
+    ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
@@ -333,6 +338,15 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
                         onStop = vm::stopListening,
                     )
                 }
+
+                // Не поверх заставки, форм, диалогов и записи голоса: реакция ждёт, пока они закроются.
+                NoodleReactionHost(
+                    noodle = vm.noodle,
+                    blocked = covered || busy || showAssistant || showTransfer || pending != null || draft != null,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
+                )
             }
             }
             }

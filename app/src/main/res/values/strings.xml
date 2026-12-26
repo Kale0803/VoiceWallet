@@ -510,4 +510,20 @@
     <string name="lock_try_biometric_again">Try biometrics again</string>
     <string name="biometric_prompt_title">Unlock VoiceWallet</string>
     <string name="biometric_prompt_subtitle">Confirm it is you</string>
+    <string name="noodle_name">Noodle</string>
+    <string name="noodle_about">Noodle cheers you on and never gets in the way.</string>
+    <string name="noodle_show">Show Noodle</string>
+    <string name="noodle_show_desc">Mascot and reactions</string>
+    <string name="noodle_animations">Noodle animations</string>
+    <string name="noodle_animations_desc">Smooth appearance and a small bounce</string>
+    <string name="noodle_first_title">First operation recorded!</string>
+    <string name="noodle_first_text">A great start.</string>
+    <string name="noodle_goal_title">Goal reached!</string>
+    <string name="noodle_goal_text">You saved up for “%1$s”.</string>
+    <string name="noodle_budget_title">Budget kept</string>
+    <string name="noodle_budget_text">Last month stayed within your limits.</string>
+    <string name="noodle_milestone_title">New achievement!</string>
+    <string name="noodle_milestone_text">Operations recorded: %1$d.</string>
+    <string name="noodle_voice_title">Recorded by voice</string>
+    <string name="noodle_voice_text">You can keep just saying it.</string>
 </resources>

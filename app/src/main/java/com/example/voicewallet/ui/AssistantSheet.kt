@@ -66,6 +66,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
+import com.example.voicewallet.domain.NoodleMood
+import androidx.compose.foundation.layout.BoxWithConstraints
 
 /**
  * Панель ИИ-помощника: диалог, живая расшифровка речи, ввод текстом и быстрые фразы.
@@ -163,7 +165,12 @@ fun AssistantSheet(
                                 LiveBubble(partial ?: stringResource(R.string.listening))
                             }
                         } else if (processing) {
-                            item(key = "think") { LiveBubble(stringResource(R.string.processing), fromUser = false) }
+                            item(key = "think") {
+                                Column {
+                                    if (LocalNoodleEnabled.current) NoodleImage(NoodleMood.THINKING, size = 72.dp)
+                                    LiveBubble(stringResource(R.string.processing), fromUser = false)
+                                }
+                            }
                         }
                     }
                 }
@@ -218,12 +225,19 @@ fun AssistantSheet(
 @Composable
 private fun EmptyAssistant(onPick: (String) -> Unit) {
     val cs = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // На низком экране (или с клавиатурой) места под картинку нет: остаётся прежний значок.
+    val roomy = maxHeight >= 440.dp
     Column(
         Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AssistantOrb(active = false, size = 64.dp)
+        if (LocalNoodleEnabled.current && roomy) {
+            NoodleImage(NoodleMood.CALM, size = 132.dp)
+        } else {
+            AssistantOrb(active = false, size = 64.dp)
+        }
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.assistant_empty_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(6.dp))
@@ -239,6 +253,7 @@ private fun EmptyAssistant(onPick: (String) -> Unit) {
                 Pill("«$s»", selected = false, onClick = { onPick(s) })
             }
         }
+    }
     }
 }
 

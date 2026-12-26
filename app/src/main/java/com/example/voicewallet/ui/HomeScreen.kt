@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import com.example.voicewallet.domain.NoodleMood
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Settings
 import com.example.voicewallet.domain.BudgetLevel
@@ -453,11 +454,24 @@ internal fun TransactionRow(
 @Composable
 internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        EmptyBlock(
-            icon = Icons.Rounded.ReceiptLong,
-            title = stringResource(R.string.empty_title),
-            subtitle = stringResource(R.string.empty_subtitle),
-        )
+        if (LocalNoodleEnabled.current) {
+            // Операций ещё нет: Noodle спит и ждёт первую.
+            NoodleImage(NoodleMood.SLEEP, size = 160.dp)
+            Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(
+                stringResource(R.string.empty_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 16.dp),
+            )
+        } else {
+            EmptyBlock(
+                icon = Icons.Rounded.ReceiptLong,
+                title = stringResource(R.string.empty_title),
+                subtitle = stringResource(R.string.empty_subtitle),
+            )
+        }
         examples.forEach { example ->
             Pill("«$example»", selected = false, onClick = { onExample(example) })
         }

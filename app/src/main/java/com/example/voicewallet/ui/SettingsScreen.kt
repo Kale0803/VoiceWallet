@@ -1,5 +1,8 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Pets
+import com.example.voicewallet.domain.NoodleMood
 import com.example.voicewallet.voice.checkLanguageSupport
 import com.example.voicewallet.voice.VoiceLang
 import com.example.voicewallet.voice.LanguageSupport
@@ -244,6 +247,30 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
                 chevron = true,
                 onClick = { csvSaver.launch("voicewallet-operations-$stamp.csv") },
             ) {}
+        }
+
+        SectionLabel(stringResource(R.string.noodle_name))
+        SettingsCard {
+            val noodleOn by vm.noodle.enabled.collectAsStateWithLifecycle()
+            val noodleAnimations by vm.noodle.animations.collectAsStateWithLifecycle()
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Выключенный Noodle спит.
+                NoodleImage(if (noodleOn) NoodleMood.NEUTRAL else NoodleMood.SLEEP, size = 96.dp)
+                Spacer(Modifier.width(14.dp))
+                Text(stringResource(R.string.noodle_about), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            }
+            RowDivider()
+            SettingRow(
+                stringResource(R.string.noodle_show),
+                icon = Icons.Rounded.Pets,
+                subtitle = stringResource(R.string.noodle_show_desc),
+            ) { Switch(checked = noodleOn, onCheckedChange = vm.noodle::setEnabled) }
+            RowDivider()
+            SettingRow(
+                stringResource(R.string.noodle_animations),
+                icon = Icons.Rounded.Animation,
+                subtitle = stringResource(R.string.noodle_animations_desc),
+            ) { Switch(checked = noodleAnimations, enabled = noodleOn, onCheckedChange = vm.noodle::setAnimations) }
         }
 
         SectionLabel(stringResource(R.string.section_about))

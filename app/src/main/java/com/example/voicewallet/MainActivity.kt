@@ -68,7 +68,7 @@ class MainActivity : FragmentActivity() {
                     if (locked) {
                         LockScreen(activity = this@MainActivity, vm = vm)
                     } else {
-                        screens.SaveableStateProvider("app") { AppRoot(vm) }
+                        screens.SaveableStateProvider("app") { AppRoot(vm, covered = splash) }
                     }
                     if (splash) {
                         SplashOverlay {

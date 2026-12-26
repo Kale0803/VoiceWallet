@@ -509,4 +509,20 @@
     <string name="lock_try_biometric_again">Снова по биометрии</string>
     <string name="biometric_prompt_title">Вход в VoiceWallet</string>
     <string name="biometric_prompt_subtitle">Подтвердите, что это вы</string>
+    <string name="noodle_name">Noodle</string>
+    <string name="noodle_about">Noodle радуется вашим успехам и не мешает.</string>
+    <string name="noodle_show">Показывать Noodle</string>
+    <string name="noodle_show_desc">Маскот и его реакции</string>
+    <string name="noodle_animations">Анимации Noodle</string>
+    <string name="noodle_animations_desc">Плавное появление и лёгкий прыжок</string>
+    <string name="noodle_first_title">Первая операция записана!</string>
+    <string name="noodle_first_text">Отличное начало.</string>
+    <string name="noodle_goal_title">Цель достигнута!</string>
+    <string name="noodle_goal_text">Вы накопили на «%1$s».</string>
+    <string name="noodle_budget_title">Бюджет соблюдён</string>
+    <string name="noodle_budget_text">Прошлый месяц уложился в лимиты.</string>
+    <string name="noodle_milestone_title">Новое достижение!</string>
+    <string name="noodle_milestone_text">Записано операций: %1$d.</string>
+    <string name="noodle_voice_title">Записано голосом</string>
+    <string name="noodle_voice_text">Можно и дальше просто говорить.</string>
 </resources>

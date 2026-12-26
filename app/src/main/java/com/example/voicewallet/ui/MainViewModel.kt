@@ -188,6 +188,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val budgetRepo = container.budgetRepository
     private val goalRepo = container.goalRepository
 
+    val noodle = container.noodle
+
     val voice = VoiceRecognizer(app)
     private val speaker = Speaker(app)
     private val settings = container.settings
@@ -518,7 +520,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         launchSafe {
             voice.finalResults.collect { submitPhrase(it, TxSource.VOICE) }
         }
+        launchQuietly { noodle.watch(repo.observeAll(), goalRepo.observeProgress()) }
     }
+
+    /** Соблюдение бюджета за прошлый месяц; повторная проверка того же месяца ничего не показывает. */
+    fun checkNoodleBudgets() {
+        launchQuietly { noodle.checkBudgets(budgetRepo.observeAll().first(), repo.observeAll().first()) }
+    }
+
+    /** Сбой маскота не должен выглядеть как ошибка приложения. */
+    private fun launchQuietly(block: suspend () -> Unit): Job =
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Noodle", e)
+            }
+        }
 
     private val _appLanguage = MutableStateFlow(settings.appLanguage)
     val appLanguage: StateFlow<AppLanguage> = _appLanguage.asStateFlow()

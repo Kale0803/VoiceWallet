@@ -494,4 +494,20 @@
     <string name="lock_try_biometric_again">Биометрияны кайра колдонуу</string>
     <string name="biometric_prompt_title">VoiceWalletке кирүү</string>
     <string name="biometric_prompt_subtitle">Бул сиз экениңизди ырастаңыз</string>
+    <string name="noodle_name">Noodle</string>
+    <string name="noodle_about">Noodle ийгиликтериңизге кубанат жана тоскоол болбойт.</string>
+    <string name="noodle_show">Noodle’ду көрсөтүү</string>
+    <string name="noodle_show_desc">Маскот жана анын реакциялары</string>
+    <string name="noodle_animations">Noodle анимациялары</string>
+    <string name="noodle_animations_desc">Жумшак пайда болуу жана жеңил секирик</string>
+    <string name="noodle_first_title">Биринчи операция жазылды!</string>
+    <string name="noodle_first_text">Жакшы башталыш.</string>
+    <string name="noodle_goal_title">Максатка жеттиңиз!</string>
+    <string name="noodle_goal_text">«%1$s» үчүн акча чогулттуңуз.</string>
+    <string name="noodle_budget_title">Бюджет сакталды</string>
+    <string name="noodle_budget_text">Өткөн ай лимиттерден ашкан жок.</string>
+    <string name="noodle_milestone_title">Жаңы жетишкендик!</string>
+    <string name="noodle_milestone_text">Жазылган операциялар: %1$d.</string>
+    <string name="noodle_voice_title">Үн менен жазылды</string>
+    <string name="noodle_voice_text">Мындан ары да жөн эле айтсаңыз болот.</string>
 </resources>
