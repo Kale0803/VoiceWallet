@@ -1,0 +1,94 @@
+package com.example.voicewallet.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.example.voicewallet.BuildConfig
+import com.example.voicewallet.MainActivity
+import com.example.voicewallet.R
+import com.example.voicewallet.VoiceWalletApp
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Настоящий интерфейс: семь нажатий открывают комнату, «Назад» возвращает в настройки. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class SecretRoomTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+    private fun text(id: Int) = rule.activity.getString(id)
+
+    private fun settle() {
+        rule.mainClock.autoAdvance = false
+        repeat(15) {
+            rule.mainClock.advanceTimeBy(100)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun shot(name: String) {
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").apply { mkdirs() }
+            .resolve("$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    private fun rooms() = rule.onAllNodesWithTextCount(text(R.string.secret_title))
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextCount(value: String) =
+        onAllNodes(androidx.compose.ui.test.hasText(value)).fetchSemanticsNodes().size
+
+    private fun openRoom() {
+        val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        rule.onNodeWithText(version, useUnmergedTree = true).performScrollTo()
+        repeat(7) {
+            rule.onNodeWithText(version).performClick()
+            rule.mainClock.advanceTimeByFrame()
+        }
+        settle()
+    }
+
+    @Test
+    fun sevenTapsOpenAndBackReturns() {
+        settle()
+        rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        settle()
+        openRoom()
+        assertEquals(1, rooms())
+        val first = runBlocking { app.container.secretRoom.openedAt.first() }
+        assertNotNull(first)
+        shot("secret-room")
+
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+        assertEquals(0, rooms())
+        rule.onNodeWithText(text(R.string.settings_title)).assertExists()
+
+        // Без маскота и повторно: дата первого открытия не меняется.
+        rule.runOnUiThread { app.container.noodle.setEnabled(false) }
+        openRoom()
+        assertEquals(1, rooms())
+        assertEquals(first, runBlocking { app.container.secretRoom.openedAt.first() })
+        shot("secret-room-no-noodle")
+    }
+}

@@ -1,5 +1,8 @@
 package com.example.voicewallet.ui
 
+import kotlinx.coroutines.delay
+import android.os.SystemClock
+import com.example.voicewallet.domain.SecretTapCounter
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Pets
 import com.example.voicewallet.domain.NoodleMood
@@ -80,7 +83,7 @@ import com.example.voicewallet.security.BiometricSupport
 import com.example.voicewallet.security.PinHasher
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onSecretRoom: () -> Unit, onBack: () -> Unit) {
     val lang by vm.lang.collectAsStateWithLifecycle()
     val voiceReplies by vm.voiceReplies.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
@@ -118,6 +121,17 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
         )
     }
 
+    // Счётчик живёт вместе с экраном: уход из настроек сбрасывает серию.
+    val secretTaps = remember { SecretTapCounter() }
+    var secretHint by remember { mutableStateOf<Pair<Int, Long>?>(null) } // сколько осталось и когда нажали
+    LaunchedEffect(secretHint) {
+        if (secretHint != null) {
+            delay(1_500)
+            secretHint = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -275,7 +289,21 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
 
         SectionLabel(stringResource(R.string.section_about))
         SettingsCard {
-            SettingRow(stringResource(R.string.version), icon = Icons.Rounded.Info) {
+            SettingRow(
+                stringResource(R.string.version),
+                icon = Icons.Rounded.Info,
+                onClick = {
+                    val now = SystemClock.elapsedRealtime()
+                    when (val result = secretTaps.tap(now)) {
+                        is SecretTapCounter.Result.Hint -> secretHint = result.left to now
+                        SecretTapCounter.Result.Open -> {
+                            secretHint = null
+                            onSecretRoom()
+                        }
+                        SecretTapCounter.Result.Nothing -> Unit
+                    }
+                },
+            ) {
                 Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = cs.onSurfaceVariant)
             }
             val uri = LocalUriHandler.current
@@ -296,6 +324,11 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onBack: () -> Unit
                 color = cs.onSurfaceVariant,
             )
         }
+    }
+    // Подсказка сверху, чтобы не закрывать строку версии внизу списка.
+    secretHint?.let { (left, _) ->
+        SecretHint(left, Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 8.dp))
+    }
     }
 }
 

@@ -510,4 +510,10 @@
     <string name="noodle_milestone_text">Жазылган операциялар: %1$d.</string>
     <string name="noodle_voice_title">Үн менен жазылды</string>
     <string name="noodle_voice_text">Мындан ары да жөн эле айтсаңыз болот.</string>
+    <string name="secret_title">Жашыруун бөлмө</string>
+    <string name="secret_message">Сен VoiceWallet’тин жашыруун бурчун таптың. Каржыңа кам көрүп, ар бир кадамда мага ишенгениң үчүн рахмат!</string>
+    <string name="secret_hint">Дагы %1$d жолу басыңыз</string>
+    <string name="secret_version">Версия %1$s</string>
+    <string name="secret_opened">Ачылган күнү: %1$s</string>
+    <string name="secret_back">Жөндөөлөргө кайтуу</string>
 </resources>

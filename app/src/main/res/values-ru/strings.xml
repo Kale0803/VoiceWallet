@@ -525,4 +525,10 @@
     <string name="noodle_milestone_text">Записано операций: %1$d.</string>
     <string name="noodle_voice_title">Записано голосом</string>
     <string name="noodle_voice_text">Можно и дальше просто говорить.</string>
+    <string name="secret_title">Секретная комната</string>
+    <string name="secret_message">Ты нашёл тайный уголок VoiceWallet. Спасибо, что заботишься о своих финансах и доверяешь мне каждый шаг!</string>
+    <string name="secret_hint">Осталось нажатий: %1$d</string>
+    <string name="secret_version">Версия %1$s</string>
+    <string name="secret_opened">Открыта %1$s</string>
+    <string name="secret_back">Вернуться в настройки</string>
 </resources>

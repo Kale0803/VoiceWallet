@@ -33,8 +33,8 @@ android {
         applicationId = "com.example.voicewallet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.6.0"
+        versionCode = 10
+        versionName = "1.7.0"
 
         // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
         // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
@@ -104,6 +104,7 @@ dependencies {
     implementation(libs.biometric)
     implementation(libs.fragment.ktx)
     implementation(libs.security.crypto)
+    implementation(libs.datastore.preferences)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

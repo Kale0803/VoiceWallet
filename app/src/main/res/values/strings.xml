@@ -526,4 +526,10 @@
     <string name="noodle_milestone_text">Operations recorded: %1$d.</string>
     <string name="noodle_voice_title">Recorded by voice</string>
     <string name="noodle_voice_text">You can keep just saying it.</string>
+    <string name="secret_title">Secret room</string>
+    <string name="secret_message">You found a hidden corner of VoiceWallet. Thank you for looking after your money and trusting me at every step!</string>
+    <string name="secret_hint">Taps left: %1$d</string>
+    <string name="secret_version">Version %1$s</string>
+    <string name="secret_opened">First opened %1$s</string>
+    <string name="secret_back">Back to settings</string>
 </resources>

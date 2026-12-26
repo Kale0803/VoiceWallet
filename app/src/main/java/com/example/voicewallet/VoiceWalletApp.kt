@@ -1,5 +1,6 @@
 package com.example.voicewallet
 
+import com.example.voicewallet.data.SecretRoomStore
 import com.example.voicewallet.data.ExchangeRates
 import android.app.Application
 import android.content.Context
@@ -44,6 +45,7 @@ class AppContainer(context: Context) {
     val recurringRepository = RecurringRepository(db)
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
+    val secretRoom = SecretRoomStore(context)
     /** Реакции маскота и его настройки. */
     val noodle = NoodleController(context.getSharedPreferences("voicewallet_noodle", Context.MODE_PRIVATE))
     /** Отдельное (зашифрованное) хранилище: PIN и переключатели блокировки экрана не смешиваются с обычными настройками. */

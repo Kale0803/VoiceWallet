@@ -190,6 +190,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val noodle = container.noodle
 
+    /** null, пока секретную комнату ни разу не открывали. */
+    val secretRoomOpenedAt: StateFlow<Long?> = container.secretRoom.openedAt
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun unlockSecretRoom() {
+        launchQuietly { container.secretRoom.unlock() }
+    }
+
     val voice = VoiceRecognizer(app)
     private val speaker = Speaker(app)
     private val settings = container.settings
