@@ -293,3 +293,11 @@ data/      Room: сущности, DAO, AccountRepository, MigrationSql
 - Экран: `ui/SecretRoomScreen.kt`, картинки `res/drawable-nodpi/secret_*.webp`.
 - Дата первого открытия в SharedPreferences (`data/SecretRoomStore.kt`): DataStore из ТЗ в release-сборке не отдавал записанное значение на экран. Достижение `ach_secret_room` = дата есть; показ достижения появится вместе с системой достижений.
 - Noodle выключен: нет ни персонажа, ни кольца.
+
+## Версия 1.9.0: достижения (24 значка)
+
+- Правила: `domain/Achievements.kt` (чистые функции), даты и события: `data/AchievementStore.kt` (SharedPreferences `voicewallet_achievements`), экран: `ui/AchievementsScreen.kt` (из настроек). Значки: `res/drawable-nodpi/ach_*.webp`.
+- Схема Room не менялась. Достижения не входят в резервную копию: после переустановки большинство выводится из восстановленных данных заново, но даты и события (копия, выгрузка, просмотры аналитики, секретная комната) теряются.
+- Полученное не отбирается. Первый подсчёт после обновления молчит; дальше Noodle сообщает об одном новом значке за раз.
+- `ach_csv_import` выдаётся за выгрузку CSV (импорта в приложении нет).
+- `ach_weekly_review_4` и `ach_ai_analyst_5` считают открытия раздела «Аналитика» (по неделям и по разным дням).

@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.room.Room
 import kotlinx.coroutines.flow.first
 import com.example.voicewallet.data.AccountRepository
+import com.example.voicewallet.data.AchievementStore
 import com.example.voicewallet.data.AppDatabase
 import com.example.voicewallet.data.AppSettings
 import com.example.voicewallet.data.BackupRepository
@@ -46,6 +47,7 @@ class AppContainer(context: Context) {
     val backupRepository = BackupRepository(db)
     val settings = AppSettings(context)
     val secretRoom = SecretRoomStore(context)
+    val achievements = AchievementStore(context.getSharedPreferences("voicewallet_achievements", Context.MODE_PRIVATE))
     /** Реакции маскота и его настройки. */
     val noodle = NoodleController(context.getSharedPreferences("voicewallet_noodle", Context.MODE_PRIVATE))
     /** Отдельное (зашифрованное) хранилище: PIN и переключатели блокировки экрана не смешиваются с обычными настройками. */
