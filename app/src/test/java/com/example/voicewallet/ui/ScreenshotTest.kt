@@ -27,6 +27,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
+import java.time.LocalDate
+import java.time.ZoneId
+import androidx.compose.foundation.lazy.LazyColumn
+import com.example.voicewallet.domain.SpendingAnalysis
+import com.example.voicewallet.domain.OverviewScope
 import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
@@ -160,6 +165,16 @@ open class ScreenshotTest {
         shot("33-goals")
     }
 
+    /** Настоящий экран на настоящей базе. Карточки выводов проверяются в [ScreenshotInsightsTest]. */
+    @Test fun insights() {
+        seed()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        click(text(R.string.in_scope_week))
+        shot("34-insights-week")
+    }
+
     @Test fun planForm() {
         seed()
         waitForData()
@@ -257,6 +272,37 @@ class ScreenshotEmptyTest {
         view.draw(Canvas(bmp))
         File("build/screenshots").apply { mkdirs() }
             .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Разбор расходов без единой операции: вместо цифр и выводов только пояснение. Рисуется напрямую по той же причине. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotEmptyInsightsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun emptyHistory() {
+        val report = SpendingAnalysis.build(emptyList(), emptyList(), emptySet(), LocalDate.now(), ZoneId.systemDefault())
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    LazyColumn(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        insightsItems(report, OverviewScope.MONTH, onScope = {}, categoryName = { it })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText(rule.activity.getString(R.string.in_empty_title)).assertExists()
+        rule.onNodeWithText(rule.activity.getString(R.string.in_scope_week)).assertDoesNotExist()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").apply { mkdirs() }
+            .resolve("37-insights-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
 

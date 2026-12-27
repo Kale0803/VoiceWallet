@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ import com.example.voicewallet.domain.GoalRules
 import com.example.voicewallet.domain.MonthPoint
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.OpResult
+import com.example.voicewallet.domain.OverviewScope
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -100,6 +102,11 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
     val period by vm.analyticsPeriod.collectAsStateWithLifecycle()
     val accountFilter by vm.analyticsAccount.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val insights by vm.insights.collectAsStateWithLifecycle()
+    // Названия категорий в выводах обновляются, когда список категорий загрузился или изменился.
+    val categoryList by vm.categories.collectAsStateWithLifecycle()
+    val insightCategoryName: (String) -> String = remember(categoryList) { { key -> vm.categoryName(key) } }
+    var insightsScope by rememberSaveable { mutableStateOf(OverviewScope.MONTH) }
     val currency = stringResource(R.string.currency_symbol)
     val cs = MaterialTheme.colorScheme
     val r = ui.current
@@ -109,6 +116,13 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
         contentPadding = paneContent(padding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        insightsItems(
+            report = insights,
+            scope = insightsScope,
+            onScope = { insightsScope = it },
+            categoryName = insightCategoryName,
+        )
+        item(key = "details_header") { PaneSection(stringResource(R.string.in_details_title)) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnalyticsPeriod.entries.forEach { p ->
@@ -164,6 +178,10 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
                 if (prev == null) {
                     Text(stringResource(R.string.an_no_prev), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 } else {
+                    if (period == AnalyticsPeriod.THIS_MONTH || period == AnalyticsPeriod.LAST_3_MONTHS || period == AnalyticsPeriod.THIS_YEAR) {
+                        // Текущий период ещё не закончился, а прошлый целый: проценты ниже занижены. Честное сравнение выше.
+                        Text(stringResource(R.string.an_partial_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    }
                     Text(stringResource(R.string.an_vs_prev_title), style = MaterialTheme.typography.titleSmall)
                     ComparisonRow(stringResource(R.string.an_income), r.incomeMinor, prev.incomeMinor, currency, goodWhenUp = true)
                     ComparisonRow(stringResource(R.string.an_expense), r.expenseMinor, prev.expenseMinor, currency, goodWhenUp = false)

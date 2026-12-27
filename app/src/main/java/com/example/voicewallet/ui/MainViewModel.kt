@@ -49,6 +49,7 @@ import com.example.voicewallet.domain.PhraseGuard
 import com.example.voicewallet.domain.SpokenDate
 import com.example.voicewallet.domain.AccountMatch
 import com.example.voicewallet.domain.AccountRef
+import com.example.voicewallet.domain.AnalysisReport
 import com.example.voicewallet.domain.Analytics
 import com.example.voicewallet.domain.AnalyticsPeriod
 import com.example.voicewallet.domain.AnalyticsResult
@@ -76,6 +77,7 @@ import com.example.voicewallet.domain.OpResult
 import com.example.voicewallet.domain.MonthStats
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.domain.PhraseParser
+import com.example.voicewallet.domain.SpendingAnalysis
 import com.example.voicewallet.domain.StatsCalculator
 import com.example.voicewallet.voice.VoiceLang
 import com.example.voicewallet.voice.VoiceRecognizer
@@ -371,6 +373,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         (o.status == OccurrenceStatus.SKIPPED || txs.any { it.id == o.transactionId })
                 }
             }.map { it.id }.toSet(),
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * Умный обзор расходов. Считается только на устройстве, по истории операций; наружу ничего не отправляется.
+     * null, пока база не прочитана: пустой список показал бы «данных нет» ещё до загрузки.
+     */
+    val insights: StateFlow<AnalysisReport?> = combine(
+        _today,
+        repo.observeAll(),
+        recurringRepo.observeAll(),
+        budgetRepo.observeAll(),
+    ) { day, txs, schedules, budgetList ->
+        SpendingAnalysis.build(
+            txs = txs,
+            schedules = schedules,
+            categoriesWithBudget = budgetList.map { it.categoryId }.toSet(),
+            today = day,
+            zone = ZoneId.systemDefault(),
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
