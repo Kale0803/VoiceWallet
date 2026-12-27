@@ -372,6 +372,21 @@ class SpendingAnalysisTest {
         assertFalse(report(txs, listOf(schedule("Другое", "home", 5000))).recurring.single().payment.alreadyScheduled)
     }
 
+    @Test fun recurringPaymentFallingIntoOneWeekIsNotARise() {
+        val txs = netflix(d(2026, 9, 25), d(2026, 10, 25), d(2026, 11, 25), d(2026, 12, 25)) + base()
+        val r = report(txs)
+        assertEquals(1, r.recurring.size)
+        assertTrue(r.week!!.rises.isEmpty())
+    }
+
+    @Test fun realGrowthNextToARecurringPaymentIsStillShown() {
+        val txs = netflix(d(2026, 9, 25), d(2026, 10, 25), d(2026, 11, 25), d(2026, 12, 25)) + base() +
+            listOf(exp(d(2026, 12, 16), 100, "food"), exp(d(2026, 12, 22), 700, "fun", "кино"), exp(d(2026, 12, 23), 800, "fun", "театр"))
+        val c = report(txs).week!!.rises.single().change
+        assertEquals("fun", c.categoryKey)
+        assertEquals(som(2099), c.currentMinor)
+    }
+
     // ---- необычные расходы ----
 
     private fun coffees(count: Int, each: Long = 200) = (1..count).map { exp(d(2026, 11, it), each, "fun") }

@@ -237,8 +237,10 @@ object SpendingAnalysis {
         val enough = historyDays >= InsightRules.MIN_HISTORY_DAYS && expenseCount >= InsightRules.MIN_EXPENSES
         val level = if (enough) DataLevel.ENOUGH else DataLevel.TOO_LITTLE
 
-        val week = overview(OverviewScope.WEEK, dated, first, today, enough, categoriesWithBudget)
-        val month = overview(OverviewScope.MONTH, dated, first, today, enough, categoriesWithBudget)
+        // Регулярные платежи ищутся раньше роста: платёж, выпавший на один из двух периодов, ростом не считается.
+        val recurring = if (enough) recurringPayments(dated, schedules, today) else emptyList()
+        val week = overview(OverviewScope.WEEK, dated, first, today, enough, categoriesWithBudget, recurring)
+        val month = overview(OverviewScope.MONTH, dated, first, today, enough, categoriesWithBudget, recurring)
 
         if (!enough) {
             return AnalysisReport(today, level, historyDays, expenseCount, first, week, month, emptyList(), emptyList(), null)
@@ -253,7 +255,7 @@ object SpendingAnalysis {
             firstRecordDay = first,
             week = week,
             month = month,
-            recurring = recurringPayments(dated, schedules, today).map { Insight.RecurringFound(it) },
+            recurring = recurring.map { Insight.RecurringFound(it) },
             unusual = unusualExpenses(dated, today).filter { it.tx.id !in oneOffIds },
             pace = monthPace(dated, first, today),
         )
@@ -287,6 +289,7 @@ object SpendingAnalysis {
         today: LocalDate,
         enough: Boolean,
         categoriesWithBudget: Set<String>,
+        recurring: List<RecurringCandidate>,
     ): SpendingOverview {
         val (currentSpan, comparedSpan, previousSpan) = when (scope) {
             OverviewScope.WEEK -> {
@@ -319,7 +322,7 @@ object SpendingAnalysis {
             null
         }
         val rises = if (enough && state == ComparisonState.OK && previous != null) {
-            categoryRises(scope, dated, first, today, compared, previous, categoriesWithBudget)
+            categoryRises(scope, dated, first, today, compared, previous, categoriesWithBudget, recurring)
         } else {
             emptyList()
         }
@@ -345,7 +348,14 @@ object SpendingAnalysis {
         compared: PeriodTotals,
         previous: PeriodTotals,
         categoriesWithBudget: Set<String>,
+        recurring: List<RecurringCandidate>,
     ): List<Insight.CategoryRise> {
+        // Операции регулярных платежей, у которых в прошлом периоде не было ни одного списания.
+        val previousIds = dated.filter { it.day in previous.span }.map { it.tx.id }.toSet()
+        val onlyNow = recurring
+            .filter { r -> r.occurrences.none { it.id in previousIds } }
+            .flatMap { r -> r.occurrences.map { it.id } }
+            .toSet()
         val previousByKey = previous.byCategory.associateBy { it.categoryKey }
         val minDelta = maxOf(
             InsightRules.GROWTH_MIN_MINOR,
@@ -363,6 +373,9 @@ object SpendingAnalysis {
             val inCategory = dated.filter {
                 it.tx.type == TxType.EXPENSE && it.tx.categoryKey == now.categoryKey && it.day in compared.span
             }.map { it.tx }
+            // Без обычного регулярного списания заметного роста не остаётся: это расписание, а не изменение.
+            val scheduled = inCategory.filter { it.id in onlyNow }.sumOf { it.amountMinor }
+            if (delta - scheduled < minDelta) continue
             val largest = inCategory.maxWithOrNull(compareBy<TransactionEntity> { it.amountMinor }.thenBy { it.id }) ?: continue
             val oneOff = largest.amountMinor * 100 >= now.amountMinor * InsightRules.ONE_OFF_SHARE_PERCENT
             val kind = when {

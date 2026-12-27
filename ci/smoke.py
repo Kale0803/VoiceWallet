@@ -240,7 +240,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.7.0 (10)") is not None or scroll_to("1.7.0 (10)"))
+    check("версия в настройках берётся из сборки", find("1.8.0 (11)") is not None or scroll_to("1.8.0 (11)"))
     shot("08b_version")
 
     # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
@@ -251,7 +251,7 @@ try:
         time.sleep(1)
     opened = False
     for _ in range(3):
-        row = find("1.7.0 (10)")
+        row = find("1.8.0 (11)")
         if row is None:
             break
         x, y = center(row)
@@ -269,7 +269,7 @@ try:
         check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
-        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.7.0 (10)", 3) is not None)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.8.0 (11)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 
