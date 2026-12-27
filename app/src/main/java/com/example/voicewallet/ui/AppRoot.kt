@@ -422,6 +422,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                     item = item,
                     initialNewBalanceMinor = p.newBalanceMinor,
                     initialFx = p.fx,
+                    initialReason = p.reason,
                     saveState = saveState,
                     onDismiss = vm::clearPending,
                     onConfirm = { newBalance, reason -> vm.confirmAdjust(item.account.id, newBalance, reason) {} },

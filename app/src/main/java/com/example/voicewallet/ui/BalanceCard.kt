@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
@@ -76,13 +77,17 @@ fun BalanceCard(
     /** Включено «скрывать баланс»: суммы заменяются точками, пока не нажмут на глаз. */
     hidden: Boolean = false,
     onToggleHidden: (() -> Unit)? = null,
+    /** Низ карточки. null — доходы и расходы за месяц (главная); на «Счетах» — наличные и банки. */
+    footer: (@Composable (ink: Color) -> Unit)? = null,
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
     val ink = style.ink
     val muted = ink.copy(alpha = 0.72f)
     val narrow = isNarrowScreen()
-    val shape = RoundedCornerShape(30.dp)
+    val shape = HeroShape
+    // На узком экране с крупным шрифтом две плитки в ряд обрезали бы суммы: ставим их друг под другом.
+    val stacked = stackBalanceTiles()
     val gesture = if (onChangeStyle != null || onClick != null) {
         Modifier.combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -117,10 +122,10 @@ fun BalanceCard(
                     color = muted,
                     modifier = Modifier.weight(1f),
                 )
-                Box(Modifier.height(20.dp)) {
+                Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onToggleHidden != null) {
-                            IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = onToggleHidden, modifier = Modifier.requiredSize(48.dp)) {
                                 Icon(
                                     if (hidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     stringResource(R.string.security_hide_balances),
@@ -129,7 +134,7 @@ fun BalanceCard(
                             }
                         }
                         if (onChangeStyle != null) {
-                            IconButton(onClick = onChangeStyle, modifier = Modifier.size(40.dp)) {
+                            IconButton(onClick = onChangeStyle, modifier = Modifier.requiredSize(48.dp)) {
                                 Icon(Icons.Rounded.Palette, stringResource(R.string.card_style_title), tint = muted)
                             }
                         }
@@ -149,28 +154,48 @@ fun BalanceCard(
                 Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
             }
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MonthTile(
-                    Icons.Rounded.ArrowDownward, style.incomeTint, ink,
-                    if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month",
-                    if (hidden) Money.MASK else "+${Money.format(data.income)}", Modifier.weight(1f),
-                )
-                MonthTile(
-                    Icons.Rounded.ArrowUpward, style.expenseTint, ink,
-                    if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month",
-                    if (hidden) Money.MASK else "−${Money.format(data.expense)}", Modifier.weight(1f),
-                )
+            if (footer != null) {
+                footer(ink)
+            } else {
+                BalanceTiles(stacked) { tile ->
+                    MonthTile(
+                        Icons.Rounded.ArrowDownward, style.incomeTint, ink,
+                        if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month",
+                        if (hidden) Money.MASK else "+${Money.format(data.income)}", tile,
+                    )
+                    MonthTile(
+                        Icons.Rounded.ArrowUpward, style.expenseTint, ink,
+                        if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month",
+                        if (hidden) Money.MASK else "−${Money.format(data.expense)}", tile,
+                    )
+                }
             }
         }
     }
 }
 
+@Composable
+private fun stackBalanceTiles(): Boolean {
+    val config = LocalConfiguration.current
+    return config.fontScale >= 1.3f && config.screenWidthDp < 420
+}
+
+/** Две плитки внизу карточки: в ряд, а если не помещаются — столбиком. */
+@Composable
+internal fun BalanceTiles(stacked: Boolean = stackBalanceTiles(), content: @Composable (Modifier) -> Unit) {
+    if (stacked) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content(Modifier.fillMaxWidth()) }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content(Modifier.weight(1f)) }
+    }
+}
+
 /** Полупрозрачная плитка внутри карточки. */
 @Composable
-private fun MonthTile(icon: ImageVector, tint: Color, ink: Color, label: String, value: String, modifier: Modifier = Modifier) {
+internal fun MonthTile(icon: ImageVector, tint: Color, ink: Color, label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(TileShape)
             .background(ink.copy(alpha = 0.11f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
@@ -229,7 +254,7 @@ fun CardStyleSheet(
                             modifier = Modifier
                                 .then(
                                     if (style == selected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(30.dp))
+                                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, HeroShape)
                                     } else Modifier
                                 )
                                 .semantics { this.selected = style == selected },

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,7 +111,15 @@ fun AnimatedMoney(
     }
     val shown = if (progress.value >= 1f) to else from + ((to - from) * progress.value.toDouble()).toLong()
     val text = "$prefix${Money.format(shown)}$suffix"
-    // Очень большие суммы уменьшаем, чтобы они оставались в одну строку.
-    val fitted = if (text.length > 13) style.copy(fontSize = style.fontSize * 0.78f) else style
-    Text(text, style = fitted, color = color, modifier = modifier, maxLines = 1, softWrap = false)
+    // Очень большие суммы и крупный системный шрифт: уменьшаем, пока сумма не поместится в строку.
+    var scale by remember(text.length, style) { mutableFloatStateOf(if (text.length > 13) 0.78f else 1f) }
+    Text(
+        text,
+        style = style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale),
+        color = color,
+        modifier = modifier,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { if (it.didOverflowWidth && scale > 0.5f) scale *= 0.9f },
+    )
 }

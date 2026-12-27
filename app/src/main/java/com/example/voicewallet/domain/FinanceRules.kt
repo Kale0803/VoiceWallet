@@ -5,6 +5,8 @@ enum class FinanceError {
     SAME_ACCOUNT,
     ACCOUNT_NOT_FOUND,
     ACCOUNT_ARCHIVED,
+    /** Удаление последнего рабочего счёта оставило бы приложение без счетов. */
+    LAST_ACCOUNT,
     BLANK_NAME,
     DUPLICATE_NAME,
     CATEGORY_NOT_FOUND,

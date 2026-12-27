@@ -207,4 +207,16 @@ class MainViewModelTest {
         settle()
         assertNull(vm.draft.value)
     }
+
+    @Test
+    fun voiceBalanceChangeWaitsForConfirmation() {
+        val vm = MainViewModel(app)
+        say(vm, "плюс 250 на счет мбанк")
+        val pending = vm.pending.value as PendingAction.Adjust
+        assertEquals(4L, pending.accountId)
+        assertEquals(25_000L, pending.newBalanceMinor)
+        // Без подтверждения баланс не меняется.
+        val balances = runBlocking { app.container.accountRepository.observeBalances().first() }
+        assertEquals(0L, balances.first { it.account.id == 4L }.balanceMinor)
+    }
 }

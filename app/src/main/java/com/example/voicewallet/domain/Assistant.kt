@@ -22,6 +22,8 @@ sealed interface VoiceIntent {
 
     data class Transfer(val amountMinor: Long?, val from: AccountMatch, val to: AccountMatch) : VoiceIntent
     data class AdjustBalance(val account: AccountMatch, val newBalanceMinor: Long?) : VoiceIntent
+    /** «Плюс 250 на мбанк», «снизь баланс на 100»: [deltaMinor] со знаком; null — сумму не назвали. */
+    data class ChangeBalance(val account: AccountMatch, val deltaMinor: Long?, val decrease: Boolean) : VoiceIntent
     data object QueryTotalBalance : VoiceIntent
     data class QueryAccountBalance(val account: AccountMatch) : VoiceIntent
 
@@ -46,7 +48,12 @@ sealed interface AccountMatch {
 }
 
 /** Счёт и слова, которыми его могут назвать вслух (в нижнем регистре). */
-data class AccountRef(val id: Long, val aliases: List<String>)
+data class AccountRef(
+    val id: Long,
+    val aliases: List<String>,
+    /** Названия, заданные пользователем: узнаются с любыми падежными окончаниями и без пробелов. */
+    val names: List<String> = emptyList(),
+)
 
 data class AccountHit(val accountId: Long, val start: Int, val end: Int)
 
@@ -55,7 +62,7 @@ object AccountAliases {
     fun forSystemKey(key: String?): List<String> = when (key) {
         "cash" -> listOf("наличн", "налом", "наличк", "кэш", "кеш", "cash", "накта", "накталай")
         "simbank" -> listOf("симбанк", "сим банк", "simbank", "sim bank")
-        "optima" -> listOf("оптим", "optima")
+        "optima" -> listOf("оптима банк", "optima bank", "оптим", "optima")
         "mbank" -> listOf("мбанк", "м банк", "эмбанк", "эм банк", "mbank", "m bank")
         else -> emptyList()
     }
@@ -68,6 +75,23 @@ object AccountAliases {
 
 object AccountMatcher {
     private val letterOrDigit = Regex("[\\p{L}\\p{N}]")
+
+    /** Русские и кыргызские окончания, с которыми название счёта произносят в речи. */
+    private const val ENDINGS = "(?:ами|ями|ого|ему|ому|ой|ей|ою|ом|ем|ам|ям|ах|ях|ов|ев|ый|ий|ая|яя|ую|юю|ые|ие|" +
+        "дан|ден|тан|тен|дон|дөн|нын|нун|га|ге|ка|ке|го|гө|ды|ди|ны|ни|дун|а|я|ы|и|у|ю|о|е|ь|й)?"
+
+    /** «Моя копилка» узнаётся и как «мою копилку», и как «моякопилка». */
+    private fun namePattern(name: String): Regex? {
+        val words = name.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return null
+        val body = words.joinToString("[\\s-]*") { word ->
+            // Конечную гласную отрезаем только у длинных слов: короткие иначе совпадали бы с чем попало.
+            var stem = word
+            while (stem.length > 3 && stem.last() in "аяыиуюоеьйэ") stem = stem.dropLast(1)
+            Regex.escape(stem) + ENDINGS
+        }
+        return Regex("(?<![\\p{L}\\p{N}])$body(?![\\p{L}\\p{N}])")
+    }
 
     /** Все упоминания счетов в тексте. При пересечении остаётся самое длинное. */
     fun findHits(text: String, accounts: List<AccountRef>): List<AccountHit> {
@@ -90,9 +114,17 @@ object AccountMatcher {
                 }
             }
         }
+        for (acc in accounts) {
+            for (pattern in acc.names.mapNotNull(::namePattern)) {
+                pattern.findAll(lower).forEach { raw += AccountHit(acc.id, it.range.first, it.range.last + 1) }
+            }
+        }
         val result = ArrayList<AccountHit>()
         for (h in raw.sortedByDescending { it.end - it.start }) {
-            if (result.none { it.start < h.end && h.start < it.end }) result += h
+            // Одно и то же слово подходит двум счетам — оставляем оба: это неоднозначность, а не выбор наугад.
+            if (result.none { it.start < h.end && h.start < it.end && !(it.start == h.start && it.end == h.end && it.accountId != h.accountId) }) {
+                result += h
+            }
         }
         return result.sortedBy { it.start }
     }
@@ -140,6 +172,7 @@ object IntentParser {
         is VoiceIntent.AddTransaction -> intent.amountMinor == null
         is VoiceIntent.Transfer -> intent.amountMinor == null
         is VoiceIntent.AdjustBalance -> intent.newBalanceMinor == null
+        is VoiceIntent.ChangeBalance -> intent.deltaMinor == null
         else -> false
     }
 
@@ -157,6 +190,8 @@ object IntentParser {
     fun complete(ai: VoiceIntent, local: VoiceIntent): VoiceIntent {
         fun pick(a: AccountMatch, b: AccountMatch) = if (a == AccountMatch.NotMentioned) b else a
         return when {
+            // Команду «плюс/минус на счёт» локальные правила распознают однозначно.
+            local is VoiceIntent.ChangeBalance -> local
             ai is VoiceIntent.AddTransaction && local is VoiceIntent.AddTransaction ->
                 ai.copy(
                     amountMinor = ai.amountMinor ?: local.amountMinor,
@@ -203,12 +238,15 @@ object IntentParser {
         val transferWord = has("перевед", "перевод", "перевест", "перекин", "transfer", "өткөр") ||
             kyrgyzTransfer.containsMatchIn(text) || (has("move") && has("to")) ||
             // «скинь», «снял» значат перевод только между двумя названными счетами.
-            (twoAccounts && has("скинь", "скинул", "кинь", "снял", "сними", "чечип"))
+            (twoAccounts && has("пополн", "скинь", "скинул", "кинь", "снял", "сними", "чечип"))
         // «Пришёл перевод 5000» — это доход, а не перевод между своими счетами.
         if (transferWord && (twoAccounts || !incomingMoney.containsMatchIn(text))) {
             val (from, to) = splitTransfer(text, hits)
             return VoiceIntent.Transfer(PhraseParser.parse(removeSpans(text, hits)).amountMinor, from, to)
         }
+
+        // 2б. «Плюс 250 на мбанк», «пополни оптиму на 500», «убери 100 со счёта мбанк»
+        balanceChange(text, hits, words)?.let { return it }
 
         // 3. Сравнение месяцев
         if (has("сравни", "compare", "салыштыр")) {
@@ -271,11 +309,58 @@ object IntentParser {
         )
     }
 
+    private val increaseStems = listOf("плюс", "пополн", "увелич", "повыс", "прибав", "толтур", "көбөйт", "plus", "increase", "topup", "replenish")
+    private val decreaseStems = listOf("минус", "сниз", "снижа", "уменьш", "убав", "убер", "убра", "отним", "вычт", "азайт", "кемит", "minus", "decrease", "reduce", "subtract", "deduct", "remove")
+    /** Значат «добавить деньги на счёт», только если рядом сказано «счёт» или «баланс»: иначе это обычная операция. */
+    private val weakIncreaseStems = listOf("добав", "закин", "кошумчала", "add")
+    private val balanceNouns = listOf("баланс", "balance")
+    private val accountNouns = listOf("счет", "счёт", "account", "эсеп", "эсебин")
+    private val changeFillers = setOf(
+        "на", "с", "со", "к", "ко", "в", "во", "по", "из", "у", "от", "мой", "моего", "моём", "моем", "мне", "мои",
+        "пожалуйста", "сумму", "сумма", "деньги", "денег", "еще", "ещё", "банк", "банка", "банке", "карту", "карты", "карте",
+        "сом", "сома", "сому", "сомов", "сомы", "р", "руб", "рублей", "kgs", "som",
+        "to", "from", "the", "my", "by", "of", "on", "please", "top", "up",
+        "usd", "eur", "доллар", "доллара", "долларов", "евро", "dollar", "dollars", "га", "ге", "дан", "ден",
+    )
+
+    /**
+     * Изменение баланса на сумму. Если в фразе есть ещё описание («минус 300 наличными такси»)
+     * и не сказано «баланс», это обычный расход или доход, и правило не срабатывает.
+     */
+    private fun balanceChange(text: String, hits: List<AccountHit>, words: List<String>): VoiceIntent.ChangeBalance? {
+        fun any(stems: List<String>) = words.any { w -> stems.any { w.startsWith(it) } }
+        if (any(listOf("сколько", "канча", "how", "покажи", "show", "көрсөт"))) return null
+        val saysBalance = any(balanceNouns)
+        val saysAccount = saysBalance || any(accountNouns)
+        val topUp = Regex("(?<![\\p{L}])top\\s+up(?![\\p{L}])").containsMatchIn(text)
+        val up = topUp || any(increaseStems) || (saysAccount && any(weakIncreaseStems))
+        val down = any(decreaseStems)
+        if (up == down) return null
+        // Без названного счёта и слова «счёт» это не про счёт: «пополни телефон на 100».
+        if (hits.isEmpty() && !saysAccount) return null
+
+        val rest = PhraseParser.prepare(removeSpans(text, hits))
+        val amount = PhraseParser.parse(removeSpans(text, hits)).amountMinor
+        if (!saysBalance) {
+            val triggers = increaseStems + decreaseStems + weakIncreaseStems + accountNouns
+            val described = tokens(rest).any { w ->
+                !w.any { it.isDigit() } && w !in changeFillers && triggers.none { w.startsWith(it) } &&
+                    !w.startsWith("тысяч") && w != "тыс" && !w.startsWith("долл")
+            }
+            if (described) return null
+        }
+        return VoiceIntent.ChangeBalance(
+            account = AccountMatcher.summarize(hits),
+            deltaMinor = amount?.let { if (down) -it else it },
+            decrease = down,
+        )
+    }
+
     private fun tokens(text: String) = text.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
     private fun removeSpans(text: String, hits: List<AccountHit>, stripPreposition: Boolean = false): String {
         val sb = StringBuilder(text)
-        for (h in hits.sortedByDescending { it.start }) {
+        for (h in hits.distinctBy { it.start }.sortedByDescending { it.start }) {
             var start = h.start
             if (stripPreposition) {
                 prepositionBeforeAccount.find(text.substring(0, h.start))?.let { start = it.range.first }
