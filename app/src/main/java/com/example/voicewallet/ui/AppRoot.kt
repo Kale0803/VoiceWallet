@@ -128,6 +128,9 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     var showAssistant by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     var showSecretRoom by rememberSaveable { mutableStateOf(false) }
+    var showAchievements by rememberSaveable { mutableStateOf(false) }
+    val viewingReport = tab == 2 && statsSection == 1 && !covered
+    LaunchedEffect(viewingReport) { if (viewingReport) vm.recordReportViewed() }
 
     val draft by vm.draft.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -251,7 +254,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     ) {
         Scaffold(
             // Под комнатой экран не должен читаться диктором.
-            modifier = if (showSecretRoom) Modifier.clearAndSetSemantics {} else Modifier,
+            modifier = if (showSecretRoom || showAchievements) Modifier.clearAndSetSemantics {} else Modifier,
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
@@ -313,7 +316,12 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                         1 -> HistoryScreen(vm, padding)
                         2 -> StatsScreen(vm, padding, statsSection, onSection = { statsSection = it })
                         3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
-                        else -> SettingsScreen(vm, padding, onSecretRoom = { showSecretRoom = true }, onBack = { tab = 0 })
+                        else -> SettingsScreen(
+                            vm, padding,
+                            onSecretRoom = { showSecretRoom = true },
+                            onAchievements = { showAchievements = true },
+                            onBack = { tab = 0 },
+                        )
                     }
                 }
 
@@ -346,7 +354,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 // Не поверх заставки, форм, диалогов и записи голоса: реакция ждёт, пока они закроются.
                 NoodleReactionHost(
                     noodle = vm.noodle,
-                    blocked = covered || showSecretRoom || busy || showAssistant || showTransfer || pending != null || draft != null,
+                    blocked = covered || showSecretRoom || showAchievements || busy || showAssistant || showTransfer || pending != null || draft != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
@@ -354,6 +362,11 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
             }
             }
             }
+        }
+
+        if (showAchievements) {
+            val achievements by vm.achievements.collectAsStateWithLifecycle()
+            AchievementsScreen(achievements, onBack = { showAchievements = false })
         }
 
         if (showSecretRoom) {

@@ -20,6 +20,7 @@ enum class NoodleReaction(val mood: NoodleMood, val priority: Int) {
     VOICE(NoodleMood.CALM, 0),
     MILESTONE(NoodleMood.SURPRISE, 1),
     BUDGET_KEPT(NoodleMood.SUCCESS, 2),
+    ACHIEVEMENT_UNLOCKED(NoodleMood.SUCCESS, 2),
     GOAL_REACHED(NoodleMood.SUCCESS, 3),
     FIRST_TRANSACTION(NoodleMood.JOY, 4),
 }

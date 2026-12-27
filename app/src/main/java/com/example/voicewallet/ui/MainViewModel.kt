@@ -36,6 +36,12 @@ import com.example.voicewallet.data.TxSource
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.AccountAliases
+import com.example.voicewallet.domain.AchievementCatalog
+import com.example.voicewallet.domain.AchievementInput
+import com.example.voicewallet.domain.AchievementProgress
+import com.example.voicewallet.domain.AchievementRules
+import com.example.voicewallet.domain.NoodleReaction
+import com.example.voicewallet.domain.NoodleTrigger
 import com.example.voicewallet.domain.AiAccount
 import com.example.voicewallet.domain.AmountIssue
 import com.example.voicewallet.domain.DateIssue
@@ -637,6 +643,57 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _hideInRecents.value = value
     }
 
+    // ---- достижения ----
+    // Объявлены после полей безопасности и со своим init: свойства инициализируются по порядку.
+
+    private val achievementStore = container.achievements
+
+    val achievements: StateFlow<List<AchievementProgress>> = combine(
+        combine(
+            repo.observeAll(), accountRepo.observeAdjustments(), goalRepo.observeProgress(),
+            budgetRepo.observeAll(), container.recurringRepository.observeAll(),
+        ) { txs, adjustments, goals, budgets, recurring ->
+            AchievementInput(txs, adjustments.size, goals, budgets, recurring)
+        },
+        achievementStore.state, _biometricEnabled, _hasPin,
+        // Дата секретной комнаты приходит из её собственного хранилища.
+        combine(container.secretRoom.openedAt, _today, ::Pair),
+    ) { data, state, biometric, pin, (secretAt, today) ->
+        val unlocked = if (secretAt == null) state.unlocked else state.unlocked + (AchievementCatalog.SECRET_ROOM to secretAt)
+        AchievementRules.evaluate(
+            data.copy(
+                weeklyReviewStreak = AchievementRules.currentWeeklyStreak(state.weeklyStreak, state.lastReviewWeek, today),
+                reportDays = state.reportDays,
+                csvExported = state.csvExported,
+                backupCreated = state.backupCreated,
+                securityEnabled = biometric || pin,
+                secretRoomOpened = secretAt != null,
+                today = today,
+            ),
+            unlocked,
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        launchQuietly {
+            achievements.collect { list ->
+                if (list.isEmpty()) return@collect // ещё не загрузились
+                val fresh = achievementStore.unlock(list.filter { it.isUnlocked }.map { it.def.id })
+                // Одна карточка за раз: остальные новые значки видны на экране достижений.
+                fresh.firstOrNull()?.let { id ->
+                    noodle.offer(NoodleTrigger(NoodleReaction.ACHIEVEMENT_UNLOCKED, "ach:$id", name = str(id.achievementTitleRes)))
+                }
+            }
+        }
+    }
+
+    /** Открыт экран аналитики. Пустой отчёт за просмотр не считается. */
+    fun recordReportViewed() {
+        launchQuietly {
+            if (repo.observeAll().first().isNotEmpty()) achievementStore.recordReportViewed(LocalDate.now())
+        }
+    }
+
     // Блокировка экрана приложения. Новый ViewModel (запуск приложения) начинает запертым, если задан PIN.
     private var pausedAtMillis: Long? = null
 
@@ -785,6 +842,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 notice(R.string.backup_export_failed)
                 return@launchSafe
             }
+            achievementStore.recordBackupCreated()
             notice(R.string.backup_export_done, count)
         }
     }
@@ -810,6 +868,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 notice(R.string.backup_export_failed)
                 return@launchSafe
             }
+            if (rows > 0) achievementStore.recordCsvExported()
             notice(R.string.csv_export_done, rows)
         }
     }
