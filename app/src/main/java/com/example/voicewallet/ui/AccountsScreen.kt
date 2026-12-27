@@ -237,7 +237,7 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, hidden: Bo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AccountDetailSheet(
     vm: MainViewModel,
