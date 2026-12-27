@@ -27,6 +27,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import java.time.LocalDate
+import java.time.ZoneId
 import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
@@ -158,6 +163,49 @@ open class ScreenshotTest {
         shot("32-budgets")
         click(text(R.string.goals_title))
         shot("33-goals")
+    }
+
+    /** История, по которой аналитика делает выводы: рост категории за неделю и ежемесячный платёж. */
+    private fun seedInsights() {
+        val repo = app.container.repository
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now()
+        fun expense(day: LocalDate, som: Long, category: String, note: String) = TransactionEntity(
+            type = TxType.EXPENSE, amountMinor = som * 100, categoryKey = category, note = note,
+            timestamp = day.atStartOfDay(zone).toInstant().toEpochMilli(), accountId = 2,
+        )
+        val rows = (0L..3L).map { expense(today.minusMonths(it), 599, "fun", "Netflix") } +
+            listOf(8L, 9L).map { expense(today.minusDays(it), 500, "food", "Обед") } +
+            listOf(1L, 2L, 3L).map { expense(today.minusDays(it), 1_500, "food", "Ужин") } +
+            expense(today, 250, "food", "Кофе")
+        runBlocking { rows.forEach { repo.save(it) } }
+    }
+
+    private fun scrollTo(label: String) {
+        settle()
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(label, substring = true))
+    }
+
+    @Test fun insights() {
+        seedInsights()
+        waitForData()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        click(text(R.string.in_scope_week))
+        shot("34-insights-week")
+        // 4 750 против 1 000 по категории «Еда»: рост 375%.
+        scrollTo("+375%)")
+        click(text(R.string.in_why_show))
+        shot("35-insights-why")
+        scrollTo("Netflix")
+        shot("36-insights-recurring")
+    }
+
+    @Test fun insightsEmpty() {
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        scrollTo(text(R.string.in_empty_title))
+        shot("37-insights-empty")
     }
 
     @Test fun planForm() {
