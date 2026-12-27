@@ -28,8 +28,8 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
 import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import java.time.LocalDate
 import java.time.ZoneId
 import androidx.compose.foundation.lazy.LazyColumn
@@ -168,7 +168,11 @@ open class ScreenshotTest {
         shot("33-goals")
     }
 
-    /** История, по которой аналитика делает выводы: рост категории за неделю и ежемесячный платёж. */
+    /**
+     * История, по которой аналитика делает выводы: рост категории за неделю и ежемесячный платёж.
+     * База общая для тестов процесса, поэтому история добавляется один раз: повтор сломал бы ровный шаг платежа.
+     * Суммы крупные, чтобы операции из [seed] соседних тестов не вытеснили «Здоровье» из трёх главных ростов.
+     */
     private fun seedInsights() {
         val repo = app.container.repository
         val zone = ZoneId.systemDefault()
@@ -177,16 +181,26 @@ open class ScreenshotTest {
             type = TxType.EXPENSE, amountMinor = som * 100, categoryKey = category, note = note,
             timestamp = day.atStartOfDay(zone).toInstant().toEpochMilli(), accountId = 2,
         )
-        val rows = (0L..3L).map { expense(today.minusMonths(it), 599, "fun", "Netflix") } +
-            listOf(8L, 9L).map { expense(today.minusDays(it), 500, "food", "Обед") } +
-            listOf(1L, 2L, 3L).map { expense(today.minusDays(it), 1_500, "food", "Ужин") } +
-            expense(today, 250, "food", "Кофе")
-        runBlocking { rows.forEach { repo.save(it) } }
+        val history = (0L..3L).map { expense(today.minusMonths(it), 599, "fun", "Netflix") } +
+            listOf(8L, 9L).map { expense(today.minusDays(it), 10_000, "health", "Аптека") } +
+            listOf(1L, 2L, 3L).map { expense(today.minusDays(it), 30_000, "health", "Клиника") }
+        runBlocking {
+            if (repo.observeAll().first().none { it.note == "Netflix" }) history.forEach { repo.save(it) }
+            repo.save(expense(today, 250, "food", "Кофе"))
+        }
     }
 
+    /**
+     * Прокрутка до текста. performScrollToNode здесь не годится: он ждёт кадров, а часы остановлены,
+     * поэтому список двигаем по шагам и после каждого проматываем время вручную.
+     */
     private fun scrollTo(label: String) {
-        settle()
-        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(label, substring = true))
+        repeat(40) {
+            settle()
+            if (rule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()) return
+            rule.onNode(hasScrollToNodeAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 600f) }
+        }
+        throw AssertionError("Не нашли на экране: $label")
     }
 
     @Test fun insights() {
@@ -196,9 +210,11 @@ open class ScreenshotTest {
         click(text(R.string.analytics_title))
         click(text(R.string.in_scope_week))
         shot("34-insights-week")
-        // 4 750 против 1 000 по категории «Еда»: рост 375%.
-        scrollTo("+375%)")
-        click(text(R.string.in_why_show))
+        // 90 000 против 20 000 по категории «Здоровье»: рост 350%.
+        scrollTo("+350%)")
+        scrollTo(text(R.string.in_why_show))
+        rule.onAllNodesWithText(text(R.string.in_why_show)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        scrollTo(text(R.string.in_why_hide))
         shot("35-insights-why")
         scrollTo("Netflix")
         shot("36-insights-recurring")
