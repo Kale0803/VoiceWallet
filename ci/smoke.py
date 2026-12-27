@@ -412,6 +412,27 @@ try:
     tap("Dark")
     time.sleep(2)
     shot("09_dark")
+
+    # 9а. Значок по теме: меняется, когда приложение уходит с экрана, и не закрывает его.
+    def launcher_after_home():
+        pid = sh(f"pidof {PKG}", check=False).strip()
+        sh("input keyevent 3")
+        time.sleep(4)
+        shown = sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                   f"-c android.intent.category.LAUNCHER {PKG}", check=False)
+        alive = bool(pid) and sh(f"pidof {PKG}", check=False).strip() == pid
+        launch()
+        return shown, alive
+
+    for theme, alias in (("Dark", "LauncherDark"), ("Light", "LauncherLight"), ("Dark", "LauncherDark")):
+        if find("Language", 1) is None and find("Light", 1) is None:
+            tap("Settings")
+        tap(theme)
+        time.sleep(2)
+        shown, alive = launcher_after_home()
+        check(f"тема {theme}: значок {alias}, приложение не закрылось", alias in shown and alive, shown.strip()[-120:])
+    if find("Русский", 2) is None:
+        tap("Settings")
     tap("Русский")
     time.sleep(3)
     shot("10_russian")
