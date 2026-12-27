@@ -289,6 +289,7 @@ private fun AmountRow(label: String, minor: Long, currency: String) {
 }
 
 /** Доходы и расходы по месяцам. Нажатие на месяц показывает его суммы. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthlyBars(points: List<MonthPoint>, currency: String) {
     val cs = MaterialTheme.colorScheme
@@ -317,7 +318,8 @@ private fun MonthlyBars(points: List<MonthPoint>, currency: String) {
             .replaceFirstChar { it.titlecase(locale) }
         Column {
             Text(monthTitle, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // FlowRow: крупные суммы при большом шрифте переносятся на вторую строку.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("+${Money.format(point.incomeMinor)} $currency", style = MaterialTheme.typography.titleMedium, color = colors.income)
                 Text("−${Money.format(point.expenseMinor)} $currency", style = MaterialTheme.typography.titleMedium, color = colors.expense)
             }

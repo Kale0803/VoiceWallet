@@ -3,7 +3,10 @@ package com.example.voicewallet.ui
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -53,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.voicewallet.R
 import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountUsage
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.domain.LedgerEntry
 import com.example.voicewallet.domain.LedgerKind
@@ -73,6 +76,8 @@ fun AccountType.icon(): ImageVector = when (this) {
 fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromId: Long?) -> Unit) {
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val total by vm.totalBalance.collectAsStateWithLifecycle()
+    val summary by vm.summary.collectAsStateWithLifecycle()
+    val cardStyle by vm.cardStyle.collectAsStateWithLifecycle()
     val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
     val currency = stringResource(R.string.currency_symbol)
 
@@ -96,36 +101,23 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
             ScreenHeader(stringResource(R.string.accounts_title), modifier = Modifier.padding(horizontal = 4.dp))
         }
         item(key = "total") {
-            HeroCard {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        stringResource(R.string.total_balance),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = vm::toggleHideBalances, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            stringResource(R.string.security_hide_balances),
-                            tint = Color.White.copy(alpha = 0.72f),
-                        )
+            val cashSum = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
+            val bankSum = active.sumOf { it.balanceMinor } - cashSum
+            val cashLabel = stringResource(R.string.cash_label)
+            val banksLabel = stringResource(R.string.banks_label)
+            // Та же карточка и тот же выбранный стиль, что на главной; отличается только низ.
+            BalanceCard(
+                BalanceData(total, summary.income, summary.expense),
+                cardStyle,
+                hidden = hideBalances,
+                onToggleHidden = vm::toggleHideBalances,
+                footer = { ink ->
+                    BalanceTiles { tile ->
+                        MonthTile(Icons.Rounded.Payments, ink, ink, cashLabel, Money.masked(cashSum, hideBalances), tile)
+                        MonthTile(Icons.Rounded.AccountBalance, ink, ink, banksLabel, Money.masked(bankSum, hideBalances), tile)
                     }
-                }
-                AnimatedMoney(
-                    minor = total,
-                    style = MaterialTheme.typography.displaySmall,
-                    color = Color.White,
-                    suffix = " $currency",
-                    hidden = hideBalances,
-                )
-                Spacer(Modifier.height(14.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val cashSum = active.filter { it.account.type == AccountType.CASH }.sumOf { it.balanceMinor }
-                    HeroBadge("${stringResource(R.string.cash_label)} ${Money.masked(cashSum, hideBalances)}")
-                    HeroBadge("${stringResource(R.string.banks_label)} ${Money.masked(active.sumOf { it.balanceMinor } - cashSum, hideBalances)}")
-                }
-            }
+                },
+            )
         }
         item(key = "actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -186,18 +178,6 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
     }
 }
 
-@Composable
-private fun HeroBadge(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = Color.White,
-        modifier = Modifier
-            .background(Color.White.copy(alpha = 0.14f), CircleShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    )
-}
-
 /** Группа счетов: заголовок с суммой группы и карточка со строками. */
 @Composable
 private fun AccountSection(
@@ -214,7 +194,7 @@ private fun AccountSection(
             // Архивные счета не входят в общий баланс, поэтому их сумму не показываем.
             trailingText = if (dimmed) null else "${Money.masked(list.sumOf { it.balanceMinor }, hidden)} $currency",
         )
-        Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
+        Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).animateContentSize().padding(vertical = 4.dp)) {
             list.forEach { item -> AccountRow(item, dimmed, hidden) { onClick(item.account.id) } }
         }
     }
@@ -228,6 +208,7 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, hidden: Bo
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -251,11 +232,12 @@ private fun AccountRow(item: AccountBalance, dimmed: Boolean = false, hidden: Bo
             Money.masked(item.balanceMinor, hidden) + " $currency",
             style = MaterialTheme.typography.titleMedium,
             color = if (dimmed) cs.onSurfaceVariant else cs.onSurface,
+            maxLines = 1,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AccountDetailSheet(
     vm: MainViewModel,
@@ -273,6 +255,7 @@ private fun AccountDetailSheet(
     var showAdjust by remember { mutableStateOf(false) }
     var showRename by remember { mutableStateOf(false) }
     var showArchive by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -303,8 +286,14 @@ private fun AccountDetailSheet(
                     SecondaryButton(stringResource(R.string.transfer), onClick = onTransfer, enabled = canTransfer, modifier = Modifier.weight(1f))
                     SecondaryButton(stringResource(R.string.rename), onClick = { showRename = true }, modifier = Modifier.weight(1f))
                 }
-                TextButton(onClick = { showArchive = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.archive), color = cs.error)
+                // FlowRow: при крупном шрифте вторая кнопка переносится, а не обрезается.
+                FlowRow(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    TextButton(onClick = { showArchive = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.archive), color = cs.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { showDelete = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.delete_account), color = cs.error)
+                    }
                 }
             } else {
                 PrimaryButton(
@@ -312,6 +301,9 @@ private fun AccountDetailSheet(
                     onClick = { vm.archiveAccount(item.account.id, archived = false); onDismiss() },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TextButton(onClick = { showDelete = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.delete_account), color = cs.error)
+                }
             }
 
             Spacer(Modifier.height(4.dp))
@@ -321,7 +313,7 @@ private fun AccountDetailSheet(
                 color = cs.onSurfaceVariant,
             )
             if (history.isEmpty()) {
-                Text(stringResource(R.string.no_history), color = cs.onSurfaceVariant)
+                EmptyBlock(Icons.Rounded.History, stringResource(R.string.no_history))
             } else {
                 history.take(100).forEach { LedgerRow(it, currency) }
             }
@@ -348,6 +340,21 @@ private fun AccountDetailSheet(
                 showRename = false
             },
         )
+    }
+    if (showDelete) {
+        // Пока счётчики не прочитаны, окна нет: нельзя подтверждать удаление, не видя, что пропадёт.
+        val usage by produceState<AccountUsage?>(null, item.account.id) { value = vm.accountUsage(item.account.id) }
+        usage?.let {
+            DeleteAccountDialog(
+                name = item.account.displayName(),
+                usage = it,
+                onDismiss = { showDelete = false },
+                onConfirm = {
+                    showDelete = false
+                    vm.deleteAccount(item.account.id) { deleted -> if (deleted) onDismiss() }
+                },
+            )
+        }
     }
     if (showArchive) {
         ArchiveConfirmDialog(

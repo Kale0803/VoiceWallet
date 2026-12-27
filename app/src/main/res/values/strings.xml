@@ -661,4 +661,23 @@
     <string name="ach_ai_analyst_5_desc">Open analytics on 5 different days.</string>
     <string name="ach_secret_room_title">Secret seeker</string>
     <string name="ach_secret_room_desc">Opened Noodle’s secret room (7 quick taps on version).</string>
+
+    <!-- Удаление счёта и изменение баланса голосом -->
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete “%1$s”?</string>
+    <string name="delete_account_warning">This cannot be undone. To keep the history, archive the account instead.</string>
+    <string name="delete_account_empty">Nothing is linked to this account.</string>
+    <string name="delete_account_transactions">Income and expenses to be deleted: %1$d. They will disappear from history and reports.</string>
+    <string name="delete_account_adjustments">Balance adjustments to be deleted: %1$d.</string>
+    <string name="delete_account_recurring">Recurring payments to be deleted: %1$d.</string>
+    <string name="delete_account_transfers">Transfers with this account: %1$d. They become adjustments, so other balances do not change.</string>
+    <string name="delete_account_goals">Goal contributions: %1$d. Goal savings are kept and move to another account without changing its balance.</string>
+    <string name="delete_account_last">This is your only active account. Add or restore another account first.</string>
+    <string name="delete_account_confirm">Delete forever</string>
+    <string name="got_it">Got it</string>
+    <string name="account_deleted">Account “%1$s” deleted</string>
+    <string name="deleted_account_note">Deleted account: %1$s</string>
+    <string name="ask_change_amount">By how much should I change the balance of %1$s? Say the amount, for example “plus 250”.</string>
+    <string name="ask_change_account">Which account? Name one: %1$s.</string>
+    <string name="voice_change_reason">By voice: %1$s</string>
 </resources>

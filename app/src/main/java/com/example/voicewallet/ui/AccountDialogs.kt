@@ -2,6 +2,10 @@ package com.example.voicewallet.ui
 
 import com.example.voicewallet.domain.FxQuote
 import com.example.voicewallet.domain.Fx
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.voicewallet.R
 import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountUsage
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.domain.FinanceRules
 import com.example.voicewallet.domain.Money
@@ -42,13 +47,14 @@ fun AdjustBalanceDialog(
     initialNewBalanceMinor: Long? = null,
     saveState: SaveState = SaveState(),
     initialFx: FxQuote? = null,
+    initialReason: String = "",
 ) {
     var fx by remember { mutableStateOf(initialFx) }
     // Без курса поле пустое: подставлять текущий баланс вместо названной суммы нельзя.
     var text by remember {
         mutableStateOf(if (initialFx != null && initialNewBalanceMinor == null) "" else Money.plain(initialNewBalanceMinor ?: item.balanceMinor))
     }
-    var reason by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf(initialReason) }
     val parsed = Money.toMinor(text)
 
     FormSheet(
@@ -211,5 +217,39 @@ fun ArchiveConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
         text = { Text(stringResource(R.string.archive_warning)) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.archive)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Полное удаление: показываем, что именно пропадёт. Для последнего счёта удаление запрещено. */
+@Composable
+fun DeleteAccountDialog(name: String, usage: AccountUsage, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_account_title, name)) },
+        text = {
+            if (!usage.canDelete) {
+                Text(stringResource(R.string.delete_account_last))
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.delete_account_warning))
+                    if (usage.isEmpty) Text(stringResource(R.string.delete_account_empty))
+                    if (usage.transactions > 0) Text(stringResource(R.string.delete_account_transactions, usage.transactions))
+                    if (usage.adjustments > 0) Text(stringResource(R.string.delete_account_adjustments, usage.adjustments))
+                    if (usage.recurring > 0) Text(stringResource(R.string.delete_account_recurring, usage.recurring))
+                    if (usage.transfers > 0) Text(stringResource(R.string.delete_account_transfers, usage.transfers))
+                    if (usage.goalContributions > 0) Text(stringResource(R.string.delete_account_goals, usage.goalContributions))
+                }
+            }
+        },
+        confirmButton = {
+            if (usage.canDelete) {
+                TextButton(onClick = onConfirm) {
+                    Text(stringResource(R.string.delete_account_confirm), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(if (usage.canDelete) R.string.cancel else R.string.got_it)) }
+        },
     )
 }

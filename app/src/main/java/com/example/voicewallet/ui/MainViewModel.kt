@@ -20,6 +20,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountEntity
+import com.example.voicewallet.data.AccountUsage
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.BackupCodec
 import com.example.voicewallet.data.BackupData
@@ -160,7 +161,13 @@ data class ChatMessage(val id: Long, val fromUser: Boolean, val text: String, va
 /** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
 sealed interface PendingAction {
     data class Transfer(val fromId: Long?, val toId: Long?, val amountMinor: Long?, val fx: FxQuote? = null) : PendingAction
-    data class Adjust(val accountId: Long, val newBalanceMinor: Long?, val fx: FxQuote? = null) : PendingAction
+    data class Adjust(
+        val accountId: Long,
+        val newBalanceMinor: Long?,
+        val fx: FxQuote? = null,
+        /** Подставляется в поле причины: «Голосом: +250». */
+        val reason: String = "",
+    ) : PendingAction
 }
 
 /** Бюджет категории за текущий месяц. */
@@ -496,6 +503,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun archiveAccount(id: Long, archived: Boolean = true) {
         launchSafe { accountRepo.setArchived(id, archived) }
+    }
+
+    /** Что будет удалено вместе со счётом — для окна подтверждения. */
+    suspend fun accountUsage(id: Long): AccountUsage = accountRepo.usage(id)
+
+    /** Удаляет счёт без возможности отмены. [onResult] получает false, если это последний счёт. */
+    fun deleteAccount(id: Long, onResult: (Boolean) -> Unit = {}) {
+        launchSafe {
+            val account = accountRepo.observeAccounts().first().firstOrNull { it.id == id } ?: return@launchSafe
+            val name = accountName(account)
+            val result = accountRepo.deleteAccount(id, str(R.string.deleted_account_note, name))
+            if (result is OpResult.Ok) {
+                // Всё в памяти, что ссылалось на удалённый счёт, сбрасываем.
+                if (_analyticsAccount.value == id) _analyticsAccount.value = null
+                if (_filter.value.accountId == id) updateFilter { it.copy(accountId = null) }
+                _draft.value?.let { if (it.accountId == id) _draft.value = it.copy(accountId = 0) }
+                _pending.value = null
+                notice(R.string.account_deleted, name)
+            }
+            onResult(result is OpResult.Ok)
+        }
     }
 
     /** Журнал изменения баланса счёта (покупки, доходы, переводы, корректировки). */
@@ -1038,7 +1066,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun handle(text: String, source: TxSource) {
         val all = accountRepo.observeBalances().first()
         val active = all.filter { !it.account.isArchived }
-        val refs = active.map { AccountRef(it.account.id, AccountAliases.forSystemKey(it.account.systemKey) + listOfNotNull(it.account.customName?.lowercase())) }
+        val refs = active.map {
+            AccountRef(it.account.id, AccountAliases.forSystemKey(it.account.systemKey), listOfNotNull(it.account.customName))
+        }
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
         var parsed = IntentParser.parse(text, refs, today)
@@ -1046,7 +1076,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Если ИИ включён и настроен, каждую фразу разбирает он; локальный разбор остаётся запасным.
         // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
         val assistant = container.assistant
-        if (assistant != null && settings.aiAssistant) {
+        // «Плюс/минус на счёт» локальный разбор понимает сам: внешний ИИ такого намерения не знает.
+        if (assistant != null && settings.aiAssistant && parsed !is VoiceIntent.ChangeBalance) {
             val ai = assistant.interpret(
                 text = text,
                 lang = Appearance.language(getApplication()),
@@ -1069,7 +1100,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         var fx: FxQuote? = null
         // Неоднозначную фразу не превращаем в операцию молча, даже если ИИ уверен в ответе.
         val check = PhraseGuard.check(text)
-        val changesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance
+        val changesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer ||
+            parsed is VoiceIntent.AdjustBalance || parsed is VoiceIntent.ChangeBalance
+        val movesBalance = parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance || parsed is VoiceIntent.ChangeBalance
         if (changesMoney && check.negated) return say(str(R.string.ask_negated), source)
         val amountQuestion = check.amount?.let {
             str(
@@ -1081,17 +1114,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         // Перевод и корректировку без точной суммы не открываем вовсе: просим повторить.
-        if (amountQuestion != null && (parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance)) {
+        if (amountQuestion != null && movesBalance) {
             return say(amountQuestion, source)
         }
         // У переводов и корректировок нет даты: будущую нельзя молча провести сегодняшней.
-        if ((parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance) &&
+        if (movesBalance &&
             SpokenDate.find(PhraseGuard.splitComment(text).first.lowercase(), today).issue == DateIssue.FUTURE
         ) {
             return say(str(R.string.ask_date_future), source)
         }
-        val takesMoney = parsed is VoiceIntent.AddTransaction || parsed is VoiceIntent.Transfer || parsed is VoiceIntent.AdjustBalance
-        val spoken = if (takesMoney) ForeignCurrency.detect(PhraseGuard.splitComment(text).first) else null
+        val spoken = if (changesMoney) ForeignCurrency.detect(PhraseGuard.splitComment(text).first) else null
         // Сумма неоднозначна и названа в другой валюте: пересчитывать нечего, но о валюте надо сказать.
         val foreign = spoken.takeIf { amountQuestion == null }
         val intent = if (foreign == null) parsed else {
@@ -1102,6 +1134,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is VoiceIntent.AddTransaction -> p.copy(amountMinor = quote.somMinor, note = ForeignCurrency.cleanNote(p.note))
                 is VoiceIntent.Transfer -> p.copy(amountMinor = quote.somMinor)
                 is VoiceIntent.AdjustBalance -> p.copy(newBalanceMinor = quote.somMinor)
+                is VoiceIntent.ChangeBalance -> p.copy(deltaMinor = quote.somMinor?.let { if (p.decrease) -it else it })
                 else -> p
             }
         }
@@ -1169,6 +1202,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 is AccountMatch.Found -> _pending.value = PendingAction.Adjust(m.id, intent.newBalanceMinor, fx)
                 is AccountMatch.Ambiguous -> say(str(R.string.ask_adjust_account_ambiguous, namesOf(m.ids)), source)
                 AccountMatch.NotMentioned -> say(str(R.string.ask_adjust_account), source)
+            }
+
+            is VoiceIntent.ChangeBalance -> when (val m = intent.account) {
+                is AccountMatch.Found -> {
+                    val item = active.first { it.account.id == m.id }
+                    val delta = intent.deltaMinor
+                    if (delta == null) {
+                        // Без курса причину уже объяснили выше.
+                        if (fx == null) say(str(R.string.ask_change_amount, accountName(item.account)), source)
+                    } else {
+                        // Тот же путь, что и «установи баланс»: пользователь видит итог и подтверждает.
+                        _pending.value = PendingAction.Adjust(
+                            m.id,
+                            item.balanceMinor + delta,
+                            fx,
+                            reason = str(R.string.voice_change_reason, (if (delta < 0) "−" else "+") + Money.format(kotlin.math.abs(delta))),
+                        )
+                    }
+                }
+                is AccountMatch.Ambiguous -> say(str(R.string.ask_adjust_account_ambiguous, namesOf(m.ids)), source)
+                AccountMatch.NotMentioned -> say(str(R.string.ask_change_account, active.joinToString(", ") { accountName(it.account) }), source)
             }
 
             VoiceIntent.QueryTotalBalance -> {

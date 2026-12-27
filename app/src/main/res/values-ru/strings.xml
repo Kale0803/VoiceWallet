@@ -660,4 +660,23 @@
     <string name="ach_ai_analyst_5_desc">Открывайте аналитику в 5 разных дней.</string>
     <string name="ach_secret_room_title">Искатель секретов</string>
     <string name="ach_secret_room_desc">Открыта секретная комната Noodle (7 быстрых нажатий на версию).</string>
+
+    <!-- Удаление счёта и изменение баланса голосом -->
+    <string name="delete_account">Удалить счёт</string>
+    <string name="delete_account_title">Удалить «%1$s»?</string>
+    <string name="delete_account_warning">Это действие нельзя отменить. Чтобы сохранить историю, лучше архивируйте счёт.</string>
+    <string name="delete_account_empty">К этому счёту ничего не привязано.</string>
+    <string name="delete_account_transactions">Будет удалено доходов и расходов: %1$d. Они исчезнут из истории и отчётов.</string>
+    <string name="delete_account_adjustments">Будет удалено корректировок баланса: %1$d.</string>
+    <string name="delete_account_recurring">Будет удалено регулярных платежей: %1$d.</string>
+    <string name="delete_account_transfers">Переводов с этим счётом: %1$d. Они станут корректировками, и балансы других счетов не изменятся.</string>
+    <string name="delete_account_goals">Взносов в цели: %1$d. Накопления в целях сохранятся и перейдут на другой счёт, его баланс не изменится.</string>
+    <string name="delete_account_last">Это единственный рабочий счёт. Сначала добавьте или верните из архива другой.</string>
+    <string name="delete_account_confirm">Удалить навсегда</string>
+    <string name="got_it">Понятно</string>
+    <string name="account_deleted">Счёт «%1$s» удалён</string>
+    <string name="deleted_account_note">Удалён счёт: %1$s</string>
+    <string name="ask_change_amount">На сколько изменить баланс счёта %1$s? Назовите сумму, например «плюс 250».</string>
+    <string name="ask_change_account">Какой счёт? Назовите один из: %1$s.</string>
+    <string name="voice_change_reason">Голосом: %1$s</string>
 </resources>

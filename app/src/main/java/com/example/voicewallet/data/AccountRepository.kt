@@ -11,6 +11,19 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 
+/** Что привязано к счёту. */
+data class AccountUsage(
+    val transactions: Int,
+    val transfers: Int,
+    val adjustments: Int,
+    val goalContributions: Int,
+    val recurring: Int,
+    /** false — это последний рабочий счёт, удалять его нельзя. */
+    val canDelete: Boolean,
+) {
+    val isEmpty: Boolean get() = transactions + transfers + adjustments + goalContributions + recurring == 0
+}
+
 /**
  * Все операции со счетами. Любое изменение денег выполняется в одной транзакции Room:
  * либо записано целиком, либо не записано совсем.
@@ -100,6 +113,76 @@ class AccountRepository(private val db: AppDatabase) {
     suspend fun setArchived(id: Long, archived: Boolean): OpResult<Unit> = db.withTransaction {
         val acc = accounts.getById(id) ?: return@withTransaction OpResult.Err(FinanceError.ACCOUNT_NOT_FOUND)
         accounts.update(acc.copy(isArchived = archived))
+        OpResult.Ok(Unit)
+    }
+
+    suspend fun usage(id: Long): AccountUsage = db.withTransaction {
+        AccountUsage(
+            transactions = accounts.countTransactions(id),
+            transfers = accounts.transfersOf(id).size,
+            adjustments = accounts.countAdjustments(id),
+            goalContributions = accounts.countContributions(id),
+            recurring = accounts.countRecurring(id),
+            canDelete = canDelete(id),
+        )
+    }
+
+    /** Должен остаться хотя бы один счёт, а рабочий счёт нельзя удалить, если других рабочих нет. */
+    private suspend fun canDelete(id: Long): Boolean {
+        val all = accounts.getAll()
+        val target = all.firstOrNull { it.id == id } ?: return false
+        val others = all.filter { it.id != id }
+        return others.isNotEmpty() && (target.isArchived || others.any { !it.isArchived })
+    }
+
+    /**
+     * Полное удаление счёта одной транзакцией. Его операции, корректировки и расписания удаляются.
+     * Балансы остальных счетов и накопления в целях не меняются:
+     * переводы с удаляемым счётом заменяются корректировкой на втором счёте,
+     * а взносы в цели переходят на другой счёт с компенсирующей корректировкой.
+     * [note] — причина таких корректировок.
+     */
+    suspend fun deleteAccount(id: Long, note: String): OpResult<Unit> = db.withTransaction {
+        if (accounts.getById(id) == null) return@withTransaction OpResult.Err(FinanceError.ACCOUNT_NOT_FOUND)
+        if (!canDelete(id)) return@withTransaction OpResult.Err(FinanceError.LAST_ACCOUNT)
+
+        suspend fun keepBalance(accountId: Long, delta: Long, timestamp: Long) {
+            if (delta == 0L) return
+            val balance = balanceOf(accountId) ?: return
+            ledger.insertAdjustment(
+                BalanceAdjustmentEntity(
+                    accountId = accountId,
+                    oldBalanceMinor = balance,
+                    newBalanceMinor = balance + delta,
+                    deltaMinor = delta,
+                    reason = FinanceRules.normalizeNote(note),
+                    timestamp = timestamp,
+                )
+            )
+        }
+
+        // Сначала убираем записи, затем возвращаем вторым счетам их прежний баланс.
+        val transfers = accounts.transfersOf(id)
+        accounts.deleteTransfers(id)
+        for (t in transfers) {
+            if (t.fromAccountId == id) keepBalance(t.toAccountId, t.amountMinor, t.timestamp)
+            else keepBalance(t.fromAccountId, -t.amountMinor, t.timestamp)
+        }
+
+        val contributed = goals.sumForAccount(id)
+        if (accounts.countContributions(id) > 0) {
+            val others = accounts.getAll().filter { it.id != id }
+            val heir = others.filter { !it.isArchived }.minByOrNull { it.id } ?: others.first()
+            accounts.moveContributions(id, heir.id)
+            // Взнос уменьшает баланс, поэтому перенесённую сумму прибавляем обратно.
+            keepBalance(heir.id, contributed, System.currentTimeMillis())
+        }
+
+        accounts.deleteOccurrences(id)
+        accounts.deleteRecurring(id)
+        accounts.deleteAdjustments(id)
+        accounts.deleteTransactions(id)
+        accounts.delete(id)
         OpResult.Ok(Unit)
     }
 

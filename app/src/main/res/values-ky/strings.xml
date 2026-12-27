@@ -645,4 +645,23 @@
     <string name="ach_ai_analyst_5_desc">Аналитиканы 5 башка күнү ачыңыз.</string>
     <string name="ach_secret_room_title">Сыр издөөчү</string>
     <string name="ach_secret_room_desc">Noodle’дун жашыруун бөлмөсү ачылды (версияга 7 жолу басуу).</string>
+
+    <!-- Удаление счёта и изменение баланса голосом -->
+    <string name="delete_account">Эсепти өчүрүү</string>
+    <string name="delete_account_title">«%1$s» өчүрүлсүнбү?</string>
+    <string name="delete_account_warning">Бул аракетти кайтарууга болбойт. Тарыхты сактоо үчүн эсепти архивге салыңыз.</string>
+    <string name="delete_account_empty">Бул эсепке эч нерсе байланышкан эмес.</string>
+    <string name="delete_account_transactions">Өчүрүлүүчү киреше жана чыгым: %1$d. Алар тарыхтан жана отчеттордон жоголот.</string>
+    <string name="delete_account_adjustments">Өчүрүлүүчү баланс оңдоолору: %1$d.</string>
+    <string name="delete_account_recurring">Өчүрүлүүчү туруктуу төлөмдөр: %1$d.</string>
+    <string name="delete_account_transfers">Бул эсеп менен которуулар: %1$d. Алар оңдоого айланат, башка эсептердин балансы өзгөрбөйт.</string>
+    <string name="delete_account_goals">Максаттарга салымдар: %1$d. Топтолгон акча сакталып, башка эсепке өтөт, анын балансы өзгөрбөйт.</string>
+    <string name="delete_account_last">Бул жалгыз активдүү эсеп. Алгач башка эсеп кошуңуз же архивден кайтарыңыз.</string>
+    <string name="delete_account_confirm">Биротоло өчүрүү</string>
+    <string name="got_it">Түшүндүм</string>
+    <string name="account_deleted">«%1$s» эсеби өчүрүлдү</string>
+    <string name="deleted_account_note">Өчүрүлгөн эсеп: %1$s</string>
+    <string name="ask_change_amount">%1$s эсебинин балансын канчага өзгөртөйүн? Сумманы айтыңыз, мисалы «плюс 250».</string>
+    <string name="ask_change_account">Кайсы эсеп? Бирин атаңыз: %1$s.</string>
+    <string name="voice_change_reason">Үн менен: %1$s</string>
 </resources>

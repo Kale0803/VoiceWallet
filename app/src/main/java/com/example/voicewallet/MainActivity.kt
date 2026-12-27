@@ -1,6 +1,7 @@
 package com.example.voicewallet
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -28,6 +29,28 @@ import com.example.voicewallet.ui.VoiceWalletTheme
  * нужен именно FragmentActivity (он добавляет служебный headless-фрагмент под капотом).
  */
 class MainActivity : FragmentActivity() {
+    /** Открыт системный экран (выбор файла), и мы ждём ответа. */
+    private var awaitingResult = false
+
+    @Deprecated("Через этот метод проходят и Activity Result API")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        awaitingResult = true
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        awaitingResult = false
+    }
+
+    // Значок меняем, когда приложение уходит с экрана: на некоторых телефонах смена ярлыка
+    // при открытом приложении закрывает его даже с DONT_KILL_APP.
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !awaitingResult) runCatching { LauncherIcon.apply(this) }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(Appearance.wrap(newBase))
     }

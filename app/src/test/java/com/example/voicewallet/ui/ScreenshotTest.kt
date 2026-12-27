@@ -212,6 +212,8 @@ open class ScreenshotTest {
         click(text(R.string.tab_accounts))
         click(text(R.string.acct_simbank))
         shot("41-account")
+        click(text(R.string.delete_account))
+        shot("42-account-delete")
     }
 }
 

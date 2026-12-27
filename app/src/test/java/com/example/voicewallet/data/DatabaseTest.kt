@@ -247,6 +247,50 @@ class DatabaseTest {
         helper.close()
     }
 
+    @Test fun deletingAccountRemovesItsDataAndKeepsOtherBalances() = runBlocking {
+        val d = openMemory()
+        val accounts = AccountRepository(d)
+        val goals = GoalRepository(d, accounts)
+        d.transactionDao().insert(tx(TxType.INCOME, 100_000, 1))
+        d.transactionDao().insert(tx(TxType.EXPENSE, 3_000, 4))
+        d.transactionDao().insert(tx(TxType.INCOME, 50_000, 4))
+        accounts.transfer(1, 4, 20_000)
+        accounts.transfer(4, 2, 5_000)
+        accounts.adjustBalance(4, 90_000, null)
+        val goal = (goals.create("g", 100_000) as OpResult.Ok).value
+        goals.contribute(goal, 4, 10_000)
+        val before = balances(d)
+
+        val usage = accounts.usage(4)
+        assertEquals(2, usage.transactions)
+        assertEquals(2, usage.transfers)
+        assertEquals(1, usage.goalContributions)
+        assertTrue(usage.canDelete)
+
+        assertEquals(OpResult.Ok(Unit), accounts.deleteAccount(4, "deleted"))
+
+        assertEquals(before - 4L, balances(d))
+        assertEquals(null, d.accountDao().getById(4))
+        assertEquals(10_000L, d.goalDao().sumSaved(goal))
+        assertEquals(1, d.transactionDao().observeAll().first().size)
+        assertTrue(d.ledgerDao().observeTransfers().first().isEmpty())
+        // Копия после удаления проходит проверку: «битых» ссылок не осталось.
+        val data = BackupRepository(d).snapshot()
+        assertTrue(BackupCodec.decode(BackupCodec.encode(data, 1, 6)) is BackupDecode.Ok)
+    }
+
+    @Test fun lastActiveAccountCannotBeDeleted() = runBlocking {
+        val d = openMemory()
+        val accounts = AccountRepository(d)
+        assertEquals(OpResult.Ok(Unit), accounts.deleteAccount(1, "x")) // счёт по умолчанию
+        assertEquals(2L, accounts.defaultAccountId())
+        accounts.setArchived(2, true)
+        accounts.setArchived(3, true)
+        assertEquals(OpResult.Err(FinanceError.LAST_ACCOUNT), accounts.deleteAccount(4, "x"))
+        assertEquals(OpResult.Ok(Unit), accounts.deleteAccount(2, "x")) // архивный удалить можно
+        assertEquals(4L, accounts.defaultAccountId())
+    }
+
     private companion object {
         const val FILE = "voicewallet-test.db"
     }

@@ -1,6 +1,8 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -114,12 +116,14 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 MonthArrow(back = true, enabled = true) { vm.shiftStatsMonth(-1) }
-                Text(
-                    monthLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                AnimatedContent(monthLabel, modifier = Modifier.weight(1f), label = "month") { label ->
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
                 MonthArrow(back = false, enabled = canGoNext) { vm.shiftStatsMonth(1) }
             }
         }
@@ -190,7 +194,7 @@ internal fun CategoryBreakdown(
     val toggle: (String) -> Unit = { key -> selected = if (selected == key) null else key }
 
     Column(
-        modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(top = if (showChart) 20.dp else 4.dp, bottom = if (showChart) 12.dp else 4.dp),
+        modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).animateContentSize().padding(top = if (showChart) 20.dp else 4.dp, bottom = if (showChart) 12.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showChart) DonutChart(items = items, modifier = Modifier.size(192.dp), selectedKey = selected, onSelect = toggle) {

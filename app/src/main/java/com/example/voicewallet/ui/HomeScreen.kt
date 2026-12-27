@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -112,14 +111,14 @@ fun HomeScreen(
             top = padding.calculateTopPadding() + 8.dp,
             bottom = padding.calculateBottomPadding() + 16.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "header") { HomeHeader(onOpenSettings, side) }
 
         if (!ready && txs.isEmpty()) {
             item(key = "skeleton") {
-                Column(side, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    SkeletonBlock(Modifier.fillMaxWidth().height(208.dp), RoundedCornerShape(30.dp))
+                Column(side, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SkeletonBlock(Modifier.fillMaxWidth().height(208.dp), HeroShape)
                     SkeletonList()
                 }
             }
@@ -221,7 +220,7 @@ private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
     val currency = stringResource(R.string.currency_symbol)
     val st = item.status
     val color = if (st.level == BudgetLevel.WARN_80) MaterialTheme.colorScheme.tertiary else appColors.expense
-    AppCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+    AppCard(Modifier.fillMaxWidth(), shape = CardShape, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryIcon(category, size = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -243,7 +242,7 @@ private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
 @Composable
 private fun AccountTile(item: AccountBalance, hidden: Boolean = false, onClick: () -> Unit) {
     AppCard(
-        shape = RoundedCornerShape(18.dp),
+        shape = TileShape,
         onClick = onClick,
         contentPadding = PaddingValues(start = 10.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
     ) {
@@ -279,8 +278,8 @@ private fun QuickAction(
         modifier
             .alpha(if (enabled) 1f else 0.4f)
             .pressScale(source, 0.94f)
-            .appCard(RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
+            .appCard(CardShape)
+            .clip(CardShape)
             .clickable(source, indication, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -289,7 +288,13 @@ private fun QuickAction(
             Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
     }
 }
 
@@ -453,7 +458,7 @@ internal fun TransactionRow(
 /** Первая операция ещё не добавлена: что сделать и примеры фраз, которые можно нажать. */
 @Composable
 internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (LocalNoodleEnabled.current) {
             // Операций ещё нет: Noodle спит и ждёт первую.
             NoodleImage(NoodleMood.SLEEP, size = 160.dp)

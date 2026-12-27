@@ -240,7 +240,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.9.0 (12)") is not None or scroll_to("1.9.0 (12)"))
+    check("версия в настройках берётся из сборки", find("1.10.0 (13)") is not None or scroll_to("1.10.0 (13)"))
     shot("08b_version")
 
     # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
@@ -251,7 +251,7 @@ try:
         time.sleep(1)
     opened = False
     for _ in range(3):
-        row = find("1.9.0 (12)")
+        row = find("1.10.0 (13)")
         if row is None:
             break
         x, y = center(row)
@@ -269,7 +269,7 @@ try:
         check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
-        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.9.0 (12)", 3) is not None)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.10.0 (13)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 
@@ -412,6 +412,27 @@ try:
     tap("Dark")
     time.sleep(2)
     shot("09_dark")
+
+    # 9а. Значок по теме: меняется, когда приложение уходит с экрана, и не закрывает его.
+    def launcher_after_home():
+        pid = sh(f"pidof {PKG}", check=False).strip()
+        sh("input keyevent 3")
+        time.sleep(4)
+        shown = sh(f"cmd package resolve-activity --brief -a android.intent.action.MAIN "
+                   f"-c android.intent.category.LAUNCHER {PKG}", check=False)
+        alive = bool(pid) and sh(f"pidof {PKG}", check=False).strip() == pid
+        launch()
+        return shown, alive
+
+    for theme, alias in (("Dark", "LauncherDark"), ("Light", "LauncherLight"), ("Dark", "LauncherDark")):
+        if find("Language", 1) is None and find("Light", 1) is None:
+            tap("Settings")
+        tap(theme)
+        time.sleep(2)
+        shown, alive = launcher_after_home()
+        check(f"тема {theme}: значок {alias}, приложение не закрылось", alias in shown and alive, shown.strip()[-120:])
+    if find("Русский", 2) is None:
+        tap("Settings")
     tap("Русский")
     time.sleep(3)
     shot("10_russian")

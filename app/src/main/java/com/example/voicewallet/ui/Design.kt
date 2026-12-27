@@ -67,11 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -132,23 +130,6 @@ fun AppCard(
         verticalArrangement = verticalArrangement,
         content = content,
     )
-}
-
-/** «Карта кошелька»: спокойный градиент. Текст внутри белый. */
-@Composable
-fun HeroCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val colors = appColors.hero
-    val shape = RoundedCornerShape(30.dp)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .shadow(18.dp, shape, clip = false, ambientColor = colors.last(), spotColor = colors.last())
-            .clip(shape)
-            .background(Brush.linearGradient(colors))
-            .padding(22.dp),
-    ) {
-        CompositionLocalProvider(LocalContentColor provides Color.White) { content() }
-    }
 }
 
 @Composable
@@ -231,7 +212,8 @@ fun SegmentedControl(
                     .weight(1f)
                     .clip(RoundedCornerShape(12.dp))
                     .selectable(selected = i == selected, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 2.dp, vertical = 10.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -268,7 +250,8 @@ fun Pill(
             .background(background)
             .border(1.dp, if (selected) Color.Transparent else cs.outlineVariant, CircleShape)
             .selectable(selected = selected, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -277,7 +260,7 @@ fun Pill(
                 leading()
                 Spacer(Modifier.width(6.dp))
             }
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -294,7 +277,7 @@ fun PrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = TileShape,
         interactionSource = source,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         modifier = modifier.pressScale(source).heightIn(min = 52.dp),
@@ -314,7 +297,7 @@ fun SecondaryButton(
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(18.dp),
+        shape = TileShape,
         interactionSource = source,
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
