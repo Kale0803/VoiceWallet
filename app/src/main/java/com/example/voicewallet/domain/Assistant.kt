@@ -87,7 +87,9 @@ object AccountMatcher {
         val body = words.joinToString("[\\s-]*") { word ->
             // Конечную гласную отрезаем только у длинных слов: короткие иначе совпадали бы с чем попало.
             var stem = word
-            while (stem.length > 3 && stem.last() in "аяыиуюоеьйэ") stem = stem.dropLast(1)
+            // В названии из нескольких слов склоняется и короткое («моя» → «мою»).
+            val shortest = if (words.size > 1) 2 else 3
+            while (stem.length > shortest && stem.last() in "аяыиуюоеьйэ") stem = stem.dropLast(1)
             Regex.escape(stem) + ENDINGS
         }
         return Regex("(?<![\\p{L}\\p{N}])$body(?![\\p{L}\\p{N}])")
