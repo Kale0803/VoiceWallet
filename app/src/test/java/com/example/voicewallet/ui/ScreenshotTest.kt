@@ -32,6 +32,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import java.time.LocalDate
 import java.time.ZoneId
+import androidx.compose.foundation.lazy.LazyColumn
+import com.example.voicewallet.domain.SpendingAnalysis
+import com.example.voicewallet.domain.OverviewScope
 import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.TransactionEntity
@@ -201,13 +204,6 @@ open class ScreenshotTest {
         shot("36-insights-recurring")
     }
 
-    @Test fun insightsEmpty() {
-        click(text(R.string.tab_stats))
-        click(text(R.string.analytics_title))
-        scrollTo(text(R.string.in_empty_title))
-        shot("37-insights-empty")
-    }
-
     @Test fun planForm() {
         seed()
         waitForData()
@@ -305,6 +301,34 @@ class ScreenshotEmptyTest {
         view.draw(Canvas(bmp))
         File("build/screenshots").apply { mkdirs() }
             .resolve("0-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Разбор расходов без единой операции: вместо цифр и выводов только пояснение. Рисуется напрямую по той же причине. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+class ScreenshotEmptyInsightsTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun emptyHistory() {
+        val report = SpendingAnalysis.build(emptyList(), emptyList(), emptySet(), LocalDate.now(), ZoneId.systemDefault())
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+                        insightsItems(report, OverviewScope.MONTH, onScope = {}, categoryName = { it })
+                    }
+                }
+            }
+        }
+        rule.onNodeWithText(rule.activity.getString(R.string.in_empty_title)).assertExists()
+        rule.onNodeWithText(rule.activity.getString(R.string.in_scope_week)).assertDoesNotExist()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").apply { mkdirs() }
+            .resolve("37-insights-empty.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
 
