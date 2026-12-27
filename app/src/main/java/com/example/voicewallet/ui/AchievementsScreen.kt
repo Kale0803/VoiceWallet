@@ -1,8 +1,10 @@
 package com.example.voicewallet.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -28,18 +29,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,8 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -70,69 +75,71 @@ import com.example.voicewallet.domain.AchievementProgress
 import java.text.DateFormat
 import java.util.Date
 
-/** Все 24 значка по категориям. Открывается поверх настроек. */
+/**
+ * Все 24 значка по категориям. Это вторая страница главного экрана (свайп влево от «Домой»),
+ * а не отдельная вкладка: своей шапки и кнопки назад не рисует, использует [padding] от Scaffold.
+ */
 @Composable
-fun AchievementsScreen(items: List<AchievementProgress>, onBack: () -> Unit) {
-    BackHandler(onBack = onBack)
+fun AchievementsScreen(items: List<AchievementProgress>, padding: PaddingValues) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
     // Храним id, а не объект: прогресс в открытом диалоге обновляется, и диалог переживает поворот.
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val cs = MaterialTheme.colorScheme
+    val unlockedCount = items.count { it.isUnlocked }
     val visible = items.filter { filter == 0 || it.isUnlocked == (filter == 1) }
 
-    Surface(Modifier.fillMaxSize(), color = cs.background) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                    ScreenHeader(stringResource(R.string.ach_screen_title), modifier = Modifier.padding(start = 4.dp))
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp,
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 28.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
+                    ScreenHeader(stringResource(R.string.ach_screen_title), modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
                 }
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(150.dp),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    item(key = "summary", span = { GridItemSpan(maxLineSpan) }) {
-                        SummaryCard(items.count { it.isUnlocked }, items.size)
-                    }
-                    item(key = "filter", span = { GridItemSpan(maxLineSpan) }) {
-                        SegmentedControl(
-                            labels = listOf(
-                                stringResource(R.string.ach_filter_all),
-                                stringResource(R.string.ach_filter_unlocked),
-                                stringResource(R.string.ach_filter_locked),
-                            ),
-                            selected = filter,
-                            onSelect = { filter = it },
+                item(key = "hero", span = { GridItemSpan(maxLineSpan) }) {
+                    HeroCard(unlockedCount, items.size)
+                }
+                item(key = "filter", span = { GridItemSpan(maxLineSpan) }) {
+                    SegmentedControl(
+                        labels = listOf(
+                            stringResource(R.string.ach_filter_all),
+                            stringResource(R.string.ach_filter_unlocked),
+                            stringResource(R.string.ach_filter_locked),
+                        ),
+                        selected = filter,
+                        onSelect = { filter = it },
+                    )
+                }
+                if (visible.isEmpty() && items.isNotEmpty()) {
+                    item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            stringResource(if (filter == 1) R.string.ach_empty_unlocked else R.string.ach_empty_locked),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = cs.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                    if (visible.isEmpty() && items.isNotEmpty()) {
-                        item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
-                                stringResource(if (filter == 1) R.string.ach_empty_unlocked else R.string.ach_empty_locked),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = cs.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                }
+                AchievementCategory.entries.forEach { category ->
+                    val list = visible.filter { it.def.category == category }
+                    if (list.isEmpty()) return@forEach
+                    item(key = category.name, span = { GridItemSpan(maxLineSpan) }) {
+                        val all = items.filter { it.def.category == category }
+                        SectionHeader(
+                            stringResource(category.titleRes),
+                            trailingText = "${all.count { it.isUnlocked }} / ${all.size}",
+                        )
                     }
-                    AchievementCategory.entries.forEach { category ->
-                        val list = visible.filter { it.def.category == category }
-                        if (list.isEmpty()) return@forEach
-                        item(key = category.name, span = { GridItemSpan(maxLineSpan) }) {
-                            val all = items.filter { it.def.category == category }
-                            SectionHeader(
-                                stringResource(category.titleRes),
-                                trailingText = "${all.count { it.isUnlocked }} / ${all.size}",
-                            )
-                        }
-                        items(list, key = { it.def.id }) { AchievementCard(it, onClick = { selected = it.def.id }) }
-                    }
+                    items(list, key = { it.def.id }) { AchievementCard(it, onClick = { selected = it.def.id }) }
                 }
             }
         }
@@ -141,26 +148,67 @@ fun AchievementsScreen(items: List<AchievementProgress>, onBack: () -> Unit) {
     items.firstOrNull { it.def.id == selected }?.let { AchievementDialog(it, onDismiss = { selected = null }) }
 }
 
+/** Кольцо прогресса с кубком в центре и короткой сводкой — première-заход на экран. */
 @Composable
-private fun SummaryCard(unlocked: Int, total: Int) {
+private fun HeroCard(unlocked: Int, total: Int) {
     val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().appCard(CardShape).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    val fraction = if (total == 0) 0f else unlocked.toFloat() / total
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .appCard(HeroShape)
+            .background(
+                Brush.linearGradient(listOf(cs.primary.copy(alpha = 0.16f), Color.Transparent)),
+                HeroShape,
+            )
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.EmojiEvents, cs.primary)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+        ProgressRing(fraction, size = 84.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(R.string.ach_progress_counter, unlocked, total),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(stringResource(R.string.ach_progress_subtitle), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (unlocked < total) {
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    stringResource(R.string.ach_progress_counter, unlocked, total),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    stringResource(R.string.ach_remaining, total - unlocked),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = cs.primary,
                 )
-                Text(stringResource(R.string.ach_progress_subtitle), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
-        ProgressBar(if (total == 0) 0f else unlocked.toFloat() / total, cs.primary)
+    }
+}
+
+@Composable
+private fun ProgressRing(fraction: Float, size: Dp) {
+    val cs = MaterialTheme.colorScheme
+    val animated = remember { Animatable(0f) }
+    LaunchedEffect(fraction) { animated.animateTo(fraction, tween(700)) }
+    val track = cs.surfaceContainerHighest
+    val primary = cs.primary
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val strokeWidth = size.toPx() * 0.11f
+            val diameter = kotlin.math.min(this.size.width, this.size.height) - strokeWidth
+            val topLeft = Offset((this.size.width - diameter) / 2f, (this.size.height - diameter) / 2f)
+            val arcSize = Size(diameter, diameter)
+            drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(strokeWidth, cap = StrokeCap.Round))
+            if (animated.value > 0f) {
+                drawArc(
+                    primary, -90f, 360f * animated.value, useCenter = false,
+                    topLeft = topLeft, size = arcSize,
+                    style = Stroke(strokeWidth, cap = StrokeCap.Round),
+                )
+            }
+        }
+        IconBadge(Icons.Rounded.EmojiEvents, cs.primary, size = size * 0.5f)
     }
 }
 
@@ -173,6 +221,13 @@ private fun AchievementCard(progress: AchievementProgress, onClick: () -> Unit) 
         Modifier
             .fillMaxWidth()
             .appCard(CardShape)
+            .then(
+                if (unlocked) {
+                    Modifier.background(Brush.verticalGradient(listOf(cs.primary.copy(alpha = 0.10f), Color.Transparent)), CardShape)
+                } else {
+                    Modifier
+                },
+            )
             .clip(CardShape)
             .clickable(onClick = onClick)
             .semantics { stateDescription = status }
@@ -191,11 +246,22 @@ private fun AchievementCard(progress: AchievementProgress, onClick: () -> Unit) 
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
-        Text(
-            if (unlocked) progress.unlockedAt?.let { formatUnlockDate(it) } ?: status else "${progress.shown} / ${progress.def.target}",
-            style = MaterialTheme.typography.labelMedium,
-            color = if (unlocked) cs.primary else cs.onSurfaceVariant,
-        )
+        if (unlocked) {
+            Text(
+                progress.unlockedAt?.let { formatUnlockDate(it) } ?: status,
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.primary,
+            )
+        } else {
+            Spacer(Modifier.height(2.dp))
+            ProgressBar(progress.fraction, cs.onSurfaceVariant, height = 4.dp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${progress.shown} / ${progress.def.target}",
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.onSurfaceVariant,
+            )
+        }
     }
 }
 

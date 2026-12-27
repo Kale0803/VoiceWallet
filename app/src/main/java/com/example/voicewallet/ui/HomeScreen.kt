@@ -2,7 +2,10 @@ package com.example.voicewallet.ui
 
 import com.example.voicewallet.domain.NoodleMood
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
+import com.example.voicewallet.domain.AchievementProgress
 import com.example.voicewallet.domain.BudgetLevel
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.LocalIndication
@@ -72,12 +75,14 @@ import java.util.Locale
 fun HomeScreen(
     vm: MainViewModel,
     padding: PaddingValues,
+    achievements: List<AchievementProgress>,
     onOpenHistory: () -> Unit,
     onOpenAccounts: () -> Unit,
     onTransfer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBudgets: () -> Unit,
     onOpenPlans: () -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
 ) {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
@@ -113,7 +118,15 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "header") { HomeHeader(onOpenSettings, side) }
+        item(key = "header") {
+            HomeHeader(
+                unlocked = achievements.count { it.isUnlocked },
+                total = achievements.size,
+                onOpenAchievements = onOpenAchievements,
+                onOpenSettings = onOpenSettings,
+                modifier = side,
+            )
+        }
 
         if (!ready && txs.isEmpty()) {
             item(key = "skeleton") {
@@ -197,20 +210,69 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeHeader(
+    unlocked: Int,
+    total: Int,
+    onOpenAchievements: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val today = LocalDate.now()
     val date = remember(today) {
         DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today)
             .replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
-    Row(modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+            }
         }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+        if (total > 0) {
+            Spacer(Modifier.height(8.dp))
+            // Единственная подсказка о второй странице: свайп влево открывает те же достижения.
+            AchievementsTeaser(unlocked, total, onOpenAchievements)
         }
+    }
+}
+
+/** Чип-переход на страницу достижений; заодно подсказывает про свайп влево. */
+@Composable
+private fun AchievementsTeaser(unlocked: Int, total: Int, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(TileShape)
+            .background(cs.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            stringResource(R.string.ach_progress_counter, unlocked, total),
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.ach_home_hint),
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+        )
+        Icon(
+            Icons.Rounded.ChevronRight,
+            contentDescription = stringResource(R.string.ach_screen_title),
+            tint = cs.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

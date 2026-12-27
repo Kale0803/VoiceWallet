@@ -581,8 +581,10 @@
     <string name="noodle_ach_title">Жетишкендик ачылды!</string>
     <string name="noodle_ach_text">«%1$s» белгиси алынды.</string>
     <string name="ach_screen_title">Жетишкендиктер</string>
+    <string name="ach_home_hint">Солго сүрүңүз</string>
     <string name="ach_progress_counter">%2$d ичинен %1$d</string>
     <string name="ach_progress_subtitle">VoiceWallet\'теги ийгиликтериңиз үчүн белгилер</string>
+    <string name="ach_remaining">Дагы калды: %1$d</string>
     <string name="ach_progress_value">Жүрүш: %1$d / %2$d</string>
     <string name="ach_filter_all">Баары</string>
     <string name="ach_filter_unlocked">Ачылган</string>

@@ -24,7 +24,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
 import java.time.LocalDate
@@ -204,6 +208,19 @@ open class ScreenshotTest {
         waitForData()
         rule.onAllNodesWithContentDescription(text(R.string.voice_input)).onFirst().performClick()
         shot("8-assistant")
+    }
+
+    /** Достижения — вторая страница главного экрана: свайп влево открывает её, «Назад» возвращает. */
+    @Test fun achievementsPage() {
+        seed()
+        waitForData()
+        rule.onRoot().performTouchInput { swipeLeft() }
+        settle()
+        rule.onNodeWithText(text(R.string.ach_screen_title)).assertExists()
+        shot("9-achievements")
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+        rule.onNodeWithText(text(R.string.home_title)).assertExists()
     }
 
     @Test fun accountSheet() {
