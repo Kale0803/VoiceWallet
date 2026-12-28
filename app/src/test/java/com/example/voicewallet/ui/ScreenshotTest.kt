@@ -153,7 +153,10 @@ open class ScreenshotTest {
     @Test fun coinToss() {
         // Первый подсчёт достижений молчит: дожидаемся его до появления данных.
         val prefs = app.getSharedPreferences("voicewallet_achievements", 0)
-        rule.waitUntil(10_000) { prefs.getBoolean("started", false) }
+        rule.waitUntil(10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            prefs.getBoolean("started", false)
+        }
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
