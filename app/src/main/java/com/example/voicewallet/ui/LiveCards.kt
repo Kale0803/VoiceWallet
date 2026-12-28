@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -333,7 +334,8 @@ private fun DrawScope.aquarium(leftPercent: Int, p: Float) {
         lineTo(0f, h)
         close()
     }
-    drawPath(water, Color(0xFF7DD3FC).copy(alpha = 0.45f))
+    val glass = Path().apply { addRoundRect(RoundRect(0f, 0f, w, h, corner)) }
+    clipPath(glass) { drawPath(water, Color(0xFF7DD3FC).copy(alpha = 0.45f)) }
     drawRoundRect(Color.White.copy(alpha = 0.35f), size = size, cornerRadius = corner, style = Stroke(1.5.dp.toPx()))
     // Рыбки плывут круг при нажатии; в пустом аквариуме лежат на дне.
     val depth = if (leftPercent == 0) h * 0.90f else surface + level * 0.5f
