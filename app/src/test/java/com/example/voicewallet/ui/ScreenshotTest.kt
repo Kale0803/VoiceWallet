@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import com.example.voicewallet.domain.CardLive
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -406,6 +408,43 @@ class ScreenshotCardsTest {
 
     @Test @Config(qualifiers = "ru-w411dp-h1900dp-night-xhdpi")
     fun newCardStylesDark() = newCards("cards-new-dark", BalanceData(total = 0, income = 0, expense = 0))
+
+    /** Живые карточки с данными и студия выбора. */
+    @Test @Config(qualifiers = "ru-w411dp-h1900dp-xhdpi")
+    fun liveCards() {
+        val live = CardLive(
+            lastTxId = 5, streakDays = 4, weekExpenses = listOf(900_00, 250_00, 120_00, 60_00),
+            budgetPercent = 86, budgetName = "Продукты", goalsSaved = 42_000_00, goalsTarget = 100_000_00,
+        )
+        val data = BalanceData(166_520_00, 50_000_00, 9_680_00, live)
+        show { CardStyle.entries.filter { it.live != null }.forEach { BalanceCard(data, it, onChangeStyle = {}) } }
+        snapshot("cards-live")
+        show { CardStudioContent(data, CardStyle.LIVE_VAULT, {}, captions = true, onCaptionsChange = {}, hidden = false) }
+        snapshot("cards-studio")
+    }
+
+    private fun show(content: @Composable () -> Unit) {
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Column(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp),
+                        Arrangement.spacedBy(8.dp),
+                    ) { content() }
+                }
+            }
+        }
+    }
+
+    private fun snapshot(name: String) {
+        rule.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").mkdirs()
+        File("build/screenshots/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     private fun newCards(name: String, data: BalanceData) {
         val styles = listOf(

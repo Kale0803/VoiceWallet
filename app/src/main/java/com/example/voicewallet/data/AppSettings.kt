@@ -44,7 +44,13 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_HIDE_BALANCES, false)
         set(value) = prefs.edit().putBoolean(KEY_HIDE_BALANCES, value).apply()
 
+    /** Показывать ли шутливую подпись под суммой на карточке. */
+    var cardCaptions: Boolean
+        get() = prefs.getBoolean(KEY_CARD_CAPTIONS, true)
+        set(value) = prefs.edit().putBoolean(KEY_CARD_CAPTIONS, value).apply()
+
     private companion object {
+        const val KEY_CARD_CAPTIONS = "card_captions"
         const val KEY_CARD_STYLE = "card_style"
         const val KEY_AI = "ai_assistant"
         const val KEY_LANGUAGE = "app_language"

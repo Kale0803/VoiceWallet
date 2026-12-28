@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.luminance
 import com.example.voicewallet.R
 
 enum class CardGroup(@StringRes val title: Int) {
+    LIVE(R.string.card_group_live),
     CLASSIC(R.string.card_group_classic),
     NOODLE_SCENES(R.string.card_group_noodle),
     MINIMAL(R.string.card_group_minimal),
@@ -59,6 +60,10 @@ enum class CardStyle(
     private val mood: Mood? = null,
     private val themed: Themed? = null,
     private val moodStickers: Stickers? = null,
+    /** Живая карточка: сцена внутри, меняется от действий и реагирует на нажатие. */
+    val live: LiveKind? = null,
+    /** Значок на миниатюре в студии. */
+    val emblem: String? = null,
     private val art: DrawScope.(isDark: Boolean) -> Unit = {},
 ) {
     VIOLET(CardGroup.CLASSIC, R.string.card_violet, listOf(Color(0xFF1F1B4D), Color(0xFF352A8F), Color(0xFF5B3DB8))),
@@ -177,7 +182,32 @@ enum class CardStyle(
         ),
         mood = fixed(R.string.mood_ledger),
         art = { ledgerGrid(it) },
+    ),
+    LIVE_NOODLE(
+        CardGroup.LIVE, R.string.card_live_noodle, listOf(Color(0xFF3A2419), Color(0xFF6C422B), Color(0xFF8A5A32)),
+        live = LiveKind.NOODLE, emblem = "🐱",
+    ),
+    LIVE_SHIELD(
+        CardGroup.LIVE, R.string.card_live_shield, listOf(Color(0xFF0F2740), Color(0xFF17486A), Color(0xFF1F6470)),
+        live = LiveKind.SHIELD, emblem = "🛡️",
+    ),
+    LIVE_VAULT(
+        CardGroup.LIVE, R.string.card_live_vault, listOf(Color(0xFF1B2440), Color(0xFF303F66), Color(0xFF3F636B)),
+        live = LiveKind.VAULT, emblem = "🔐",
+    ),
+    LIVE_AQUARIUM(
+        CardGroup.LIVE, R.string.card_live_aquarium, listOf(Color(0xFF062A3F), Color(0xFF0A4F6E), Color(0xFF0B6F78)),
+        live = LiveKind.AQUARIUM, emblem = "🐠",
+    ),
+    LIVE_GARDEN(
+        CardGroup.LIVE, R.string.card_live_garden, listOf(Color(0xFF10291C), Color(0xFF1D4A33), Color(0xFF35663F)),
+        live = LiveKind.GARDEN, emblem = "🌱",
+    ),
+    LIVE_RADAR(
+        CardGroup.LIVE, R.string.card_live_radar, listOf(Color(0xFF101B2B), Color(0xFF173A46), Color(0xFF1F5A52)),
+        live = LiveKind.RADAR, emblem = "📡",
     );
+
 
     fun colors(isDark: Boolean): List<Color> = if (isDark) colors else themed?.lightColors ?: colors
 

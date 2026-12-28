@@ -102,11 +102,16 @@ fun HomeScreen(
     val cardStyle by vm.cardStyle.collectAsStateWithLifecycle()
     val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
     var pickingStyle by rememberSaveable { mutableStateOf(false) }
-    val balance = BalanceData(total, summary.income, summary.expense)
+    val cardLive by vm.cardLive.collectAsStateWithLifecycle()
+    val cardCaptions by vm.cardCaptions.collectAsStateWithLifecycle()
+    val balance = BalanceData(total, summary.income, summary.expense, cardLive)
     // Выбираются здесь, а не внутри списка: иначе менялись бы при каждой прокрутке.
     val hints = homeHints()
     if (pickingStyle) {
-        CardStyleSheet(balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false }, hidden = hideBalances)
+        CardStudio(
+            balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false },
+            captions = cardCaptions, onCaptionsChange = vm::setCardCaptions, hidden = hideBalances,
+        )
     }
 
     LazyColumn(
@@ -143,6 +148,7 @@ fun HomeScreen(
                     balance,
                     cardStyle,
                     onChangeStyle = { pickingStyle = true },
+                    showCaption = cardCaptions,
                     hidden = hideBalances,
                     onToggleHidden = vm::toggleHideBalances,
                 )

@@ -10,34 +10,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,19 +38,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.voicewallet.R
+import com.example.voicewallet.domain.CardLive
 import com.example.voicewallet.domain.Money
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Что показывает карточка. */
-data class BalanceData(val total: Long, val income: Long, val expense: Long)
+data class BalanceData(val total: Long, val income: Long, val expense: Long, val live: CardLive = CardLive())
 
 /**
  * Главная карточка «Общий баланс» в выбранном стиле.
@@ -79,6 +68,9 @@ fun BalanceCard(
     onToggleHidden: (() -> Unit)? = null,
     /** Низ карточки. null — доходы и расходы за месяц (главная); на «Счетах» — наличные и банки. */
     footer: (@Composable (ink: Color) -> Unit)? = null,
+    showCaption: Boolean = true,
+    /** Можно ли нажимать на сцену живой карточки. */
+    interactive: Boolean = true,
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
@@ -151,7 +143,7 @@ fun BalanceCard(
                 suffix = " $currency",
                 hidden = hidden,
             )
-            style.caption(data)?.let {
+            style.caption(data)?.takeIf { showCaption }?.let {
                 Spacer(Modifier.height(2.dp))
                 Row {
                     style.sticker(data)?.takeIf { style.stickerInCaption }?.let { sticker ->
@@ -161,7 +153,11 @@ fun BalanceCard(
                     Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            style.live?.let { kind ->
+                Spacer(Modifier.height(10.dp))
+                LiveStage(kind, data, hidden, ink, interactive)
+            }
+            Spacer(Modifier.height(if (style.live != null) 8.dp else 16.dp))
             if (footer != null) {
                 footer(ink)
             } else {
@@ -214,69 +210,5 @@ internal fun MonthTile(icon: ImageVector, tint: Color, ink: Color, label: String
         }
         Spacer(Modifier.height(2.dp))
         Text(value, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Выбор стиля: вкладки по темам, под ними карточки с настоящими цифрами. Нажатие сразу применяет. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CardStyleSheet(
-    data: BalanceData,
-    selected: CardStyle,
-    onSelect: (CardStyle) -> Unit,
-    onDismiss: () -> Unit,
-    hidden: Boolean = false,
-) {
-    var group by remember { mutableStateOf(selected.group) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(Modifier.fillMaxHeight(0.92f)) {
-            Text(
-                stringResource(R.string.card_style_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-            Spacer(Modifier.height(12.dp))
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
-            ) {
-                items(CardGroup.entries.toList()) { g ->
-                    Pill(stringResource(g.title), selected = g == group, onClick = { group = g })
-                }
-            }
-            Spacer(Modifier.height(14.dp))
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            ) {
-                items(CardStyle.entries.filter { it.group == group }, key = { it.name }) { style ->
-                    Column {
-                        BalanceCard(
-                            data,
-                            style,
-                            hidden = hidden,
-                            modifier = Modifier
-                                .then(
-                                    if (style == selected) {
-                                        Modifier.border(3.dp, MaterialTheme.colorScheme.primary, HeroShape)
-                                    } else Modifier
-                                )
-                                .semantics { this.selected = style == selected },
-                            onClick = { onSelect(style); onDismiss() },
-                        )
-                        Text(
-                            stringResource(style.title),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 8.dp, top = 6.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
