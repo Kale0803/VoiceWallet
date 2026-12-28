@@ -162,7 +162,7 @@ open class ScreenshotTest {
             throw AssertionError(
                 "Монеты нет. Очередь=${vm.coinQueue.value}; открыто=${vm.achievements.value.filter { it.isUnlocked }.map { it.def.id }}; " +
                     "в хранилище=${app.container.achievements.state.value.unlocked.keys}; draft=${vm.draft.value}; started=${app.getSharedPreferences("voicewallet_achievements", 0).getBoolean("started", false)}; " +
-                    "лог=" + org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { "${it.msg} ${it.throwable?.stackTraceToString()?.lines()?.take(12)?.joinToString(" | ")}" },
+                    "vm=${vm.hashCode()} store=${app.container.achievements.hashCode()}; лог=" + org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { "${it.msg} ${it.throwable?.stackTraceToString()?.lines()?.take(12)?.joinToString(" | ")}" },
             )
         }
         shot("10-coin")
