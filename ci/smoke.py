@@ -165,6 +165,9 @@ else:
 # Без сети: проверяем офлайн-режим и не тратим квоту Gemini тестовыми фразами.
 sh("svc wifi disable; svc data disable")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+# Окна «приложение не отвечает» от системного лаунчера на медленном эмуляторе перехватывают ввод.
+# Падения нашего приложения всё равно ловятся по журналу.
+sh("settings put global hide_error_dialogs 1")
 adb("logcat", "-c")
 
 try:
@@ -240,7 +243,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.11.0 (14)") is not None or scroll_to("1.11.0 (14)"))
+    check("версия в настройках берётся из сборки", find("1.11.1 (15)") is not None or scroll_to("1.11.1 (15)"))
     shot("08b_version")
 
     # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
@@ -251,7 +254,7 @@ try:
         time.sleep(1)
     opened = False
     for _ in range(3):
-        row = find("1.11.0 (14)")
+        row = find("1.11.1 (15)")
         if row is None:
             break
         x, y = center(row)
@@ -269,7 +272,7 @@ try:
         check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
-        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.11.0 (14)", 3) is not None)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.11.1 (15)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 

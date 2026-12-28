@@ -131,7 +131,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     var showAssistant by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     var showSecretRoom by rememberSaveable { mutableStateOf(false) }
-    // Страница 0 — «Домой», страница 1 — достижения; на неё переходят свайпом влево или чипом на главной.
+    // Страница 0 — «Домой», страница 1 — достижения; она слева от главной, на неё переходят свайпом вправо или кнопкой в шапке.
     val homePager = rememberPagerState(initialPage = 0) { 2 }
     val onAchievementsPage = homePager.currentPage == 1 || homePager.targetPage == 1
     // Уход со вкладки «Домой» и возврат на неё всегда показывает саму главную, а не оставшиеся достижения.
@@ -314,7 +314,8 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                         0 -> {
                             val achievements by vm.achievements.collectAsStateWithLifecycle()
                             Box(Modifier.fillMaxSize()) {
-                                HorizontalPager(state = homePager, modifier = Modifier.fillMaxSize()) { page ->
+                                // reverseLayout: страница 1 лежит слева, поэтому открывается свайпом вправо.
+                        HorizontalPager(state = homePager, modifier = Modifier.fillMaxSize(), reverseLayout = true) { page ->
                                     when (page) {
                                         0 -> HomeScreen(
                                             vm = vm,
@@ -474,7 +475,7 @@ private fun HomePageDots(page: Int, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         repeat(2) { i ->
-            val active = i == page
+            val active = i == 1 - page // левая точка — достижения, правая — «Домой»
             val width by animateDpAsState(if (active) 16.dp else 6.dp, label = "dotWidth")
             val color by animateColorAsState(if (active) cs.primary else cs.outlineVariant, label = "dotColor")
             Box(Modifier.height(6.dp).width(width).clip(CircleShape).background(color))
