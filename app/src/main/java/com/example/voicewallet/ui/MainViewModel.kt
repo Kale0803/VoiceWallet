@@ -57,6 +57,8 @@ import com.example.voicewallet.domain.AnalyticsResult
 import com.example.voicewallet.domain.BalanceCalculator
 import com.example.voicewallet.domain.BudgetLevel
 import com.example.voicewallet.domain.BudgetRules
+import com.example.voicewallet.domain.CardLive
+import com.example.voicewallet.domain.CardLiveRules
 import com.example.voicewallet.domain.BudgetStatus
 import com.example.voicewallet.domain.CategoryMatcher
 import com.example.voicewallet.domain.CategoryRules
@@ -311,6 +313,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.sortedByDescending { it.status.percent }
     }
 
+    fun setCardCaptions(value: Boolean) {
+        settings.cardCaptions = value
+        _cardCaptions.value = value
+    }
+
+    private val _cardCaptions = MutableStateFlow(settings.cardCaptions)
+    val cardCaptions: StateFlow<Boolean> = _cardCaptions.asStateFlow()
+
     fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
         launchSafe { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
     }
@@ -321,6 +331,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val goals: StateFlow<List<GoalProgress>> = goalRepo.observeProgress()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Что видят живые карточки: серия записей, траты недели, самый заполненный бюджет и цели. */
+    val cardLive: StateFlow<CardLive> = combine(transactions, budgetItems, goals, categories) { txs, items, goalList, _ ->
+        val top = items.firstOrNull()
+        CardLiveRules.build(
+            txs, goalList, top?.status?.percent, top?.let { categoryName(it.categoryId) }.orEmpty(),
+            LocalDate.now(), ZoneId.systemDefault(),
+        )
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CardLive())
 
     fun createGoal(name: String, targetMinor: Long, onResult: (OpResult<Long>) -> Unit = {}) {
         launchSafe { onResult(goalRepo.create(name, targetMinor)) }
