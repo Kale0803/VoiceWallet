@@ -207,6 +207,41 @@ try:
     new_median, new_times = cold_start()
     log(f"Холодный запуск новой сборки, медиана: {new_median} мс {new_times}")
 
+    # Монета за достижение: забываем полученные значки (отметку «подсчёт уже был» оставляем),
+    # тогда значки за имеющиеся операции приходят заново.
+    stop()
+    with tempfile.TemporaryDirectory() as d:
+        local = os.path.join(d, "a.xml")
+        with open(local, "w") as f:
+            f.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+                    '<map><boolean name="started" value="true" /></map>\n')
+        adb("push", local, "/data/local/tmp/a.xml")
+    sh(f"cat /data/local/tmp/a.xml > /data/data/{PKG}/shared_prefs/voicewallet_achievements.xml")
+    launch()
+
+    def coin_nodes(timeout):
+        # Не через find(): он сам закрывает монету.
+        end = time.time() + timeout
+        while True:
+            tree = nodes()
+            if not dismiss_system_dialog(tree):
+                hit = [n for n in tree if n.get("text") == "Tap to close"]
+                if hit or time.time() > end:
+                    return hit
+            time.sleep(0.5)
+
+    coin = coin_nodes(20)
+    check("за новое достижение на главной появляется монета", bool(coin))
+    shot("05_coin")
+    for _ in range(5):  # значков может быть несколько: закрываем по очереди
+        if not coin:
+            break
+        x, y = center(coin[0])
+        sh(f"input tap {x} {y}")
+        time.sleep(2)
+        coin = coin_nodes(3)
+    check("монета закрывается нажатием", not coin)
+
     # 3. Расход вручную, с двойным нажатием «Save»
     tap("Expense")
     time.sleep(2)

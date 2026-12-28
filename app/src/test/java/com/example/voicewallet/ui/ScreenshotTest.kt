@@ -1,6 +1,5 @@
 package com.example.voicewallet.ui
 
-import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -148,22 +147,6 @@ open class ScreenshotTest {
         settle()
         rule.runOnUiThread { while (vm.coinQueue.value.isNotEmpty()) vm.dismissCoin() }
         settle()
-    }
-
-    /** Новое достижение: монета над главной, по нажатию закрывается. */
-    @Test fun coinToss() {
-        // Самый первый вызов хранилища молчит: делаем его здесь, чтобы значки за тестовые данные были «новыми».
-        // Ставим отметку в настройках того приложения, которое читает экран: в Robolectric это может быть не `app`.
-        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        vm.getApplication<Application>().getSharedPreferences("voicewallet_achievements", 0)
-            .edit().putBoolean("started", true).commit()
-        seed()
-        rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
-        settle()
-        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertExists()
-        shot("10-coin")
-        dismissCoins()
-        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertDoesNotExist()
     }
 
     @Test fun screens() {
