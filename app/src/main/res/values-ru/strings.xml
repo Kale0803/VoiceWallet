@@ -596,7 +596,6 @@
     <string name="noodle_ach_title">Достижение открыто!</string>
     <string name="noodle_ach_text">Получен значок «%1$s».</string>
     <string name="ach_screen_title">Достижения</string>
-    <string name="ach_home_hint">Свайп влево</string>
     <string name="ach_progress_counter">%1$d из %2$d</string>
     <string name="ach_progress_subtitle">Значки за ваши успехи в VoiceWallet</string>
     <string name="ach_remaining">Осталось: %1$d</string>

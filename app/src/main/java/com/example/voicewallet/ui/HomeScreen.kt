@@ -2,7 +2,6 @@ package com.example.voicewallet.ui
 
 import com.example.voicewallet.domain.NoodleMood
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
 import com.example.voicewallet.domain.AchievementProgress
@@ -228,51 +227,34 @@ private fun HomeHeader(
                 Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
             }
+            if (total > 0) AchievementsPill(unlocked, total, onOpenAchievements)
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
             }
         }
-        if (total > 0) {
-            Spacer(Modifier.height(8.dp))
-            // Единственная подсказка о второй странице: свайп влево открывает те же достижения.
-            AchievementsTeaser(unlocked, total, onOpenAchievements)
-        }
     }
 }
 
-/** Чип-переход на страницу достижений; заодно подсказывает про свайп влево. */
+/** Компактный переход на страницу достижений: в шапке, чтобы не отнимать высоту у списка операций. */
 @Composable
-private fun AchievementsTeaser(unlocked: Int, total: Int, onClick: () -> Unit) {
+private fun AchievementsPill(unlocked: Int, total: Int, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     Row(
         Modifier
-            .fillMaxWidth()
-            .clip(TileShape)
+            .clip(CircleShape)
             .background(cs.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            stringResource(R.string.ach_progress_counter, unlocked, total),
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            stringResource(R.string.ach_home_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.onSurfaceVariant,
-        )
         Icon(
-            Icons.Rounded.ChevronRight,
+            Icons.Rounded.EmojiEvents,
             contentDescription = stringResource(R.string.ach_screen_title),
-            tint = cs.onSurfaceVariant,
+            tint = cs.primary,
             modifier = Modifier.size(18.dp),
         )
+        Spacer(Modifier.width(6.dp))
+        Text("$unlocked/$total", style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
