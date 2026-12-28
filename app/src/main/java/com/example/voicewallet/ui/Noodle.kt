@@ -131,8 +131,6 @@ fun NoodleCard(trigger: NoodleTrigger, animate: Boolean, onClick: () -> Unit = {
             stringResource(R.string.noodle_budget_title) to stringResource(R.string.noodle_budget_text)
         NoodleReaction.MILESTONE ->
             stringResource(R.string.noodle_milestone_title) to stringResource(R.string.noodle_milestone_text, trigger.count)
-        NoodleReaction.ACHIEVEMENT_UNLOCKED ->
-            stringResource(R.string.noodle_ach_title) to stringResource(R.string.noodle_ach_text, trigger.name)
         NoodleReaction.VOICE ->
             stringResource(R.string.noodle_voice_title) to stringResource(R.string.noodle_voice_text)
     }

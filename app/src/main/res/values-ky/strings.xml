@@ -578,8 +578,6 @@
     <string name="an_partial_note">Учурдагы мезгил али бүтө элек, ошондуктан бул салыштыруу төмөн көрсөтүлөт. Так салыштыруу үчүн жогорудагы «Чыгымдарды талдоону» караңыз.</string>
 
     <!-- Достижения -->
-    <string name="noodle_ach_title">Жетишкендик ачылды!</string>
-    <string name="noodle_ach_text">«%1$s» белгиси алынды.</string>
     <string name="ach_screen_title">Жетишкендиктер</string>
     <string name="ach_progress_counter">%2$d ичинен %1$d</string>
     <string name="ach_progress_subtitle">VoiceWallet\'теги ийгиликтериңиз үчүн белгилер</string>
@@ -665,4 +663,6 @@
     <string name="ask_change_amount">%1$s эсебинин балансын канчага өзгөртөйүн? Сумманы айтыңыз, мисалы «плюс 250».</string>
     <string name="ask_change_account">Кайсы эсеп? Бирин атаңыз: %1$s.</string>
     <string name="voice_change_reason">Үн менен: %1$s</string>
+    <string name="ach_unlocked_title">Жетишкендик алынды</string>
+    <string name="ach_tap_to_close">Жабуу үчүн басыңыз</string>
 </resources>

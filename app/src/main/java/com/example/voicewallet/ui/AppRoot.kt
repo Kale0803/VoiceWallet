@@ -81,6 +81,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -186,6 +187,8 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
         showAssistant = true
         onMicClick()
     }
+
+    val coins by vm.coinQueue.collectAsStateWithLifecycle()
 
     BackHandler(enabled = tab != 0) { tab = 0 }
     BackHandler(enabled = tab == 0 && homePager.currentPage != 0) { scope.launch { homePager.animateScrollToPage(0) } }
@@ -378,7 +381,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 // Не поверх заставки, форм, диалогов и записи голоса: реакция ждёт, пока они закроются.
                 NoodleReactionHost(
                     noodle = vm.noodle,
-                    blocked = covered || showSecretRoom || onAchievementsPage || busy || showAssistant || showTransfer || pending != null || draft != null,
+                    blocked = coins.isNotEmpty() || covered || showSecretRoom || onAchievementsPage || busy || showAssistant || showTransfer || pending != null || draft != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
@@ -406,6 +409,14 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 // Закрытие отменяет запись: поздний результат не должен открыть форму.
                 onDismiss = { showAssistant = false; vm.abandonAssistant() },
             )
+        }
+
+        // Монета — только над главной и когда ничего не открыто; иначе ждёт своей очереди.
+        val coin = coins.firstOrNull()
+        if (coin != null && tab == 0 && !onAchievementsPage && !covered && !showSecretRoom &&
+            !busy && !showAssistant && !showTransfer && pending == null && draft == null
+        ) {
+            key(coin) { CoinTossOverlay(coin, onDismiss = vm::dismissCoin) }
         }
 
         val activeAccounts = accounts.filter { !it.account.isArchived }

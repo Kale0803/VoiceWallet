@@ -98,6 +98,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -723,15 +724,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    // Только что полученные значки, которые ещё не показали подбрасыванием монеты.
+    private val _coinQueue = MutableStateFlow<List<String>>(emptyList())
+    val coinQueue: StateFlow<List<String>> = _coinQueue.asStateFlow()
+
+    fun dismissCoin() = _coinQueue.update { it.drop(1) }
+
     init {
         launchQuietly {
             achievements.collect { list ->
                 if (list.isEmpty()) return@collect // ещё не загрузились
                 val fresh = achievementStore.unlock(list.filter { it.isUnlocked }.map { it.def.id })
-                // Одна карточка за раз: остальные новые значки видны на экране достижений.
-                fresh.firstOrNull()?.let { id ->
-                    noodle.offer(NoodleTrigger(NoodleReaction.ACHIEVEMENT_UNLOCKED, "ach:$id", name = str(id.achievementTitleRes)))
-                }
+                if (fresh.isNotEmpty()) _coinQueue.update { it + fresh }
             }
         }
     }

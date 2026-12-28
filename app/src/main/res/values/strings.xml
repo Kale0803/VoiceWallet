@@ -594,8 +594,6 @@
     <string name="an_partial_note">The current period is not over yet, so this comparison is understated. For a like-for-like comparison see Spending insights above.</string>
 
     <!-- Достижения -->
-    <string name="noodle_ach_title">Achievement unlocked!</string>
-    <string name="noodle_ach_text">You earned “%1$s”.</string>
     <string name="ach_screen_title">Achievements</string>
     <string name="ach_progress_counter">%1$d of %2$d</string>
     <string name="ach_progress_subtitle">Badges for your progress in VoiceWallet</string>
@@ -681,4 +679,6 @@
     <string name="ask_change_amount">By how much should I change the balance of %1$s? Say the amount, for example “plus 250”.</string>
     <string name="ask_change_account">Which account? Name one: %1$s.</string>
     <string name="voice_change_reason">By voice: %1$s</string>
+    <string name="ach_unlocked_title">Achievement unlocked</string>
+    <string name="ach_tap_to_close">Tap to close</string>
 </resources>
