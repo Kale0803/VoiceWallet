@@ -225,9 +225,21 @@ private fun HomeHeader(
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+                // Кнопка достижений стоит в строке заголовка: рядом с датой ей тесно, дата переносилась бы.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.home_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (total > 0) {
+                        Spacer(Modifier.width(10.dp))
+                        AchievementsPill(unlocked, total, onOpenAchievements)
+                    }
+                }
             }
-            if (total > 0) AchievementsPill(unlocked, total, onOpenAchievements)
             IconButton(onClick = onOpenSettings) {
                 Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
             }
@@ -244,7 +256,7 @@ private fun AchievementsPill(unlocked: Int, total: Int, onClick: () -> Unit) {
             .clip(CircleShape)
             .background(cs.surfaceContainerLow)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
