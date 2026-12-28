@@ -151,12 +151,8 @@ open class ScreenshotTest {
 
     /** Новое достижение: монета над главной, по нажатию закрывается. */
     @Test fun coinToss() {
-        // Первый подсчёт достижений молчит: дожидаемся его до появления данных.
-        val prefs = app.getSharedPreferences("voicewallet_achievements", 0)
-        rule.waitUntil(10_000) {
-            shadowOf(Looper.getMainLooper()).idle()
-            prefs.getBoolean("started", false)
-        }
+        // Самый первый вызов хранилища молчит: делаем его здесь, чтобы значки за тестовые данные были «новыми».
+        app.container.achievements.unlock(emptyList())
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
