@@ -1,16 +1,22 @@
 package com.example.voicewallet.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import com.example.voicewallet.R
 
 enum class CardGroup(@StringRes val title: Int) {
     CLASSIC(R.string.card_group_classic),
+    NOODLE_SCENES(R.string.card_group_noodle),
     MINIMAL(R.string.card_group_minimal),
     ABSTRACT(R.string.card_group_abstract),
     MEMES(R.string.card_group_memes),
@@ -19,6 +25,22 @@ enum class CardGroup(@StringRes val title: Int) {
 
 /** Подписи мемных карточек зависят от того, как идут дела в этом месяце. */
 private class Mood(@StringRes val good: Int, @StringRes val bad: Int, @StringRes val empty: Int)
+
+/** Неизменная подпись для стилей, где настроение месяца не важно. */
+private fun fixed(@StringRes text: Int) = Mood(text, text, text)
+
+/**
+ * То, что у стиля зависит от темы: в [CardStyle.colors] лежит тёмный вариант, здесь — светлый фон
+ * и цвета текста. [muted] — второстепенные надписи на тёмном, [lightInk]/[lightMuted] — на светлой теме.
+ */
+private class Themed(
+    val lightColors: List<Color>,
+    val muted: Color,
+    val lightInk: Color? = null,
+    val lightMuted: Color? = null,
+)
+
+private class Stickers(val good: String, val bad: String, val empty: String)
 
 private val white = Color.White
 private val darkInk = Color(0xFF16161D)
@@ -31,21 +53,23 @@ enum class CardStyle(
     val group: CardGroup,
     @StringRes val title: Int,
     val colors: List<Color>,
-    val ink: Color = white,
+    private val baseInk: Color = white,
     val outlined: Boolean = false,
-    val sticker: String? = null,
+    private val sticker: String? = null,
     private val mood: Mood? = null,
-    private val art: DrawScope.() -> Unit = {},
+    private val themed: Themed? = null,
+    private val moodStickers: Stickers? = null,
+    private val art: DrawScope.(isDark: Boolean) -> Unit = {},
 ) {
     VIOLET(CardGroup.CLASSIC, R.string.card_violet, listOf(Color(0xFF1F1B4D), Color(0xFF352A8F), Color(0xFF5B3DB8))),
     OCEAN(CardGroup.CLASSIC, R.string.card_ocean, listOf(Color(0xFF06283D), Color(0xFF0B5A7A), Color(0xFF1189A8))),
     EMERALD(CardGroup.CLASSIC, R.string.card_emerald, listOf(Color(0xFF052E24), Color(0xFF0B5D45), Color(0xFF12825E))),
-    SIGNATURE(CardGroup.CLASSIC, R.string.card_signature, listOf(Color(0xFF161513), Color(0xFF2A2724)), ink = Color(0xFFF6F2E9), art = {
+    SIGNATURE(CardGroup.CLASSIC, R.string.card_signature, listOf(Color(0xFF161513), Color(0xFF2A2724)), baseInk = Color(0xFFF6F2E9), art = {
         drawCircle(Color(0xFFFF8A3D), radius = 7f * density, center = Offset(size.width - 34f * density, size.height * 0.42f))
     }),
 
     GRAPHITE(CardGroup.MINIMAL, R.string.card_graphite, listOf(Color(0xFF26272E), Color(0xFF26272E)), outlined = true),
-    PAPER(CardGroup.MINIMAL, R.string.card_paper, listOf(Color(0xFFF7F4EC), Color(0xFFF7F4EC)), ink = darkInk, outlined = true),
+    PAPER(CardGroup.MINIMAL, R.string.card_paper, listOf(Color(0xFFF7F4EC), Color(0xFFF7F4EC)), baseInk = darkInk, outlined = true),
     BLACK(CardGroup.MINIMAL, R.string.card_black, listOf(Color(0xFF000000), Color(0xFF000000)), outlined = true),
     LINE(CardGroup.MINIMAL, R.string.card_line, listOf(Color(0xFF1B1C22), Color(0xFF1B1C22)), art = {
         drawRect(Color(0xFFFF8A3D), size = size.copy(width = 6f * density))
@@ -90,6 +114,38 @@ enum class CardStyle(
         mood = Mood(R.string.mood_noodles_good, R.string.mood_noodles_bad, R.string.mood_noodles_empty),
     ),
 
+    PAYDAY_COUNTDOWN(
+        CardGroup.NOODLE_SCENES, R.string.card_payday, listOf(Color(0xFF1E293B), Color(0xFF334155), Color(0xFF0F766E)),
+        baseInk = Color(0xFFF8FAFC),
+        themed = Themed(listOf(Color(0xFF25364A), Color(0xFF2E5266), Color(0xFF0F766E)), muted = Color(0xFFCBD5E1)),
+        mood = Mood(R.string.mood_payday_good, R.string.mood_payday_bad, R.string.mood_payday_empty),
+        moodStickers = Stickers("🎉", "⏳", "📅"),
+        art = { paydayCountdown(it) },
+    ),
+    EMPTY_POCKET(
+        CardGroup.NOODLE_SCENES, R.string.card_pocket, listOf(Color(0xFF3B2F2F), Color(0xFF5A4638), Color(0xFF2C221E)),
+        baseInk = Color(0xFFFFF8F0),
+        themed = Themed(listOf(Color(0xFF4B3C3A), Color(0xFF6B5343), Color(0xFF3B2E28)), muted = Color(0xFFE2CFC0)),
+        mood = Mood(R.string.mood_pocket_good, R.string.mood_pocket_bad, R.string.mood_pocket_empty),
+        moodStickers = Stickers("🪙", "💨", "💨"),
+        art = { emptyPocket(it) },
+    ),
+    LONG_RECEIPT(
+        CardGroup.NOODLE_SCENES, R.string.card_receipt, listOf(Color(0xFF2D2A32), Color(0xFF433A4F), Color(0xFF1E1B24)),
+        themed = Themed(listOf(Color(0xFF3A3542), Color(0xFF524760), Color(0xFF2B2633)), muted = Color(0xFFD8D2E1)),
+        sticker = "🧾",
+        mood = Mood(R.string.mood_receipt_good, R.string.mood_receipt_bad, R.string.mood_receipt_empty),
+        art = { longReceipt(it) },
+    ),
+    MIDNIGHT_RAMEN(
+        CardGroup.NOODLE_SCENES, R.string.card_ramen, listOf(Color(0xFF4A1D1F), Color(0xFF7C2D12), Color(0xFF9A3412)),
+        baseInk = Color(0xFFFFF7ED),
+        themed = Themed(listOf(Color(0xFF5F2426), Color(0xFF923616), Color(0xFFB44318)), muted = Color(0xFFFED7AA)),
+        sticker = "🍜",
+        mood = Mood(R.string.mood_ramen_good, R.string.mood_ramen_bad, R.string.mood_ramen_empty),
+        art = { midnightRamen(it) },
+    ),
+
     SUNSET(CardGroup.NATURE, R.string.card_sunset, listOf(Color(0xFF3B1C5A), Color(0xFFB8456B), Color(0xFFE8884A)), art = {
         drawCircle(Color(0x66FFE08A), size.height * 0.24f, Offset(size.width * 0.84f, size.height * 0.45f))
     }),
@@ -101,30 +157,81 @@ enum class CardStyle(
         stars()
         drawCircle(Color(0xFFF6F2E9), 16f * density, Offset(size.width * 0.85f, size.height * 0.44f))
         drawCircle(Color(0xFF07102A), 15f * density, Offset(size.width * 0.85f - 8f * density, size.height * 0.44f - 5f * density))
-    });
+    }),
+    ISSYK_KUL(
+        CardGroup.NATURE, R.string.card_issyk_kul, listOf(Color(0xFF0C4A6E), Color(0xFF0284C7), Color(0xFF0F766E)),
+        baseInk = Color(0xFFF0F9FF),
+        themed = Themed(listOf(Color(0xFF0369A1), Color(0xFF0EA5E9), Color(0xFF0D9488)), muted = Color(0xFFBAE6FD)),
+        mood = fixed(R.string.mood_issyk_kul),
+        art = { issykKul(it) },
+    ),
+    LEDGER_GRID(
+        CardGroup.MINIMAL, R.string.card_ledger, listOf(Color(0xFF1B2430), Color(0xFF222E3D), Color(0xFF17202A)),
+        baseInk = Color(0xFFF1F5F9),
+        outlined = true,
+        themed = Themed(
+            listOf(Color(0xFFF4F1EA), Color(0xFFEAE4D7), Color(0xFFDFD7C5)),
+            muted = Color(0xFF94A3B8),
+            lightInk = Color(0xFF1E293B),
+            lightMuted = Color(0xFF475569),
+        ),
+        mood = fixed(R.string.mood_ledger),
+        art = { ledgerGrid(it) },
+    );
+
+    fun colors(isDark: Boolean): List<Color> = if (isDark) colors else themed?.lightColors ?: colors
+
+    fun ink(isDark: Boolean): Color = if (isDark) baseInk else themed?.lightInk ?: baseInk
+
+    /** Второстепенные надписи: свой цвет из палитры стиля или приглушённый основной. */
+    fun muted(isDark: Boolean): Color =
+        (if (isDark) themed?.muted else themed?.lightMuted ?: themed?.muted) ?: ink(isDark).copy(alpha = 0.72f)
 
     /** Цвета стрелок подобраны под светлый или тёмный фон. */
-    val incomeTint: Color get() = if (ink == darkInk) Color(0xFF0B7A53) else Color(0xFF86F0C8)
-    val expenseTint: Color get() = if (ink == darkInk) Color(0xFFC0303D) else Color(0xFFFFB4BA)
+    fun incomeTint(isDark: Boolean): Color = if (onLightCard(isDark)) Color(0xFF0B7A53) else Color(0xFF86F0C8)
+    fun expenseTint(isDark: Boolean): Color = if (onLightCard(isDark)) Color(0xFFC0303D) else Color(0xFFFFB4BA)
 
-    fun background(scope: DrawScope) = with(scope) {
-        drawRect(Brush.linearGradient(colors))
-        art()
+    /** Тёмные чернила означают, что сама карточка светлая. */
+    private fun onLightCard(isDark: Boolean) = ink(isDark).luminance() < 0.5f
+
+    fun background(scope: DrawScope, isDark: Boolean) = with(scope) {
+        drawRect(Brush.linearGradient(colors(isDark)))
+        art(isDark)
+    }
+
+    /** У стилей со своим рисунком эмодзи стоит мелко перед подписью: крупный лёг бы поверх рисунка. */
+    val stickerInCaption: Boolean get() = themed != null
+
+    fun sticker(data: BalanceData): String? {
+        val s = moodStickers ?: return sticker
+        return when (monthState(data)) {
+            MonthState.GOOD -> s.good
+            MonthState.BAD -> s.bad
+            MonthState.EMPTY -> s.empty
+        }
     }
 
     @StringRes
     fun caption(data: BalanceData): Int? {
         val m = mood ?: return null
-        return when {
-            data.total < 0 || data.expense > data.income && data.expense > 0 -> m.bad
-            data.total == 0L -> m.empty
-            else -> m.good
+        return when (monthState(data)) {
+            MonthState.GOOD -> m.good
+            MonthState.BAD -> m.bad
+            MonthState.EMPTY -> m.empty
         }
     }
 
     companion object {
         fun byName(name: String?): CardStyle = entries.firstOrNull { it.name == name } ?: VIOLET
     }
+}
+
+private enum class MonthState { GOOD, BAD, EMPTY }
+
+private fun monthState(data: BalanceData) = when {
+    data.total < 0 || data.expense > data.income && data.expense > 0 -> MonthState.BAD
+    data.total == 0L -> MonthState.EMPTY
+    else -> MonthState.GOOD
 }
 
 private fun DrawScope.glow(color: Color, x: Float, y: Float, radius: Float) {
@@ -166,5 +273,166 @@ private fun DrawScope.stars() {
         val x = (i * 73 % 101) / 101f
         val y = (i * 37 % 89) / 89f
         drawCircle(Color.White.copy(alpha = 0.25f + (i % 4) * 0.12f), (0.8f + i % 3 * 0.5f) * density, Offset(size.width * x, size.height * y))
+    }
+}
+
+// Рисунки новых карточек держатся у правого и нижнего края: цифры и подписи слева остаются чистыми.
+
+private fun DrawScope.at(x: Float, y: Float) = Offset(size.width * x, size.height * y)
+
+private fun DrawScope.softLight(color: Color, center: Offset, radius: Float) {
+    drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center, radius), radius, center)
+}
+
+private fun DrawScope.roundStroke(width: Float) = Stroke(width * density, cap = StrokeCap.Round)
+
+private fun DrawScope.dashes(length: Float) = PathEffect.dashPathEffect(floatArrayOf(length * density, length * density))
+
+private fun DrawScope.paydayCountdown(isDark: Boolean) {
+    val line = Color.White.copy(alpha = if (isDark) 0.16f else 0.12f)
+    val accent = Color(0xFF5EEAD4)
+    val w = size.width * 0.22f
+    val h = size.height * 0.42f
+    val x = size.width * 0.72f
+    val y = size.height * 0.12f
+    softLight(Color(0xFF2DD4BF).copy(alpha = if (isDark) 0.18f else 0.12f), Offset(x + w * 0.6f, y + h * 0.7f), w * 1.4f)
+    drawRoundRect(line, Offset(x, y), Size(w, h), CornerRadius(6f * density), style = roundStroke(1.2f))
+    drawLine(line, Offset(x, y + h * 0.26f), Offset(x + w, y + h * 0.26f), 1f * density)
+    for (pin in listOf(0.28f, 0.72f)) {
+        drawLine(line, Offset(x + w * pin, y - 3f * density), Offset(x + w * pin, y + 4f * density), 1.5f * density, StrokeCap.Round)
+    }
+    for (row in 0..1) for (col in 0..2) {
+        val color = if (row == 1 && col == 2) accent.copy(alpha = 0.5f) else line
+        drawCircle(color, 2f * density, Offset(x + w * (0.24f + col * 0.26f), y + h * (0.50f + row * 0.24f)))
+    }
+    drawLine(line, at(0.56f, 0.80f), at(0.90f, 0.80f), 1.2f * density, StrokeCap.Round, dashes(4f))
+    drawCircle(accent.copy(alpha = 0.45f), 3f * density, at(0.90f, 0.80f))
+}
+
+private fun DrawScope.emptyPocket(isDark: Boolean) {
+    val line = Color(0xFFFFE4C4).copy(alpha = if (isDark) 0.14f else 0.12f)
+    val pocket = Path().apply {
+        moveTo(size.width * 0.68f, size.height * 0.54f)
+        lineTo(size.width * 0.94f, size.height * 0.54f)
+        lineTo(size.width * 0.94f, size.height * 0.88f)
+        quadraticBezierTo(size.width * 0.81f, size.height * 1.02f, size.width * 0.68f, size.height * 0.88f)
+        close()
+    }
+    drawPath(pocket, line, style = roundStroke(1.2f))
+    drawLine(line, at(0.70f, 0.60f), at(0.92f, 0.60f), 1f * density, pathEffect = dashes(3f))
+    val wind = Path().apply {
+        moveTo(size.width * 0.62f, size.height * 0.36f)
+        cubicTo(size.width * 0.72f, size.height * 0.28f, size.width * 0.80f, size.height * 0.40f, size.width * 0.88f, size.height * 0.26f)
+    }
+    val breeze = Path().apply {
+        moveTo(size.width * 0.68f, size.height * 0.44f)
+        cubicTo(size.width * 0.76f, size.height * 0.38f, size.width * 0.84f, size.height * 0.48f, size.width * 0.93f, size.height * 0.38f)
+    }
+    drawPath(wind, line, style = roundStroke(1.1f))
+    drawPath(breeze, line.copy(alpha = 0.09f), style = roundStroke(0.9f))
+}
+
+private fun DrawScope.longReceipt(isDark: Boolean) {
+    val line = Color.White.copy(alpha = if (isDark) 0.16f else 0.14f)
+    val left = size.width * 0.72f
+    val right = size.width * 0.93f
+    val top = size.height * 0.14f
+    val bottom = size.height * 0.86f
+    val teeth = 6
+    val tooth = (right - left) / teeth
+    val paper = Path().apply {
+        moveTo(left, top)
+        lineTo(right, top)
+        lineTo(right, bottom)
+        for (i in teeth downTo 1) {
+            lineTo(left + tooth * (i - 0.5f), bottom - 4f * density)
+            lineTo(left + tooth * (i - 1), bottom)
+        }
+        close()
+    }
+    drawPath(paper, Color.White.copy(alpha = if (isDark) 0.07f else 0.09f))
+    drawPath(paper, line, style = roundStroke(1f))
+    val margin = 6f * density
+    for (i in 0..5) {
+        val y = top + (bottom - top) * (0.16f + i * 0.12f)
+        val end = left + (right - left) * if (i % 2 == 0) 0.62f else 0.45f
+        drawLine(line, Offset(left + margin, y), Offset(end, y), 1f * density, StrokeCap.Round)
+        drawCircle(line, 1.2f * density, Offset(right - margin, y))
+    }
+}
+
+private fun DrawScope.midnightRamen(isDark: Boolean) {
+    val line = Color(0xFFFFEDD5).copy(alpha = if (isDark) 0.16f else 0.14f)
+    softLight(Color(0xFFFB923C).copy(alpha = if (isDark) 0.22f else 0.16f), at(0.84f, 0.62f), size.height * 0.55f)
+    val bowl = Path().apply {
+        moveTo(size.width * 0.72f, size.height * 0.58f)
+        lineTo(size.width * 0.94f, size.height * 0.58f)
+        cubicTo(size.width * 0.93f, size.height * 0.84f, size.width * 0.73f, size.height * 0.84f, size.width * 0.72f, size.height * 0.58f)
+        close()
+    }
+    drawPath(bowl, line, style = roundStroke(1.4f))
+    drawLine(line, at(0.75f, 0.56f), at(0.96f, 0.44f), 1.2f * density, StrokeCap.Round)
+    val bend = 4f * density
+    for (i in 0..2) {
+        val x = size.width * (0.78f + i * 0.05f)
+        val steam = Path().apply {
+            moveTo(x, size.height * 0.50f)
+            cubicTo(x - bend, size.height * 0.40f, x + bend, size.height * 0.30f, x, size.height * 0.20f)
+        }
+        drawPath(steam, line, style = roundStroke(1f))
+    }
+    val wave = Path().apply {
+        moveTo(0f, size.height * 0.92f)
+        cubicTo(size.width * 0.25f, size.height * 0.86f, size.width * 0.45f, size.height * 0.98f, size.width * 0.70f, size.height * 0.92f)
+    }
+    drawPath(wave, line.copy(alpha = 0.08f), style = roundStroke(1f))
+}
+
+private fun DrawScope.issykKul(isDark: Boolean) {
+    val peak = if (isDark) 0.16f else 0.18f
+    softLight(Color(0xFFE0F2FE).copy(alpha = if (isDark) 0.20f else 0.22f), at(0.82f, 0.42f), size.height * 0.48f)
+    val far = Path().apply {
+        moveTo(size.width * 0.35f, size.height * 0.72f)
+        lineTo(size.width * 0.55f, size.height * 0.46f)
+        lineTo(size.width * 0.70f, size.height * 0.60f)
+        lineTo(size.width * 0.86f, size.height * 0.36f)
+        lineTo(size.width, size.height * 0.58f)
+        lineTo(size.width, size.height * 0.72f)
+        close()
+    }
+    val near = Path().apply {
+        moveTo(size.width * 0.48f, size.height * 0.72f)
+        lineTo(size.width * 0.66f, size.height * 0.54f)
+        lineTo(size.width * 0.79f, size.height * 0.64f)
+        lineTo(size.width * 0.94f, size.height * 0.48f)
+        lineTo(size.width, size.height * 0.60f)
+        lineTo(size.width, size.height * 0.72f)
+        close()
+    }
+    drawPath(far, Color.White.copy(alpha = peak * 0.6f))
+    drawPath(near, Color(0xFF0C4A6E).copy(alpha = 0.22f))
+    val ripple = Color.White.copy(alpha = 0.16f)
+    drawLine(ripple, at(0.60f, 0.79f), at(0.90f, 0.79f), 1f * density, StrokeCap.Round)
+    drawLine(ripple, at(0.50f, 0.86f), at(0.82f, 0.86f), 1f * density, StrokeCap.Round)
+    drawLine(ripple, at(0.66f, 0.92f), at(0.94f, 0.92f), 1f * density, StrokeCap.Round)
+}
+
+private fun DrawScope.ledgerGrid(isDark: Boolean) {
+    val grid = if (isDark) Color.White.copy(alpha = 0.05f) else Color(0xFF1E293B).copy(alpha = 0.07f)
+    val margin = if (isDark) Color(0xFFF87171).copy(alpha = 0.22f) else Color(0xFFDC2626).copy(alpha = 0.22f)
+    val step = 14f * density
+    var x = step
+    while (x < size.width) {
+        drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1f)
+        x += step
+    }
+    var y = step
+    while (y < size.height) {
+        drawLine(grid, Offset(0f, y), Offset(size.width, y), 1f)
+        y += step
+    }
+    for (shift in listOf(0f, 3f)) {
+        val line = size.width * 0.93f + shift * density
+        drawLine(margin, Offset(line, 0f), Offset(line, size.height), 0.8f * density)
     }
 }

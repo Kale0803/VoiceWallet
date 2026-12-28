@@ -681,4 +681,25 @@
     <string name="voice_change_reason">By voice: %1$s</string>
     <string name="ach_unlocked_title">Achievement unlocked</string>
     <string name="ach_tap_to_close">Tap to close</string>
+    <string name="card_group_noodle">Noodle Scenes</string>
+    <string name="card_payday">Payday Countdown</string>
+    <string name="card_pocket">Empty Pocket</string>
+    <string name="card_receipt">Long Receipt</string>
+    <string name="card_ramen">Midnight Ramen</string>
+    <string name="card_issyk_kul">Issyk-Kul</string>
+    <string name="card_ledger">Ledger Grid</string>
+    <string name="mood_payday_good">Noodle approves: plenty left before payday</string>
+    <string name="mood_payday_bad">Hang in there, Noodle, payday is near</string>
+    <string name="mood_payday_empty">Noodle is counting days to payday</string>
+    <string name="mood_pocket_good">Pocket isn\'t empty — Noodle is surprised</string>
+    <string name="mood_pocket_bad">Only wind in the wallet, Noodle is on a diet</string>
+    <string name="mood_pocket_empty">Echo in the pocket. Pause spending</string>
+    <string name="mood_receipt_good">Short receipt — Noodle\'s pride</string>
+    <string name="mood_receipt_bad">Receipt longer than Noodle\'s scarf</string>
+    <string name="mood_receipt_empty">Just a normal receipt, all under control</string>
+    <string name="mood_ramen_good">Not just noodles for Noodle today</string>
+    <string name="mood_ramen_bad">Switching to midnight ramen with Noodle</string>
+    <string name="mood_ramen_empty">Cozy Noodle mode is on</string>
+    <string name="mood_issyk_kul">Calm as the surface of Issyk-Kul</string>
+    <string name="mood_ledger">Debit and credit at a glance</string>
 </resources>

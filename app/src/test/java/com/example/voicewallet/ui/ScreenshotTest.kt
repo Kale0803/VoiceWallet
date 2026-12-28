@@ -399,4 +399,35 @@ class ScreenshotCardsTest {
             File("build/screenshots/cards-$i.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
+
+    /** Новые стили в светлой теме и в «плохом» месяце: другие фоны, стикеры и подписи. */
+    @Test @Config(qualifiers = "ru-w411dp-h1900dp-notnight-xhdpi")
+    fun newCardStylesLight() = newCards("cards-new-light", BalanceData(total = 3_200_00, income = 20_000_00, expense = 29_680_00))
+
+    @Test @Config(qualifiers = "ru-w411dp-h1900dp-night-xhdpi")
+    fun newCardStylesDark() = newCards("cards-new-dark", BalanceData(total = 0, income = 0, expense = 0))
+
+    private fun newCards(name: String, data: BalanceData) {
+        val styles = listOf(
+            CardStyle.PAYDAY_COUNTDOWN, CardStyle.EMPTY_POCKET, CardStyle.LONG_RECEIPT,
+            CardStyle.MIDNIGHT_RAMEN, CardStyle.ISSYK_KUL, CardStyle.LEDGER_GRID,
+        )
+        rule.runOnUiThread {
+            rule.activity.setContent {
+                VoiceWalletTheme {
+                    Column(
+                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp),
+                        Arrangement.spacedBy(8.dp),
+                    ) { styles.forEach { BalanceCard(data, it, onChangeStyle = {}) } }
+                }
+            }
+        }
+        rule.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        File("build/screenshots").mkdirs()
+        File("build/screenshots/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 }

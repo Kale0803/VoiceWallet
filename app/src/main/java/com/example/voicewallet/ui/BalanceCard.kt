@@ -82,8 +82,10 @@ fun BalanceCard(
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
-    val ink = style.ink
-    val muted = ink.copy(alpha = 0.72f)
+    val isDark = appColors.isDark
+    val ink = style.ink(isDark)
+    val muted = style.muted(isDark)
+    val shadowColor = style.colors(isDark).last()
     val narrow = isNarrowScreen()
     val shape = HeroShape
     // На узком экране с крупным шрифтом две плитки в ряд обрезали бы суммы: ставим их друг под другом.
@@ -99,13 +101,13 @@ fun BalanceCard(
     Box(
         modifier
             .fillMaxWidth()
-            .shadow(18.dp, shape, clip = false, ambientColor = style.colors.last(), spotColor = style.colors.last())
+            .shadow(18.dp, shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape)
-            .drawBehind { style.background(this) }
+            .drawBehind { style.background(this, isDark) }
             .then(if (style.outlined) Modifier.border(1.dp, ink.copy(alpha = 0.16f), shape) else Modifier)
             .then(gesture),
     ) {
-        style.sticker?.let { sticker ->
+        style.sticker(data)?.takeUnless { style.stickerInCaption }?.let { sticker ->
             // Крупный «стикер» за цифрами: украшение, экранному диктору он не нужен.
             Text(
                 sticker,
@@ -151,7 +153,13 @@ fun BalanceCard(
             )
             style.caption(data)?.let {
                 Spacer(Modifier.height(2.dp))
-                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
+                Row {
+                    style.sticker(data)?.takeIf { style.stickerInCaption }?.let { sticker ->
+                        Text(sticker, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics { })
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
+                }
             }
             Spacer(Modifier.height(16.dp))
             if (footer != null) {
@@ -159,12 +167,12 @@ fun BalanceCard(
             } else {
                 BalanceTiles(stacked) { tile ->
                     MonthTile(
-                        Icons.Rounded.ArrowDownward, style.incomeTint, ink,
+                        Icons.Rounded.ArrowDownward, style.incomeTint(isDark), ink,
                         if (narrow) stringResource(R.string.income) else "${stringResource(R.string.income)} · $month",
                         if (hidden) Money.MASK else "+${Money.format(data.income)}", tile,
                     )
                     MonthTile(
-                        Icons.Rounded.ArrowUpward, style.expenseTint, ink,
+                        Icons.Rounded.ArrowUpward, style.expenseTint(isDark), ink,
                         if (narrow) stringResource(R.string.expense) else "${stringResource(R.string.expense)} · $month",
                         if (hidden) Money.MASK else "−${Money.format(data.expense)}", tile,
                     )
