@@ -165,6 +165,9 @@ else:
 # Без сети: проверяем офлайн-режим и не тратим квоту Gemini тестовыми фразами.
 sh("svc wifi disable; svc data disable")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0")
+# Окна «приложение не отвечает» от системного лаунчера на медленном эмуляторе перехватывают ввод.
+# Падения нашего приложения всё равно ловятся по журналу.
+sh("settings put global hide_error_dialogs 1")
 adb("logcat", "-c")
 
 try:
