@@ -156,7 +156,14 @@ open class ScreenshotTest {
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
-        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertExists()
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        if (rule.onAllNodesWithText(text(R.string.ach_unlocked_title)).fetchSemanticsNodes().isEmpty()) {
+            shot("fail-coin")
+            throw AssertionError(
+                "Монеты нет. Очередь=${vm.coinQueue.value}; открыто=${vm.achievements.value.filter { it.isUnlocked }.map { it.def.id }}; " +
+                    "в хранилище=${app.container.achievements.state.value.unlocked.keys}; draft=${vm.draft.value}",
+            )
+        }
         shot("10-coin")
         dismissCoins()
         rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertDoesNotExist()
