@@ -152,19 +152,12 @@ open class ScreenshotTest {
     /** Новое достижение: монета над главной, по нажатию закрывается. */
     @Test fun coinToss() {
         // Самый первый вызов хранилища молчит: делаем его здесь, чтобы значки за тестовые данные были «новыми».
-        app.container.achievements.unlock(emptyList())
+        // Хранилище берём у приложения самой Activity: им пользуется экран.
+        (rule.activity.application as VoiceWalletApp).container.achievements.unlock(emptyList())
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
-        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        if (rule.onAllNodesWithText(text(R.string.ach_unlocked_title)).fetchSemanticsNodes().isEmpty()) {
-            shot("fail-coin")
-            throw AssertionError(
-                "Монеты нет. Очередь=${vm.coinQueue.value}; открыто=${vm.achievements.value.filter { it.isUnlocked }.map { it.def.id }}; " +
-                    "в хранилище=${app.container.achievements.state.value.unlocked.keys}; draft=${vm.draft.value}; started=${app.getSharedPreferences("voicewallet_achievements", 0).getBoolean("started", false)}; " +
-                    "vm=${vm.hashCode()} store=${app.container.achievements.hashCode()}; лог=" + org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { "${it.msg} ${it.throwable?.stackTraceToString()?.lines()?.take(12)?.joinToString(" | ")}" },
-            )
-        }
+        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertExists()
         shot("10-coin")
         dismissCoins()
         rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertDoesNotExist()
