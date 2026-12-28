@@ -665,4 +665,25 @@
     <string name="voice_change_reason">Үн менен: %1$s</string>
     <string name="ach_unlocked_title">Жетишкендик алынды</string>
     <string name="ach_tap_to_close">Жабуу үчүн басыңыз</string>
+    <string name="card_group_noodle">Noodle-сценалар</string>
+    <string name="card_payday">Айлыкка чейин</string>
+    <string name="card_pocket">Бош чөнтөк</string>
+    <string name="card_receipt">Узун чек</string>
+    <string name="card_ramen">Түнкү рамен</string>
+    <string name="card_issyk_kul">Ысык-Көл</string>
+    <string name="card_ledger">Эсеп торчосу</string>
+    <string name="mood_payday_good">Noodle ыраазы: айлыкка чейин запас бар</string>
+    <string name="mood_payday_bad">Чыдап тур, Noodle, айлык жакын</string>
+    <string name="mood_payday_empty">Noodle айлыкка чейин күндөрдү санап жатат</string>
+    <string name="mood_pocket_good">Чөнтөк бош эмес — Noodle таң калды</string>
+    <string name="mood_pocket_bad">Капчыкта шамал жүрөт, Noodle диетада</string>
+    <string name="mood_pocket_empty">Чөнтөктө жаңырык. Чыгымга тыныгуу</string>
+    <string name="mood_receipt_good">Кыска чек — Noodle\'дын сыймыгы</string>
+    <string name="mood_receipt_bad">Чек Noodle\'дын шарфынан да узун</string>
+    <string name="mood_receipt_empty">Чек кадимкидей, баары көзөмөлдө</string>
+    <string name="mood_ramen_good">Бүгүн Noodle\'да жалаң эле кесме эмес</string>
+    <string name="mood_ramen_bad">Noodle менен түнкү раменге өттүк</string>
+    <string name="mood_ramen_empty">Noodle\'дын жайлуу режими күйүк</string>
+    <string name="mood_issyk_kul">Ысык-Көлдүн бетиндей тынч</string>
+    <string name="mood_ledger">Киреше-чыгаша так эсепте</string>
 </resources>

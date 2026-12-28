@@ -680,4 +680,25 @@
     <string name="voice_change_reason">Голосом: %1$s</string>
     <string name="ach_unlocked_title">Достижение получено</string>
     <string name="ach_tap_to_close">Нажмите, чтобы закрыть</string>
+    <string name="card_group_noodle">Noodle-сцены</string>
+    <string name="card_payday">До зарплаты</string>
+    <string name="card_pocket">Пустой карман</string>
+    <string name="card_receipt">Длинный чек</string>
+    <string name="card_ramen">Ночной рамэн</string>
+    <string name="card_issyk_kul">Иссык-Куль</string>
+    <string name="card_ledger">Бухгалтерская сетка</string>
+    <string name="mood_payday_good">Noodle доволен: до зарплаты ещё запас</string>
+    <string name="mood_payday_bad">Держимся, Noodle, зарплата скоро</string>
+    <string name="mood_payday_empty">Noodle считает дни до зарплаты</string>
+    <string name="mood_pocket_good">В кармане не пусто — Noodle удивлён</string>
+    <string name="mood_pocket_bad">В кошельке гуляет ветер, Noodle на диете</string>
+    <string name="mood_pocket_empty">Эхо в кармане. Пауза на траты</string>
+    <string name="mood_receipt_good">Короткий чек — гордость Noodle</string>
+    <string name="mood_receipt_bad">Чек длиннее шарфа Noodle</string>
+    <string name="mood_receipt_empty">Чек как чек, всё под контролем</string>
+    <string name="mood_ramen_good">Сегодня у Noodle не только лапша</string>
+    <string name="mood_ramen_bad">Переходим на ночной рамэн с Noodle</string>
+    <string name="mood_ramen_empty">Уютный режим Noodle включён</string>
+    <string name="mood_issyk_kul">Спокойно, как гладь Иссык-Куля</string>
+    <string name="mood_ledger">Дебет и кредит под рукой</string>
 </resources>
