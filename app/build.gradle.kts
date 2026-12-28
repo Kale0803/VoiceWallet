@@ -73,6 +73,8 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Образы Android для Robolectric берём с того же зеркала.
+        unitTests.all { it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2") }
     }
     buildFeatures {
         compose = true

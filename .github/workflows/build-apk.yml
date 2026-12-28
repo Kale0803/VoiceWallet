@@ -33,6 +33,7 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-
 
       # Живы ли источники курсов и в каком они формате (тесты приложения работают без сети).
       - name: Check exchange rate sources
