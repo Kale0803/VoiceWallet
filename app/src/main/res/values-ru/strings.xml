@@ -593,8 +593,6 @@
     <string name="an_partial_note">Текущий период ещё не закончился, поэтому это сравнение занижено. Честное сравнение — в «Разборе расходов» выше.</string>
 
     <!-- Достижения -->
-    <string name="noodle_ach_title">Достижение открыто!</string>
-    <string name="noodle_ach_text">Получен значок «%1$s».</string>
     <string name="ach_screen_title">Достижения</string>
     <string name="ach_progress_counter">%1$d из %2$d</string>
     <string name="ach_progress_subtitle">Значки за ваши успехи в VoiceWallet</string>
@@ -680,4 +678,6 @@
     <string name="ask_change_amount">На сколько изменить баланс счёта %1$s? Назовите сумму, например «плюс 250».</string>
     <string name="ask_change_account">Какой счёт? Назовите один из: %1$s.</string>
     <string name="voice_change_reason">Голосом: %1$s</string>
+    <string name="ach_unlocked_title">Достижение получено</string>
+    <string name="ach_tap_to_close">Нажмите, чтобы закрыть</string>
 </resources>

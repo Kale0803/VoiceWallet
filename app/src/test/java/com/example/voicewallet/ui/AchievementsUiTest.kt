@@ -6,6 +6,10 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -59,6 +63,21 @@ class AchievementsUiTest {
     fun dark() {
         RuntimeEnvironment.setQualifiers("+night")
         show("achievements-dark")
+    }
+
+    /** Монета: докручивается, показывает название и закрывается нажатием. Полный путь проверяет ci/smoke.py. */
+    @Test
+    fun coinShowsTitleAndCloses() {
+        rule.setContent {
+            VoiceWalletTheme {
+                var shown by remember { mutableStateOf(true) }
+                if (shown) CoinTossOverlay(AchievementCatalog.STREAK_7, onDismiss = { shown = false })
+            }
+        }
+        rule.waitForIdle()
+        val title = rule.activity.getString(AchievementCatalog.STREAK_7.achievementTitleRes)
+        rule.onNodeWithText(title, substring = true).assertExists().performClick()
+        rule.onNodeWithText(title, substring = true).assertDoesNotExist()
     }
 
     @Test

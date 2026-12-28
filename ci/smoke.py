@@ -64,6 +64,13 @@ def find(text, timeout=15):
         tree = nodes()
         if dismiss_system_dialog(tree):
             continue
+        # Монета за новое достижение лежит поверх главной: закрываем её нажатием.
+        coin = [n for n in tree if n.get("text") == "Tap to close"]
+        if coin:
+            x, y = center(coin[0])
+            sh(f"input tap {x} {y}")
+            time.sleep(1)
+            continue
         hit = [n for n in tree if text in (n.get("text"), n.get("content-desc"))]
         if hit:
             return hit[-1]
@@ -200,6 +207,41 @@ try:
     new_median, new_times = cold_start()
     log(f"Холодный запуск новой сборки, медиана: {new_median} мс {new_times}")
 
+    # Монета за достижение: забываем полученные значки (отметку «подсчёт уже был» оставляем),
+    # тогда значки за имеющиеся операции приходят заново.
+    stop()
+    with tempfile.TemporaryDirectory() as d:
+        local = os.path.join(d, "a.xml")
+        with open(local, "w") as f:
+            f.write("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+                    '<map><boolean name="started" value="true" /></map>\n')
+        adb("push", local, "/data/local/tmp/a.xml")
+    sh(f"cat /data/local/tmp/a.xml > /data/data/{PKG}/shared_prefs/voicewallet_achievements.xml")
+    launch()
+
+    def coin_nodes(timeout):
+        # Не через find(): он сам закрывает монету.
+        end = time.time() + timeout
+        while True:
+            tree = nodes()
+            if not dismiss_system_dialog(tree):
+                hit = [n for n in tree if n.get("text") == "Tap to close"]
+                if hit or time.time() > end:
+                    return hit
+            time.sleep(0.5)
+
+    coin = coin_nodes(20)
+    check("за новое достижение на главной появляется монета", bool(coin))
+    shot("05_coin")
+    for _ in range(5):  # значков может быть несколько: закрываем по очереди
+        if not coin:
+            break
+        x, y = center(coin[0])
+        sh(f"input tap {x} {y}")
+        time.sleep(2)
+        coin = coin_nodes(3)
+    check("монета закрывается нажатием", not coin)
+
     # 3. Расход вручную, с двойным нажатием «Save»
     tap("Expense")
     time.sleep(2)
@@ -243,7 +285,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.11.1 (15)") is not None or scroll_to("1.11.1 (15)"))
+    check("версия в настройках берётся из сборки", find("1.12.0 (16)") is not None or scroll_to("1.12.0 (16)"))
     shot("08b_version")
 
     # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
@@ -254,7 +296,7 @@ try:
         time.sleep(1)
     opened = False
     for _ in range(3):
-        row = find("1.11.1 (15)")
+        row = find("1.12.0 (16)")
         if row is None:
             break
         x, y = center(row)
@@ -272,7 +314,7 @@ try:
         check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
-        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.11.1 (15)", 3) is not None)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.12.0 (16)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -140,9 +141,18 @@ open class ScreenshotTest {
         }
     }
 
+    /** Монеты за достижения из тестовых данных закрываем, чтобы они не перехватывали нажатия. */
+    private fun dismissCoins() {
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        settle()
+        rule.runOnUiThread { while (vm.coinQueue.value.isNotEmpty()) vm.dismissCoin() }
+        settle()
+    }
+
     @Test fun screens() {
         seed()
         waitForData()
+        dismissCoins()
         shot("1-home")
         click(text(R.string.tab_history))
         shot("2-history")
@@ -159,6 +169,7 @@ open class ScreenshotTest {
     @Test fun reports() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
         shot("31-analytics")
@@ -172,6 +183,7 @@ open class ScreenshotTest {
     @Test fun insights() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
         click(text(R.string.in_scope_week))
@@ -181,6 +193,7 @@ open class ScreenshotTest {
     @Test fun planForm() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.tab_stats))
         click(text(R.string.plans_title))
         click(text(R.string.rp_title))
@@ -191,6 +204,7 @@ open class ScreenshotTest {
     @Test fun expenseForm() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.action_expense))
         shot("6-form")
     }
@@ -198,6 +212,7 @@ open class ScreenshotTest {
     @Test fun transferForm() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.transfer))
         shot("7-transfer")
     }
@@ -205,6 +220,7 @@ open class ScreenshotTest {
     @Test fun assistant() {
         seed()
         waitForData()
+        dismissCoins()
         rule.onAllNodesWithContentDescription(text(R.string.voice_input)).onFirst().performClick()
         shot("8-assistant")
     }
@@ -213,6 +229,7 @@ open class ScreenshotTest {
     @Test fun achievementsPage() {
         seed()
         waitForData()
+        dismissCoins()
         rule.onRoot().performTouchInput { swipeRight() }
         settle()
         rule.onNodeWithText(text(R.string.ach_screen_title)).assertExists()
@@ -225,6 +242,7 @@ open class ScreenshotTest {
     @Test fun accountSheet() {
         seed()
         waitForData()
+        dismissCoins()
         click(text(R.string.tab_accounts))
         click(text(R.string.acct_simbank))
         shot("41-account")
