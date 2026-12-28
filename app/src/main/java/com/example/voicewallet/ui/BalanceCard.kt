@@ -107,7 +107,7 @@ fun BalanceCard(
             .then(if (style.outlined) Modifier.border(1.dp, ink.copy(alpha = 0.16f), shape) else Modifier)
             .then(gesture),
     ) {
-        style.sticker(data)?.let { sticker ->
+        style.sticker(data)?.takeUnless { style.stickerInCaption }?.let { sticker ->
             // Крупный «стикер» за цифрами: украшение, экранному диктору он не нужен.
             Text(
                 sticker,
@@ -153,7 +153,13 @@ fun BalanceCard(
             )
             style.caption(data)?.let {
                 Spacer(Modifier.height(2.dp))
-                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
+                Row {
+                    style.sticker(data)?.takeIf { style.stickerInCaption }?.let { sticker ->
+                        Text(sticker, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clearAndSetSemantics { })
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.88f))
+                }
             }
             Spacer(Modifier.height(16.dp))
             if (footer != null) {

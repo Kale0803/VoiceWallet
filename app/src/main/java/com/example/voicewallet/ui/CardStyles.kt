@@ -199,6 +199,9 @@ enum class CardStyle(
         art(isDark)
     }
 
+    /** У стилей со своим рисунком эмодзи стоит мелко перед подписью: крупный лёг бы поверх рисунка. */
+    val stickerInCaption: Boolean get() = themed != null
+
     fun sticker(data: BalanceData): String? {
         val s = moodStickers ?: return sticker
         return when (monthState(data)) {
