@@ -27,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
@@ -210,11 +209,11 @@ open class ScreenshotTest {
         shot("8-assistant")
     }
 
-    /** Достижения — вторая страница главного экрана: свайп влево открывает её, «Назад» возвращает. */
+    /** Достижения — вторая страница главного экрана: свайп вправо открывает её, «Назад» возвращает. */
     @Test fun achievementsPage() {
         seed()
         waitForData()
-        rule.onRoot().performTouchInput { swipeLeft() }
+        rule.onRoot().performTouchInput { swipeRight() }
         settle()
         rule.onNodeWithText(text(R.string.ach_screen_title)).assertExists()
         shot("9-achievements")
