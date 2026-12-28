@@ -732,10 +732,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         launchQuietly {
+            android.util.Log.w("Noodle", "DBG start vm=${this@MainViewModel.hashCode()}")
             achievements.collect { list ->
                 if (list.isEmpty()) return@collect // ещё не загрузились
                 val fresh = achievementStore.unlock(list.filter { it.isUnlocked }.map { it.def.id })
-                android.util.Log.w("Noodle", "DBG n=${list.size} unlocked=${list.filter { it.isUnlocked }.map { it.def.id }} fresh=$fresh store=${achievementStore.hashCode()} inStore=${achievementStore.state.value.unlocked.keys}")
+                android.util.Log.w("Noodle", "DBG vm=${this@MainViewModel.hashCode()} app=${System.identityHashCode(getApplication<Application>())} txs=${transactions.value.size} started=${getApplication<Application>().getSharedPreferences("voicewallet_achievements", 0).getBoolean("started", false)} n=${list.size} unlocked=${list.filter { it.isUnlocked }.map { it.def.id }} fresh=$fresh store=${achievementStore.hashCode()} inStore=${achievementStore.state.value.unlocked.keys}")
                 if (fresh.isNotEmpty()) _coinQueue.update { it + fresh }
             }
         }

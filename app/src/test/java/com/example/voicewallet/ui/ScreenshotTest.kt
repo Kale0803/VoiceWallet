@@ -161,7 +161,7 @@ open class ScreenshotTest {
         if (rule.onAllNodesWithText(text(R.string.ach_unlocked_title)).fetchSemanticsNodes().isEmpty()) {
             val logs = org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { it.msg }
             throw AssertionError(
-                "Монеты нет. очередь=${vm.coinQueue.value} activityStore=${(rule.activity.application as VoiceWalletApp).container.achievements.hashCode()} " +
+                "Монеты нет. vm=${vm.hashCode()} activityApp=${System.identityHashCode(rule.activity.application)} очередь=${vm.coinQueue.value} activityStore=${(rule.activity.application as VoiceWalletApp).container.achievements.hashCode()} " +
                     "appStore=${app.container.achievements.hashCode()} draft=${vm.draft.value} locked=${vm.locked.value} лог=$logs",
             )
         }
