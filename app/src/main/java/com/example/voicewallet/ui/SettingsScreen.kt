@@ -4,7 +4,6 @@ import kotlinx.coroutines.delay
 import android.os.SystemClock
 import com.example.voicewallet.domain.SecretTapCounter
 import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Pets
 import com.example.voicewallet.domain.NoodleMood
 import com.example.voicewallet.voice.checkLanguageSupport
@@ -78,14 +77,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.BuildConfig
 import com.example.voicewallet.R
-import com.example.voicewallet.domain.AchievementCatalog
 import com.example.voicewallet.security.AutoLockOption
 import com.example.voicewallet.security.BiometricAvailability
 import com.example.voicewallet.security.BiometricSupport
 import com.example.voicewallet.security.PinHasher
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onSecretRoom: () -> Unit, onAchievements: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onSecretRoom: () -> Unit, onBack: () -> Unit) {
     val lang by vm.lang.collectAsStateWithLifecycle()
     val voiceReplies by vm.voiceReplies.collectAsStateWithLifecycle()
     val cs = MaterialTheme.colorScheme
@@ -262,17 +260,6 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onSecretRoom: () -
                 subtitle = stringResource(R.string.csv_desc),
                 chevron = true,
                 onClick = { csvSaver.launch("voicewallet-operations-$stamp.csv") },
-            ) {}
-        }
-
-        SettingsCard {
-            val achievements by vm.achievements.collectAsStateWithLifecycle()
-            SettingRow(
-                stringResource(R.string.ach_screen_title),
-                icon = Icons.Rounded.EmojiEvents,
-                subtitle = stringResource(R.string.ach_progress_counter, achievements.count { it.isUnlocked }, AchievementCatalog.ALL.size),
-                chevron = true,
-                onClick = onAchievements,
             ) {}
         }
 

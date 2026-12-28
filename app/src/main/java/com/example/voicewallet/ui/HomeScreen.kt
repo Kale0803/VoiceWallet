@@ -2,7 +2,9 @@ package com.example.voicewallet.ui
 
 import com.example.voicewallet.domain.NoodleMood
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
+import com.example.voicewallet.domain.AchievementProgress
 import com.example.voicewallet.domain.BudgetLevel
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.LocalIndication
@@ -72,12 +74,14 @@ import java.util.Locale
 fun HomeScreen(
     vm: MainViewModel,
     padding: PaddingValues,
+    achievements: List<AchievementProgress>,
     onOpenHistory: () -> Unit,
     onOpenAccounts: () -> Unit,
     onTransfer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBudgets: () -> Unit,
     onOpenPlans: () -> Unit = {},
+    onOpenAchievements: () -> Unit = {},
 ) {
     val txs by vm.transactions.collectAsStateWithLifecycle()
     val summary by vm.summary.collectAsStateWithLifecycle()
@@ -113,7 +117,15 @@ fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item(key = "header") { HomeHeader(onOpenSettings, side) }
+        item(key = "header") {
+            HomeHeader(
+                unlocked = achievements.count { it.isUnlocked },
+                total = achievements.size,
+                onOpenAchievements = onOpenAchievements,
+                onOpenSettings = onOpenSettings,
+                modifier = side,
+            )
+        }
 
         if (!ready && txs.isEmpty()) {
             item(key = "skeleton") {
@@ -197,20 +209,64 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeHeader(
+    unlocked: Int,
+    total: Int,
+    onOpenAchievements: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val today = LocalDate.now()
     val date = remember(today) {
         DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()).format(today)
             .replaceFirstChar { it.titlecase(Locale.getDefault()) }
     }
-    Row(modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium)
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(date, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Кнопка достижений стоит в строке заголовка: рядом с датой ей тесно, дата переносилась бы.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.home_title),
+                        style = MaterialTheme.typography.headlineMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (total > 0) {
+                        Spacer(Modifier.width(10.dp))
+                        AchievementsPill(unlocked, total, onOpenAchievements)
+                    }
+                }
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
+            }
         }
-        IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.settings_title))
-        }
+    }
+}
+
+/** Компактный переход на страницу достижений: в шапке, чтобы не отнимать высоту у списка операций. */
+@Composable
+private fun AchievementsPill(unlocked: Int, total: Int, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(cs.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Rounded.EmojiEvents,
+            contentDescription = stringResource(R.string.ach_screen_title),
+            tint = cs.primary,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("$unlocked/$total", style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Snackbar
@@ -38,6 +40,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,7 +131,11 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     var showAssistant by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     var showSecretRoom by rememberSaveable { mutableStateOf(false) }
-    var showAchievements by rememberSaveable { mutableStateOf(false) }
+    // Страница 0 — «Домой», страница 1 — достижения; на неё переходят свайпом влево или чипом на главной.
+    val homePager = rememberPagerState(initialPage = 0) { 2 }
+    val onAchievementsPage = homePager.currentPage == 1 || homePager.targetPage == 1
+    // Уход со вкладки «Домой» и возврат на неё всегда показывает саму главную, а не оставшиеся достижения.
+    LaunchedEffect(tab) { if (tab == 0 && homePager.currentPage != 0) homePager.scrollToPage(0) }
     val viewingReport = tab == 2 && statsSection == 1 && !covered
     LaunchedEffect(viewingReport) { if (viewingReport) vm.recordReportViewed() }
 
@@ -181,6 +188,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     }
 
     BackHandler(enabled = tab != 0) { tab = 0 }
+    BackHandler(enabled = tab == 0 && homePager.currentPage != 0) { scope.launch { homePager.animateScrollToPage(0) } }
 
     // «Операция удалена · Отменить»
     LaunchedEffect(Unit) {
@@ -254,7 +262,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     ) {
         Scaffold(
             // Под комнатой экран не должен читаться диктором.
-            modifier = if (showSecretRoom || showAchievements) Modifier.clearAndSetSemantics {} else Modifier,
+            modifier = if (showSecretRoom) Modifier.clearAndSetSemantics {} else Modifier,
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(snackbar) { data ->
@@ -303,30 +311,45 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                     label = "tab",
                 ) { current ->
                     when (current) {
-                        0 -> HomeScreen(
-                            vm = vm,
-                            padding = padding,
-                            onOpenHistory = { tab = 1 },
-                            onOpenAccounts = { tab = 3 },
-                            onTransfer = { transferFrom = null; showTransfer = true },
-                            onOpenSettings = { tab = 4 },
-                            onOpenBudgets = { statsSection = 2; tab = 2 },
-                            onOpenPlans = { statsSection = 4; tab = 2 },
-                        )
+                        0 -> {
+                            val achievements by vm.achievements.collectAsStateWithLifecycle()
+                            Box(Modifier.fillMaxSize()) {
+                                HorizontalPager(state = homePager, modifier = Modifier.fillMaxSize()) { page ->
+                                    when (page) {
+                                        0 -> HomeScreen(
+                                            vm = vm,
+                                            padding = padding,
+                                            achievements = achievements,
+                                            onOpenHistory = { tab = 1 },
+                                            onOpenAccounts = { tab = 3 },
+                                            onTransfer = { transferFrom = null; showTransfer = true },
+                                            onOpenSettings = { tab = 4 },
+                                            onOpenBudgets = { statsSection = 2; tab = 2 },
+                                            onOpenPlans = { statsSection = 4; tab = 2 },
+                                            onOpenAchievements = { scope.launch { homePager.animateScrollToPage(1) } },
+                                        )
+                                        else -> AchievementsScreen(achievements, padding)
+                                    }
+                                }
+                                HomePageDots(
+                                    page = homePager.currentPage,
+                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 4.dp),
+                                )
+                            }
+                        }
                         1 -> HistoryScreen(vm, padding)
                         2 -> StatsScreen(vm, padding, statsSection, onSection = { statsSection = it })
                         3 -> AccountsScreen(vm, padding, onTransfer = { from -> transferFrom = from; showTransfer = true })
                         else -> SettingsScreen(
                             vm, padding,
                             onSecretRoom = { showSecretRoom = true },
-                            onAchievements = { showAchievements = true },
                             onBack = { tab = 0 },
                         )
                     }
                 }
 
                 AnimatedVisibility(
-                    visible = tab == 0 && !busy && reply != null && !showAssistant,
+                    visible = tab == 0 && !onAchievementsPage && !busy && reply != null && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
@@ -337,7 +360,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 }
 
                 AnimatedVisibility(
-                    visible = tab == 0 && busy && !showAssistant,
+                    visible = tab == 0 && !onAchievementsPage && busy && !showAssistant,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(start = 16.dp, end = 16.dp, bottom = padding.calculateBottomPadding() + 16.dp),
@@ -354,7 +377,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 // Не поверх заставки, форм, диалогов и записи голоса: реакция ждёт, пока они закроются.
                 NoodleReactionHost(
                     noodle = vm.noodle,
-                    blocked = covered || showSecretRoom || showAchievements || busy || showAssistant || showTransfer || pending != null || draft != null,
+                    blocked = covered || showSecretRoom || onAchievementsPage || busy || showAssistant || showTransfer || pending != null || draft != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
@@ -362,11 +385,6 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
             }
             }
             }
-        }
-
-        if (showAchievements) {
-            val achievements by vm.achievements.collectAsStateWithLifecycle()
-            AchievementsScreen(achievements, onBack = { showAchievements = false })
         }
 
         if (showSecretRoom) {
@@ -446,6 +464,20 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 onDelete = if (d.id != 0L) vm::deleteDraft else null,
                 saveState = saveState,
             )
+        }
+    }
+}
+
+/** Две точки над главной страницей: ненавязчивый намёк, что рядом есть страница достижений. */
+@Composable
+private fun HomePageDots(page: Int, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        repeat(2) { i ->
+            val active = i == page
+            val width by animateDpAsState(if (active) 16.dp else 6.dp, label = "dotWidth")
+            val color by animateColorAsState(if (active) cs.primary else cs.outlineVariant, label = "dotColor")
+            Box(Modifier.height(6.dp).width(width).clip(CircleShape).background(color))
         }
     }
 }

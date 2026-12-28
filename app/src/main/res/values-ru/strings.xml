@@ -598,6 +598,7 @@
     <string name="ach_screen_title">Достижения</string>
     <string name="ach_progress_counter">%1$d из %2$d</string>
     <string name="ach_progress_subtitle">Значки за ваши успехи в VoiceWallet</string>
+    <string name="ach_remaining">Осталось: %1$d</string>
     <string name="ach_progress_value">Прогресс: %1$d / %2$d</string>
     <string name="ach_filter_all">Все</string>
     <string name="ach_filter_unlocked">Открытые</string>

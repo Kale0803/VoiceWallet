@@ -599,6 +599,7 @@
     <string name="ach_screen_title">Achievements</string>
     <string name="ach_progress_counter">%1$d of %2$d</string>
     <string name="ach_progress_subtitle">Badges for your progress in VoiceWallet</string>
+    <string name="ach_remaining">%1$d to go</string>
     <string name="ach_progress_value">Progress: %1$d / %2$d</string>
     <string name="ach_filter_all">All</string>
     <string name="ach_filter_unlocked">Unlocked</string>
