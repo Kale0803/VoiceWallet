@@ -157,7 +157,14 @@ open class ScreenshotTest {
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
-        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertExists()
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        if (rule.onAllNodesWithText(text(R.string.ach_unlocked_title)).fetchSemanticsNodes().isEmpty()) {
+            val logs = org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { it.msg }
+            throw AssertionError(
+                "Монеты нет. очередь=${vm.coinQueue.value} activityStore=${(rule.activity.application as VoiceWalletApp).container.achievements.hashCode()} " +
+                    "appStore=${app.container.achievements.hashCode()} draft=${vm.draft.value} locked=${vm.locked.value} лог=$logs",
+            )
+        }
         shot("10-coin")
         dismissCoins()
         rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertDoesNotExist()
