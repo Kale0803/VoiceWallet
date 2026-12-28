@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -152,19 +153,14 @@ open class ScreenshotTest {
     /** Новое достижение: монета над главной, по нажатию закрывается. */
     @Test fun coinToss() {
         // Самый первый вызов хранилища молчит: делаем его здесь, чтобы значки за тестовые данные были «новыми».
-        // Хранилище берём у приложения самой Activity: им пользуется экран.
-        (rule.activity.application as VoiceWalletApp).container.achievements.unlock(emptyList())
+        // Ставим отметку в настройках того приложения, которое читает экран: в Robolectric это может быть не `app`.
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        vm.getApplication<Application>().getSharedPreferences("voicewallet_achievements", 0)
+            .edit().putBoolean("started", true).commit()
         seed()
         rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
         settle()
-        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        if (rule.onAllNodesWithText(text(R.string.ach_unlocked_title)).fetchSemanticsNodes().isEmpty()) {
-            val logs = org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == "Noodle" }.joinToString { it.msg }
-            throw AssertionError(
-                "Монеты нет. vm=${vm.hashCode()} activityApp=${System.identityHashCode(rule.activity.application)} очередь=${vm.coinQueue.value} activityStore=${(rule.activity.application as VoiceWalletApp).container.achievements.hashCode()} " +
-                    "appStore=${app.container.achievements.hashCode()} draft=${vm.draft.value} locked=${vm.locked.value} лог=$logs",
-            )
-        }
+        rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertExists()
         shot("10-coin")
         dismissCoins()
         rule.onNodeWithText(text(R.string.ach_unlocked_title)).assertDoesNotExist()
