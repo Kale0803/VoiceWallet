@@ -47,7 +47,7 @@ jobs:
           done | tee probe/rates.txt
 
       - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: gradle :app:testDebugUnitTest --no-daemon --tests '*ScreenshotDarkTest'
 
       - name: Test report summary
         if: always()

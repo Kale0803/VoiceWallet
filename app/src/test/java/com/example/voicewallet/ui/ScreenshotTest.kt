@@ -72,6 +72,24 @@ open class ScreenshotTest {
 
     private fun text(id: Int) = rule.activity.getString(id)
 
+    private var watchdog: Thread? = null
+
+    @org.junit.Before fun startWatchdog() {
+        watchdog = Thread {
+            try { Thread.sleep(100_000) } catch (e: InterruptedException) { return@Thread }
+            System.err.println("HUNG: thread dump")
+            Thread.getAllStackTraces().forEach { (t, st) ->
+                if (st.any { "voicewallet" in it.className || "compose" in it.className }) {
+                    System.err.println("THREAD " + t.name + " " + t.state)
+                    st.take(70).forEach { System.err.println("  at $it") }
+                }
+            }
+            System.err.flush()
+        }.apply { isDaemon = true; start() }
+    }
+
+    @org.junit.After fun stopWatchdog() { watchdog?.interrupt() }
+
     private fun settle() {
         // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
         rule.mainClock.autoAdvance = false
