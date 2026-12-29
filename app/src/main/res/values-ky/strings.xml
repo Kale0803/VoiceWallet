@@ -319,25 +319,9 @@
     <string name="card_waves">Толкундар</string>
     <string name="card_shapes">Фигуралар</string>
     <string name="card_orbits">Орбиталар</string>
-    <string name="card_cat">Бухгалтер мышык</string>
-    <string name="card_rocket">Ракета</string>
-    <string name="card_zen">Таштай тынчтык</string>
-    <string name="card_noodles">Лапша режими</string>
     <string name="card_sunset">Күн батуу</string>
     <string name="card_mountains">Тоолор</string>
     <string name="card_night">Түн</string>
-    <string name="mood_cat_good">Мышык жактырды. Ага тамак алсаң болот.</string>
-    <string name="mood_cat_bad">Мышык чыгымдарды көрдү. Унчукпайт.</string>
-    <string name="mood_cat_empty">Мышык биринчи жазууну күтүп жатат.</string>
-    <string name="mood_rocket_good">Учуу жакшы.</string>
-    <string name="mood_rocket_bad">Хьюстон, акча коротулуп жатат.</string>
-    <string name="mood_rocket_empty">Учаар алдында май куюп жатабыз.</string>
-    <string name="mood_zen_good">Тынч. Жөн гана тынч.</string>
-    <string name="mood_zen_bad">Бул да өтөт. Маянага чейин.</string>
-    <string name="mood_zen_empty">Акча жок — түйшүк жок.</string>
-    <string name="mood_noodles_good">Бүгүн лапшасыз!</string>
-    <string name="mood_noodles_bad">Лапша режими күйдү.</string>
-    <string name="mood_noodles_empty">Чайнек даяр турат.</string>
     <string-array name="hint_expense">
         <item>кофе 250</item>
         <item>түшкү тамак 350</item>
@@ -725,4 +709,49 @@
     <string name="live_radar_none">7 күндө чыгым жок</string>
     <string name="live_radar_count">7 күндөгү чыгымдар: %1$d</string>
     <string name="live_radar_max">Эң чоңу: %1$s</string>
+
+    <!-- Дизайнерские скины карточки баланса -->
+    <string name="card_group_premium">Премиум жана Минимал</string>
+    <string name="card_group_local">Кыргызстан жана Жаратылыш</string>
+    <string name="card_group_glass">Айнек жана Эстетика</string>
+    <string name="card_group_retro">Ретро жана Неон</string>
+    <string name="card_skin_obsidian_titanium">Обсидиан Титан</string>
+    <string name="card_skin_swiss_monolith">Швейцария монолити</string>
+    <string name="card_skin_liquid_chrome">Суюк хром</string>
+    <string name="card_skin_issyk_kul_dusk">Ысык-Көлдө күн батышы</string>
+    <string name="card_skin_ala_archa_mist">Ала-Арчадагы таң</string>
+    <string name="card_skin_shyrdak_gold">Шырдак Gold</string>
+    <string name="card_skin_aurora_glass">Түндүк айнеги</string>
+    <string name="card_skin_espresso_noir">Эспрессо Нуар</string>
+    <string name="card_skin_matcha_frost">Матча Фрост</string>
+    <string name="card_skin_terminal_amber">Терминал 1984</string>
+    <string name="card_skin_night_bishkek">Түнкү Бишкек</string>
+    <string name="card_skin_meme_noodle_this_is_fine">Баары жакшы</string>
+    <string name="card_skin_meme_noodle_doshik">Лапшага жетет</string>
+    <string name="card_skin_meme_noodle_akcha_bar">Акча бар — босс</string>
+    <string name="card_skin_meme_noodle_where_som">Сомдорум кайда?</string>
+    <string name="card_skin_meme_noodle_konok">Чайга эле</string>
+    <string name="card_skin_meme_noodle_marshrutka">Жол киреге майда</string>
+    <string name="card_skin_meme_noodle_zen">Кыргыз дзени</string>
+    <string name="card_skin_meme_noodle_speedrun">Айлык: спидран</string>
+    <string name="quip_noodle_this_is_fine">Бүт баары норма</string>
+    <string name="quip_noodle_doshik">Айлыкка чейин лапша</string>
+    <string name="quip_noodle_akcha_bar">Айлык түшкөн күн!</string>
+    <string name="quip_noodle_where_som">Сомдор кайда кетти?</string>
+    <string name="quip_noodle_konok">Жөн эле чайга келишкен</string>
+    <string name="quip_noodle_marshrutka">Арттан берип койгулачы</string>
+    <string name="quip_noodle_zen">Жашоо керемет</string>
+    <string name="quip_noodle_speedrun">Түшөөрү менен кетти</string>
+    <string name="card_hide_balance">Балансты жашыруу</string>
+    <string name="card_show_balance">Балансты көрсөтүү</string>
+    <string name="card_balance_hidden">Баланс жашырылган</string>
+    <string name="card_balance_visible">Баланс көрүнүп турат</string>
+    <string name="card_flip_details">Баланстын чоо-жайын көрсөтүү</string>
+    <string name="card_flip_back">Жалпы баланска кайтуу</string>
+    <string name="card_noodle_change_quip">Noodle тамашасын алмаштыруу</string>
+    <string name="card_breakdown_title">Акча кайда турат</string>
+    <string name="card_breakdown_other">Башка</string>
+    <string name="card_auto_noodle">Noodle баланс боюнча</string>
+    <string name="card_auto_noodle_hint">Мем бюджеттин калдыгына жараша алмашат</string>
+    <string name="card_auto_noodle_no_budget">Адегенде бюджет коюңуз: ансыз тандалган карта калат</string>
 </resources>

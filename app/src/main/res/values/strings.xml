@@ -330,25 +330,9 @@
     <string name="card_waves">Waves</string>
     <string name="card_shapes">Shapes</string>
     <string name="card_orbits">Orbits</string>
-    <string name="card_cat">Accountant cat</string>
-    <string name="card_rocket">Rocket</string>
-    <string name="card_zen">Stone calm</string>
-    <string name="card_noodles">Noodle mode</string>
     <string name="card_sunset">Sunset</string>
     <string name="card_mountains">Mountains</string>
     <string name="card_night">Night</string>
-    <string name="mood_cat_good">The cat approves. You may buy it food.</string>
-    <string name="mood_cat_bad">The cat saw your expenses. The cat is silent.</string>
-    <string name="mood_cat_empty">The cat is waiting for the first entry.</string>
-    <string name="mood_rocket_good">Flight is normal.</string>
-    <string name="mood_rocket_bad">Houston, we are spending.</string>
-    <string name="mood_rocket_empty">Fuelling before launch.</string>
-    <string name="mood_zen_good">Calm. Just calm.</string>
-    <string name="mood_zen_bad">This too shall pass. By payday.</string>
-    <string name="mood_zen_empty">No money, no worries.</string>
-    <string name="mood_noodles_good">No noodles today!</string>
-    <string name="mood_noodles_bad">Noodle mode is on.</string>
-    <string name="mood_noodles_empty">The kettle is ready.</string>
     <string-array name="hint_expense">
         <item>coffee 250</item>
         <item>lunch 350</item>
@@ -741,4 +725,49 @@
     <string name="live_radar_none">No spending in 7 days</string>
     <string name="live_radar_count">Expenses in 7 days: %1$d</string>
     <string name="live_radar_max">Largest: %1$s</string>
+
+    <!-- Дизайнерские скины карточки баланса -->
+    <string name="card_group_premium">Premium &amp; minimal</string>
+    <string name="card_group_local">Kyrgyzstan &amp; nature</string>
+    <string name="card_group_glass">Glass &amp; aesthetic</string>
+    <string name="card_group_retro">Retro &amp; neon</string>
+    <string name="card_skin_obsidian_titanium">Obsidian titanium</string>
+    <string name="card_skin_swiss_monolith">Swiss monolith</string>
+    <string name="card_skin_liquid_chrome">Liquid chrome</string>
+    <string name="card_skin_issyk_kul_dusk">Issyk-Kul dusk</string>
+    <string name="card_skin_ala_archa_mist">Ala-Archa morning</string>
+    <string name="card_skin_shyrdak_gold">Shyrdak Gold</string>
+    <string name="card_skin_aurora_glass">Aurora glass</string>
+    <string name="card_skin_espresso_noir">Espresso noir</string>
+    <string name="card_skin_matcha_frost">Matcha frost</string>
+    <string name="card_skin_terminal_amber">Terminal 1984</string>
+    <string name="card_skin_night_bishkek">Night Bishkek</string>
+    <string name="card_skin_meme_noodle_this_is_fine">This is fine</string>
+    <string name="card_skin_meme_noodle_doshik">Until payday</string>
+    <string name="card_skin_meme_noodle_akcha_bar">Payday boss</string>
+    <string name="card_skin_meme_noodle_where_som">Where are my soms?</string>
+    <string name="card_skin_meme_noodle_konok">Just for tea</string>
+    <string name="card_skin_meme_noodle_marshrutka">Exact fare</string>
+    <string name="card_skin_meme_noodle_zen">Kyrgyz zen</string>
+    <string name="card_skin_meme_noodle_speedrun">Salary speedrun</string>
+    <string name="quip_noodle_this_is_fine">All good, sipping tea</string>
+    <string name="quip_noodle_doshik">Instant noodle survival mode</string>
+    <string name="quip_noodle_akcha_bar">Payday boss energy</string>
+    <string name="quip_noodle_where_som">Wait… where did it go?</string>
+    <string name="quip_noodle_konok">Just dropping by for tea</string>
+    <string name="quip_noodle_marshrutka">Exact fare ready</string>
+    <string name="quip_noodle_zen">Mountain peace mode</string>
+    <string name="quip_noodle_speedrun" formatted="false">Payday any% speedrun</string>
+    <string name="card_hide_balance">Hide balance</string>
+    <string name="card_show_balance">Show balance</string>
+    <string name="card_balance_hidden">Balance hidden</string>
+    <string name="card_balance_visible">Balance visible</string>
+    <string name="card_flip_details">Show balance details</string>
+    <string name="card_flip_back">Back to total balance</string>
+    <string name="card_noodle_change_quip">Change Noodle\'s joke</string>
+    <string name="card_breakdown_title">Where the money is</string>
+    <string name="card_breakdown_other">Other</string>
+    <string name="card_auto_noodle">Noodle follows the budget</string>
+    <string name="card_auto_noodle_hint">The meme depends on how much of your budget is left</string>
+    <string name="card_auto_noodle_no_budget">Set a budget first: without one your chosen card stays</string>
 </resources>

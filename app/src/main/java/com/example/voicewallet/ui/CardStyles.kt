@@ -13,14 +13,21 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import com.example.voicewallet.R
+import com.example.voicewallet.domain.CardLive
+import com.example.voicewallet.domain.BudgetMemeRules
+import com.example.voicewallet.domain.BudgetMeme
 
 enum class CardGroup(@StringRes val title: Int) {
     LIVE(R.string.card_group_live),
+    PREMIUM(R.string.card_group_premium),
+    LOCAL_NATURE(R.string.card_group_local),
+    GLASS_AESTHETIC(R.string.card_group_glass),
+    RETRO_TECH(R.string.card_group_retro),
+    MEMES(R.string.card_group_memes),
     CLASSIC(R.string.card_group_classic),
     NOODLE_SCENES(R.string.card_group_noodle),
     MINIMAL(R.string.card_group_minimal),
     ABSTRACT(R.string.card_group_abstract),
-    MEMES(R.string.card_group_memes),
     NATURE(R.string.card_group_nature),
 }
 
@@ -43,11 +50,16 @@ private class Themed(
 
 private class Stickers(val good: String, val bad: String, val empty: String)
 
+private fun skinArt(art: Int, accent: Long, fx: SkinFx = SkinFx.SHEEN) = Skin(art, Color(accent), fx)
+
+private fun meme(art: Int) = Skin(art, Color(0xFFFF8A3D), SkinFx.STICKER)
+
 private val white = Color.White
 private val darkInk = Color(0xFF16161D)
 
 /**
- * Стили карточки баланса. Все рисунки свои, кодом: без картинок в APK и без чужих изображений.
+ * Стили карточки баланса. Простые нарисованы кодом; дизайнерские скины ([skin]) — с иллюстрациями
+ * из drawable-nodpi (`skin_<id>.webp`).
  * Имя элемента хранится в настройках, поэтому переименовывать их нельзя.
  */
 enum class CardStyle(
@@ -64,6 +76,8 @@ enum class CardStyle(
     val live: LiveKind? = null,
     /** Значок на миниатюре в студии. */
     val emblem: String? = null,
+    /** Дизайнерский скин с иллюстрацией. */
+    val skin: Skin? = null,
     private val art: DrawScope.(isDark: Boolean) -> Unit = {},
 ) {
     VIOLET(CardGroup.CLASSIC, R.string.card_violet, listOf(Color(0xFF1F1B4D), Color(0xFF352A8F), Color(0xFF5B3DB8))),
@@ -101,22 +115,81 @@ enum class CardStyle(
         drawCircle(Color(0xFFFF8A3D), 6f * density, Offset(center.x - size.height * 0.51f, center.y))
     }),
 
-    CAT(
-        CardGroup.MEMES, R.string.card_cat, listOf(Color(0xFF6D3B9E), Color(0xFFD9578A)), sticker = "😼",
-        mood = Mood(R.string.mood_cat_good, R.string.mood_cat_bad, R.string.mood_cat_empty),
+    OBSIDIAN_TITANIUM(
+        CardGroup.PREMIUM, R.string.card_skin_obsidian_titanium, listOf(Color(0xFF0C0F18), Color(0xFF1B2133)),
+        skin = skinArt(R.drawable.skin_obsidian_titanium, 0xFFD9B86C),
     ),
-    ROCKET(
-        CardGroup.MEMES, R.string.card_rocket, listOf(Color(0xFF090C2B), Color(0xFF2B2E83)), sticker = "🚀",
-        mood = Mood(R.string.mood_rocket_good, R.string.mood_rocket_bad, R.string.mood_rocket_empty),
-        art = { stars() },
+    SWISS_MONOLITH(
+        CardGroup.PREMIUM, R.string.card_skin_swiss_monolith, listOf(Color(0xFF202023), Color(0xFF2C2C30)),
+        skin = skinArt(R.drawable.skin_swiss_monolith, 0xFFFF4D2D),
     ),
-    ZEN(
-        CardGroup.MEMES, R.string.card_zen, listOf(Color(0xFF3F4A4F), Color(0xFF6B7A72)), sticker = "🗿",
-        mood = Mood(R.string.mood_zen_good, R.string.mood_zen_bad, R.string.mood_zen_empty),
+    LIQUID_CHROME(
+        CardGroup.PREMIUM, R.string.card_skin_liquid_chrome, listOf(Color(0xFF161B2E), Color(0xFF2F3A56)),
+        skin = skinArt(R.drawable.skin_liquid_chrome, 0xFFC7D2FE),
     ),
-    NOODLES(
-        CardGroup.MEMES, R.string.card_noodles, listOf(Color(0xFF8F2D14), Color(0xFFC96A12)), sticker = "🍜",
-        mood = Mood(R.string.mood_noodles_good, R.string.mood_noodles_bad, R.string.mood_noodles_empty),
+    ISSYK_KUL_DUSK(
+        CardGroup.LOCAL_NATURE, R.string.card_skin_issyk_kul_dusk, listOf(Color(0xFF0E1A33), Color(0xFF0F6B73)),
+        skin = skinArt(R.drawable.skin_issyk_kul_dusk, 0xFFC89B3C),
+    ),
+    ALA_ARCHA_MIST(
+        CardGroup.LOCAL_NATURE, R.string.card_skin_ala_archa_mist, listOf(Color(0xFF142228), Color(0xFF2E4E52)),
+        skin = skinArt(R.drawable.skin_ala_archa_mist, 0xFFE8D5A8, SkinFx.MIST),
+    ),
+    SHYRDAK_GOLD(
+        CardGroup.LOCAL_NATURE, R.string.card_skin_shyrdak_gold, listOf(Color(0xFF191426), Color(0xFF231B36)),
+        skin = skinArt(R.drawable.skin_shyrdak_gold, 0xFFC89B3C),
+    ),
+    AURORA_GLASS(
+        CardGroup.GLASS_AESTHETIC, R.string.card_skin_aurora_glass, listOf(Color(0xFF0E1426), Color(0xFF17223F)),
+        skin = skinArt(R.drawable.skin_aurora_glass, 0xFF2CD9C5, SkinFx.BREATHE),
+    ),
+    ESPRESSO_NOIR(
+        CardGroup.GLASS_AESTHETIC, R.string.card_skin_espresso_noir, listOf(Color(0xFF1A1412), Color(0xFF3A2920)),
+        skin = skinArt(R.drawable.skin_espresso_noir, 0xFFD9A066),
+    ),
+    MATCHA_FROST(
+        CardGroup.GLASS_AESTHETIC, R.string.card_skin_matcha_frost, listOf(Color(0xFF16241E), Color(0xFF284739)),
+        skin = skinArt(R.drawable.skin_matcha_frost, 0xFFC5D6B8),
+    ),
+    TERMINAL_AMBER(
+        CardGroup.RETRO_TECH, R.string.card_skin_terminal_amber, listOf(Color(0xFF0D0E0B), Color(0xFF17150C)),
+        skin = skinArt(R.drawable.skin_terminal_amber, 0xFFFFB648, SkinFx.CONSOLE),
+    ),
+    NIGHT_BISHKEK(
+        CardGroup.RETRO_TECH, R.string.card_skin_night_bishkek, listOf(Color(0xFF0D111C), Color(0xFF141B2E)),
+        skin = skinArt(R.drawable.skin_night_bishkek, 0xFF2CD9C5, SkinFx.BOKEH),
+    ),
+    MEME_NOODLE_THIS_IS_FINE(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_this_is_fine, listOf(Color(0xFF182C4C), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_this_is_fine), skin = meme(R.drawable.skin_meme_noodle_this_is_fine),
+    ),
+    MEME_NOODLE_DOSHIK(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_doshik, listOf(Color(0xFF0A1022), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_doshik), skin = meme(R.drawable.skin_meme_noodle_doshik),
+    ),
+    MEME_NOODLE_AKCHA_BAR(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_akcha_bar, listOf(Color(0xFF0F142C), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_akcha_bar), skin = meme(R.drawable.skin_meme_noodle_akcha_bar),
+    ),
+    MEME_NOODLE_WHERE_SOM(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_where_som, listOf(Color(0xFF0D1027), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_where_som), skin = meme(R.drawable.skin_meme_noodle_where_som),
+    ),
+    MEME_NOODLE_KONOK(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_konok, listOf(Color(0xFF0B0F22), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_konok), skin = meme(R.drawable.skin_meme_noodle_konok),
+    ),
+    MEME_NOODLE_MARSHRUTKA(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_marshrutka, listOf(Color(0xFF0D1025), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_marshrutka), skin = meme(R.drawable.skin_meme_noodle_marshrutka),
+    ),
+    MEME_NOODLE_ZEN(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_zen, listOf(Color(0xFF0C122C), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_zen), skin = meme(R.drawable.skin_meme_noodle_zen),
+    ),
+    MEME_NOODLE_SPEEDRUN(
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_speedrun, listOf(Color(0xFF0C112D), Color(0xFF191C42)),
+        mood = fixed(R.string.quip_noodle_speedrun), skin = meme(R.drawable.skin_meme_noodle_speedrun),
     ),
 
     PAYDAY_COUNTDOWN(
@@ -214,7 +287,7 @@ enum class CardStyle(
     fun ink(isDark: Boolean): Color = if (isDark) baseInk else themed?.lightInk ?: baseInk
 
     /** Второстепенные надписи: свой цвет из палитры стиля или приглушённый основной. */
-    fun muted(isDark: Boolean): Color =
+    fun muted(isDark: Boolean): Color = if (skin != null) baseInk.copy(alpha = 0.88f) else
         (if (isDark) themed?.muted else themed?.lightMuted ?: themed?.muted) ?: ink(isDark).copy(alpha = 0.72f)
 
     /** Цвета стрелок подобраны под светлый или тёмный фон. */
@@ -224,8 +297,12 @@ enum class CardStyle(
     /** Тёмные чернила означают, что сама карточка светлая. */
     private fun onLightCard(isDark: Boolean) = ink(isDark).luminance() < 0.5f
 
+    /** Идентификатор из спецификации скинов. */
+    val id: String get() = name.lowercase()
+
     fun background(scope: DrawScope, isDark: Boolean) = with(scope) {
-        drawRect(Brush.linearGradient(colors(isDark)))
+        // Под иллюстрацией фон ровный, чтобы её край не был виден; градиент скина — ниже, под плитками.
+        if (skin != null) drawRect(colors.first()) else drawRect(Brush.linearGradient(colors(isDark)))
         art(isDark)
     }
 
@@ -252,7 +329,33 @@ enum class CardStyle(
     }
 
     companion object {
-        fun byName(name: String?): CardStyle = entries.firstOrNull { it.name == name } ?: VIOLET
+        /** Удалённые мемы прежней версии и то, чем они заменяются у тех, кто их выбрал. */
+        private val replaced = mapOf(
+            "CAT" to "MEME_NOODLE_THIS_IS_FINE",
+            "ROCKET" to "MEME_NOODLE_THIS_IS_FINE",
+            "ZEN" to "MEME_NOODLE_ZEN",
+            "NOODLES" to "MEME_NOODLE_DOSHIK",
+        )
+
+        /** Понимает и имя из настроек, и идентификатор из спецификации (`obsidian_titanium`). */
+        fun byName(name: String?): CardStyle {
+            val wanted = replaced[name?.uppercase()] ?: name
+            return entries.firstOrNull { it.name.equals(wanted, ignoreCase = true) } ?: VIOLET
+        }
+
+        fun forReaction(reaction: BudgetMeme): CardStyle = when (reaction) {
+            BudgetMeme.AKCHA_BAR -> MEME_NOODLE_AKCHA_BAR
+            BudgetMeme.ZEN -> MEME_NOODLE_ZEN
+            BudgetMeme.THIS_IS_FINE -> MEME_NOODLE_THIS_IS_FINE
+            BudgetMeme.DOSHIK -> MEME_NOODLE_DOSHIK
+            BudgetMeme.WHERE_SOM -> MEME_NOODLE_WHERE_SOM
+        }
+    }
+
+    /** Что показывать на самом деле: в авто-режиме при заданном бюджете скин выбирает Noodle. */
+    fun orAuto(auto: Boolean, live: CardLive): CardStyle {
+        if (!auto) return this
+        return BudgetMemeRules.reaction(live.budgetLimit, live.budgetSpent)?.let(::forReaction) ?: this
     }
 }
 

@@ -338,6 +338,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         CardLiveRules.build(
             txs, goalList, top?.status?.percent, top?.let { categoryName(it.categoryId) }.orEmpty(),
             LocalDate.now(), ZoneId.systemDefault(),
+            budgetLimit = items.sumOf { it.status.limitMinor },
+            budgetSpent = items.sumOf { it.status.spentMinor },
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CardLive())
 
@@ -626,12 +628,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _themeMode = MutableStateFlow(settings.themeMode)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
-    private val _cardStyle = MutableStateFlow(CardStyle.byName(settings.cardStyle))
+    private val _cardStyle = MutableStateFlow(savedCardStyle())
     val cardStyle: StateFlow<CardStyle> = _cardStyle.asStateFlow()
 
+    /** Выбор удалённого скина заменяется на действующий и сразу записывается обратно. */
+    private fun savedCardStyle(): CardStyle {
+        val saved = settings.cardStyle
+        val style = CardStyle.byName(saved)
+        if (saved != null && saved != style.name) settings.cardStyle = style.name
+        return style
+    }
+
+    /** Выбранный вручную скин закрепляется: авто-режим выключается. */
     fun setCardStyle(value: CardStyle) {
         settings.cardStyle = value.name
         _cardStyle.value = value
+        setCardAutoNoodle(false)
+    }
+
+    private val _cardAutoNoodle = MutableStateFlow(settings.cardAutoNoodle)
+    val cardAutoNoodle: StateFlow<Boolean> = _cardAutoNoodle.asStateFlow()
+
+    fun setCardAutoNoodle(value: Boolean) {
+        settings.cardAutoNoodle = value
+        _cardAutoNoodle.value = value
     }
 
     /** Экран после вызова пересоздаётся. Уже готовые тексты на прежнем языке убираются. */

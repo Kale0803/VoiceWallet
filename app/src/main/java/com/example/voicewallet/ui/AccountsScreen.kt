@@ -81,6 +81,7 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
     val cardLive by vm.cardLive.collectAsStateWithLifecycle()
     val cardCaptions by vm.cardCaptions.collectAsStateWithLifecycle()
     val hideBalances by vm.hideBalances.collectAsStateWithLifecycle()
+    val autoNoodle by vm.cardAutoNoodle.collectAsStateWithLifecycle()
     val currency = stringResource(R.string.currency_symbol)
 
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -109,8 +110,8 @@ fun AccountsScreen(vm: MainViewModel, padding: PaddingValues, onTransfer: (fromI
             val banksLabel = stringResource(R.string.banks_label)
             // Та же карточка и тот же выбранный стиль, что на главной; отличается только низ.
             BalanceCard(
-                BalanceData(total, summary.income, summary.expense, cardLive),
-                cardStyle,
+                BalanceData(total, summary.income, summary.expense, cardLive, BalanceParts.of(active)),
+                cardStyle.orAuto(autoNoodle, cardLive),
                 showCaption = cardCaptions,
                 hidden = hideBalances,
                 onToggleHidden = vm::toggleHideBalances,

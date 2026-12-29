@@ -1,5 +1,14 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -93,6 +102,11 @@ fun AnimatedMoney(
     suffix: String = "",
     /** Включено «скрывать баланс»: вместо суммы — точки, без анимации счётчика. */
     hidden: Boolean = false,
+    /**
+     * Задан — размер подбирается под ширину заранее: от размера [style] вниз по 1 sp до этого,
+     * а если и он не помещается, то ещё ниже. Сумма не переносится и не обрезается.
+     */
+    minSize: TextUnit = TextUnit.Unspecified,
 ) {
     var from by remember { mutableLongStateOf(minor) }
     var to by remember { mutableLongStateOf(minor) }
@@ -105,11 +119,15 @@ fun AnimatedMoney(
             progress.animateTo(1f, tween(600))
         }
     }
+    val shown = if (progress.value >= 1f) to else from + ((to - from) * progress.value.toDouble()).toLong()
+    if (minSize != TextUnit.Unspecified) {
+        FittedText(prefix + if (hidden) Money.MASK else Money.format(shown), suffix, style, color, minSize, modifier)
+        return
+    }
     if (hidden) {
         Text("$prefix${Money.MASK}$suffix", style = style, color = color, modifier = modifier, maxLines = 1, softWrap = false)
         return
     }
-    val shown = if (progress.value >= 1f) to else from + ((to - from) * progress.value.toDouble()).toLong()
     val text = "$prefix${Money.format(shown)}$suffix"
     // Очень большие суммы и крупный системный шрифт: уменьшаем, пока сумма не поместится в строку.
     var scale by remember(text.length, style) { mutableFloatStateOf(if (text.length > 13) 0.78f else 1f) }
@@ -122,4 +140,28 @@ fun AnimatedMoney(
         softWrap = false,
         onTextLayout = { if (it.didOverflowWidth && scale > 0.5f) scale *= 0.9f },
     )
+}
+
+/** Сумма одной строкой: размер подбирается под доступную ширину, название валюты мельче цифр. */
+@Composable
+private fun FittedText(number: String, suffix: String, style: TextStyle, color: Color, minSize: TextUnit, modifier: Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val max = constraints.maxWidth
+        val text = buildAnnotatedString {
+            append(number)
+            withStyle(SpanStyle(fontSize = 0.6.em)) { append(suffix) }
+        }
+        fun styleFor(size: Float) =
+            style.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontFeatureSettings = "tnum")
+        fun fits(size: Float) =
+            measurer.measure(text, styleFor(size), softWrap = false, maxLines = 1).size.width <= max
+        val size = remember(text, max, style, LocalDensity.current) {
+            var candidate = style.fontSize.value
+            while (candidate > minSize.value && !fits(candidate)) candidate -= 1f
+            while (candidate > 8f && !fits(candidate)) candidate -= 1f
+            candidate
+        }
+        Text(text, style = styleFor(size), color = color, maxLines = 1, softWrap = false)
+    }
 }
