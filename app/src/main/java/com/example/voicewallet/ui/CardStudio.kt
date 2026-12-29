@@ -1,5 +1,6 @@
 package com.example.voicewallet.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,13 +64,18 @@ fun CardStudio(
     captions: Boolean,
     onCaptionsChange: (Boolean) -> Unit,
     hidden: Boolean = false,
+    autoNoodle: Boolean = false,
+    onAutoNoodleChange: (Boolean) -> Unit = {},
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        CardStudioContent(data, selected, onSelect = { onSelect(it); onDismiss() }, captions, onCaptionsChange, hidden, Modifier.fillMaxHeight(0.95f))
+        CardStudioContent(
+            data, selected, onSelect = { onSelect(it); onDismiss() }, captions, onCaptionsChange, hidden,
+            Modifier.fillMaxHeight(0.95f), autoNoodle, onAutoNoodleChange,
+        )
     }
 }
 
@@ -78,6 +88,8 @@ internal fun CardStudioContent(
     onCaptionsChange: (Boolean) -> Unit,
     hidden: Boolean,
     modifier: Modifier = Modifier,
+    autoNoodle: Boolean = false,
+    onAutoNoodleChange: (Boolean) -> Unit = {},
 ) {
     var group by rememberSaveable { mutableStateOf(selected.group) }
     var tried by rememberSaveable { mutableStateOf(selected) }
@@ -86,10 +98,12 @@ internal fun CardStudioContent(
 
     val preview: @Composable () -> Unit = {
         Column {
-            BalanceCard(data, tried, hidden = hidden, showCaption = captions, interactive = true)
+            // В авто-режиме показываем выбор Noodle, пока не примеряют другой стиль.
+            val shown = tried.orAuto(autoNoodle && tried == selected, data.live)
+            BalanceCard(data, shown, hidden = hidden, showCaption = captions, interactive = true)
             Spacer(Modifier.height(10.dp))
             PrimaryButton(
-                stringResource(if (tried == selected) R.string.card_selected else R.string.card_apply),
+                stringResource(if (tried == selected && !autoNoodle) R.string.card_selected else R.string.card_apply),
                 onClick = { onSelect(tried) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -125,6 +139,27 @@ internal fun CardStudioContent(
                 Row(
                     Modifier
                         .fillMaxWidth()
+                        .toggleable(autoNoodle, role = Role.Switch, onValueChange = onAutoNoodleChange)
+                        .padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.card_auto_noodle), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(
+                                if (data.live.budgetLimit > 0) R.string.card_auto_noodle_hint else R.string.card_auto_noodle_no_budget,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = autoNoodle, onCheckedChange = null)
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
                         .toggleable(captions, role = Role.Switch, onValueChange = onCaptionsChange)
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -153,6 +188,20 @@ private fun StyleThumbnail(style: CardStyle, chosen: Boolean, onClick: () -> Uni
                     TileShape,
                 ),
         ) {
+            style.skin?.let { skin ->
+                Image(
+                    painterResource(skin.art),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.CenterEnd,
+                    modifier = Modifier.matchParentSize(),
+                )
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)),
+                    ),
+                )
+            }
             (style.emblem ?: style.sticker(BalanceData(1, 1, 0)))?.let {
                 Text(it, fontSize = 28.sp, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clearAndSetSemantics { })
             }

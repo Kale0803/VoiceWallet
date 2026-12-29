@@ -385,13 +385,13 @@ class ScreenshotCardsTest {
             rule.activity.setContent {
                 VoiceWalletTheme {
                     Column(Modifier.fillMaxSize().background(Color(0xFF0C0D11)).padding(12.dp), Arrangement.spacedBy(8.dp)) {
-                        CardStyle.entries.chunked(8)[page.toInt()].forEach { BalanceCard(data, it, onChangeStyle = {}) }
+                        CardStyle.entries.chunked(6)[page.toInt()].forEach { BalanceCard(data, it, onChangeStyle = {}) }
                     }
                 }
             }
         }
         File("build/screenshots").mkdirs()
-        repeat(CardStyle.entries.chunked(8).size) { i ->
+        repeat(CardStyle.entries.chunked(6).size) { i ->
             page = i.toFloat()
             rule.waitForIdle()
             shadowOf(Looper.getMainLooper()).idle()
@@ -421,6 +421,16 @@ class ScreenshotCardsTest {
         snapshot("cards-live")
         show { CardStudioContent(data, CardStyle.LIVE_VAULT, {}, captions = true, onCaptionsChange = {}, hidden = false) }
         snapshot("cards-studio")
+    }
+
+    /** Все 19 дизайнерских скинов: обычный и узкий экран, длинная сумма. */
+    @Test @Config(qualifiers = "ru-w360dp-h1900dp-xhdpi")
+    fun designerSkins() {
+        val data = BalanceData(123_456_789_50, 50_000_00, 9_680_00, parts = BalanceParts(20_000_00, 146_520_00, 0))
+        CardStyle.entries.filter { it.skin != null }.chunked(6).forEachIndexed { i, page ->
+            show { page.forEach { BalanceCard(data, it, onChangeStyle = {}, onToggleHidden = {}) } }
+            snapshot("skins-$i")
+        }
     }
 
     private fun show(content: @Composable () -> Unit) {

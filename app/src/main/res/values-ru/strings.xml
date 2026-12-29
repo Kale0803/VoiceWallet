@@ -329,25 +329,9 @@
     <string name="card_waves">Волны</string>
     <string name="card_shapes">Фигуры</string>
     <string name="card_orbits">Орбиты</string>
-    <string name="card_cat">Кот-бухгалтер</string>
-    <string name="card_rocket">Ракета</string>
-    <string name="card_zen">Каменное спокойствие</string>
-    <string name="card_noodles">Режим лапши</string>
     <string name="card_sunset">Закат</string>
     <string name="card_mountains">Горы</string>
     <string name="card_night">Ночь</string>
-    <string name="mood_cat_good">Кот одобряет. Можно купить ему корм.</string>
-    <string name="mood_cat_bad">Кот видел расходы. Кот молчит.</string>
-    <string name="mood_cat_empty">Кот ждёт первую запись.</string>
-    <string name="mood_rocket_good">Полёт нормальный.</string>
-    <string name="mood_rocket_bad">Хьюстон, у нас траты.</string>
-    <string name="mood_rocket_empty">Заправляемся перед стартом.</string>
-    <string name="mood_zen_good">Спокоен. Просто спокоен.</string>
-    <string name="mood_zen_bad">И это пройдёт. К зарплате.</string>
-    <string name="mood_zen_empty">Нет денег — нет забот.</string>
-    <string name="mood_noodles_good">Сегодня без лапши!</string>
-    <string name="mood_noodles_bad">Режим лапши включён.</string>
-    <string name="mood_noodles_empty">Чайник уже наготове.</string>
     <string-array name="hint_expense">
         <item>кофе 250</item>
         <item>обед 350</item>
@@ -740,4 +724,49 @@
     <string name="live_radar_none">За 7 дней трат нет</string>
     <string name="live_radar_count">Трат за 7 дней: %1$d</string>
     <string name="live_radar_max">Самая крупная: %1$s</string>
+
+    <!-- Дизайнерские скины карточки баланса -->
+    <string name="card_group_premium">Премиум и Минимал</string>
+    <string name="card_group_local">Кыргызстан и Природа</string>
+    <string name="card_group_glass">Стекло и Эстетика</string>
+    <string name="card_group_retro">Ретро и Неон</string>
+    <string name="card_skin_obsidian_titanium">Обсидиан Титан</string>
+    <string name="card_skin_swiss_monolith">Швейцарский монолит</string>
+    <string name="card_skin_liquid_chrome">Жидкий хром</string>
+    <string name="card_skin_issyk_kul_dusk">Закат на Иссык-Куле</string>
+    <string name="card_skin_ala_archa_mist">Утро в Ала-Арче</string>
+    <string name="card_skin_shyrdak_gold">Шырдак Gold</string>
+    <string name="card_skin_aurora_glass">Северное стекло</string>
+    <string name="card_skin_espresso_noir">Эспрессо Нуар</string>
+    <string name="card_skin_matcha_frost">Матча Фрост</string>
+    <string name="card_skin_terminal_amber">Терминал 1984</string>
+    <string name="card_skin_night_bishkek">Ночной Бишкек</string>
+    <string name="card_skin_meme_noodle_this_is_fine">Всё нормально</string>
+    <string name="card_skin_meme_noodle_doshik">На лапшу хватит</string>
+    <string name="card_skin_meme_noodle_akcha_bar">Акча бар — босс</string>
+    <string name="card_skin_meme_noodle_where_som">Где мои сомы?</string>
+    <string name="card_skin_meme_noodle_konok">Просто на чай зашли</string>
+    <string name="card_skin_meme_noodle_marshrutka">Мелочь на проезд</string>
+    <string name="card_skin_meme_noodle_zen">Кыргызский дзен</string>
+    <string name="card_skin_meme_noodle_speedrun">Зарплата: спидран</string>
+    <string name="quip_noodle_this_is_fine">Чай попьём, потом посчитаем</string>
+    <string name="quip_noodle_doshik">До аванса доживём</string>
+    <string name="quip_noodle_akcha_bar">Акча бар — проблема жок</string>
+    <string name="quip_noodle_where_som">Только что же было...</string>
+    <string name="quip_noodle_konok">Просто на чай зашли</string>
+    <string name="quip_noodle_marshrutka">За проезд ровно</string>
+    <string name="quip_noodle_zen">Спокойствие дороже цифр</string>
+    <string name="quip_noodle_speedrun">0.4 сек — и всё</string>
+    <string name="card_hide_balance">Скрыть баланс</string>
+    <string name="card_show_balance">Показать баланс</string>
+    <string name="card_balance_hidden">Баланс скрыт</string>
+    <string name="card_balance_visible">Баланс виден</string>
+    <string name="card_flip_details">Показать детали баланса</string>
+    <string name="card_flip_back">Вернуться к общему балансу</string>
+    <string name="card_noodle_change_quip">Поменять шутку Noodle</string>
+    <string name="card_breakdown_title">Где лежат деньги</string>
+    <string name="card_breakdown_other">Другое</string>
+    <string name="card_auto_noodle">Noodle по балансу</string>
+    <string name="card_auto_noodle_hint">Мем меняется по остатку бюджета</string>
+    <string name="card_auto_noodle_no_budget">Сначала задайте бюджет: без него остаётся выбранная карточка</string>
 </resources>

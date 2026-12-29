@@ -24,6 +24,11 @@ class AppSettings(context: Context) {
         get() = prefs.getString(KEY_CARD_STYLE, null)
         set(value) = prefs.edit().putString(KEY_CARD_STYLE, value).apply()
 
+    /** Авто-режим «Noodle по балансу»: мем выбирается по остатку бюджета. */
+    var cardAutoNoodle: Boolean
+        get() = prefs.getBoolean(KEY_CARD_AUTO_NOODLE, false)
+        set(value) = prefs.edit().putBoolean(KEY_CARD_AUTO_NOODLE, value).apply()
+
     /** Озвучивать ответы помощника на голосовые команды. */
     var voiceReplies: Boolean
         get() = prefs.getBoolean(KEY_VOICE_REPLIES, true)
@@ -52,6 +57,7 @@ class AppSettings(context: Context) {
     private companion object {
         const val KEY_CARD_CAPTIONS = "card_captions"
         const val KEY_CARD_STYLE = "card_style"
+        const val KEY_CARD_AUTO_NOODLE = "card_auto_noodle"
         const val KEY_AI = "ai_assistant"
         const val KEY_LANGUAGE = "app_language"
         const val KEY_THEME = "theme_mode"

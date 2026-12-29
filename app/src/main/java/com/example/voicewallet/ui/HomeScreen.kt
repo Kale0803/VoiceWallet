@@ -104,13 +104,15 @@ fun HomeScreen(
     var pickingStyle by rememberSaveable { mutableStateOf(false) }
     val cardLive by vm.cardLive.collectAsStateWithLifecycle()
     val cardCaptions by vm.cardCaptions.collectAsStateWithLifecycle()
-    val balance = BalanceData(total, summary.income, summary.expense, cardLive)
+    val autoNoodle by vm.cardAutoNoodle.collectAsStateWithLifecycle()
+    val balance = BalanceData(total, summary.income, summary.expense, cardLive, BalanceParts.of(active))
     // Выбираются здесь, а не внутри списка: иначе менялись бы при каждой прокрутке.
     val hints = homeHints()
     if (pickingStyle) {
         CardStudio(
             balance, cardStyle, onSelect = vm::setCardStyle, onDismiss = { pickingStyle = false },
             captions = cardCaptions, onCaptionsChange = vm::setCardCaptions, hidden = hideBalances,
+            autoNoodle = autoNoodle, onAutoNoodleChange = vm::setCardAutoNoodle,
         )
     }
 
@@ -146,7 +148,7 @@ fun HomeScreen(
             Box(side) {
                 BalanceCard(
                     balance,
-                    cardStyle,
+                    cardStyle.orAuto(autoNoodle, cardLive),
                     onChangeStyle = { pickingStyle = true },
                     showCaption = cardCaptions,
                     hidden = hideBalances,

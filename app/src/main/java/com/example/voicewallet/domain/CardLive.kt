@@ -24,6 +24,9 @@ data class CardLive(
     val budgetName: String = "",
     val goalsSaved: Long = 0,
     val goalsTarget: Long = 0,
+    /** Все лимиты бюджета этого месяца и потраченное по ним: для авто-режима Noodle. */
+    val budgetLimit: Long = 0,
+    val budgetSpent: Long = 0,
 ) {
     val goalsPercent: Int get() = if (goalsTarget <= 0) 0 else (goalsSaved * 100 / goalsTarget).toInt()
 }
@@ -64,6 +67,8 @@ object CardLiveRules {
         budgetName: String,
         today: LocalDate,
         zone: ZoneId,
+        budgetLimit: Long = 0,
+        budgetSpent: Long = 0,
     ): CardLive {
         fun day(tx: TransactionEntity) = Instant.ofEpochMilli(tx.timestamp).atZone(zone).toLocalDate()
         val last = txs.maxByOrNull { it.id }
@@ -81,6 +86,8 @@ object CardLiveRules {
             // Переполненная цель не должна «закрывать» собой остальные.
             goalsSaved = active.sumOf { it.savedMinor.coerceIn(0, it.goal.targetMinor) },
             goalsTarget = active.sumOf { it.goal.targetMinor },
+            budgetLimit = budgetLimit,
+            budgetSpent = budgetSpent,
         )
     }
 }
