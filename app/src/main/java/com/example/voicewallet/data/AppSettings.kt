@@ -54,7 +54,13 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_CARD_CAPTIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_CARD_CAPTIONS, value).apply()
 
+    /** Плавный наклон карточки баланса за движением телефона. */
+    var cardTilt: Boolean
+        get() = prefs.getBoolean(KEY_CARD_TILT, true)
+        set(value) = prefs.edit().putBoolean(KEY_CARD_TILT, value).apply()
+
     private companion object {
+        const val KEY_CARD_TILT = "card_tilt"
         const val KEY_CARD_CAPTIONS = "card_captions"
         const val KEY_CARD_STYLE = "card_style"
         const val KEY_CARD_AUTO_NOODLE = "card_auto_noodle"

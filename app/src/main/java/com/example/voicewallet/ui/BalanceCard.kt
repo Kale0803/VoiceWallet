@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Flip
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -80,9 +83,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.voicewallet.R
 import com.example.voicewallet.data.AccountBalance
-import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.domain.CardBudget
+import com.example.voicewallet.domain.CardBudgetState
 import com.example.voicewallet.domain.CardLive
 import com.example.voicewallet.domain.Money
+import com.example.voicewallet.domain.NoodleMood
+import com.example.voicewallet.domain.budget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -96,17 +102,8 @@ data class BalanceData(
     val parts: BalanceParts? = null,
 )
 
-/** Разбивка общего баланса по видам счетов. */
-data class BalanceParts(val cash: Long, val banks: Long, val other: Long) {
-    companion object {
-        fun of(active: List<AccountBalance>): BalanceParts {
-            fun sum(type: AccountType) = active.filter { it.account.type == type }.sumOf { it.balanceMinor }
-            val cash = sum(AccountType.CASH)
-            val banks = sum(AccountType.BANK)
-            return BalanceParts(cash, banks, active.sumOf { it.balanceMinor } - cash - banks)
-        }
-    }
-}
+/** Разбивка общего баланса по действующим счетам, в порядке пользователя. */
+data class BalanceParts(val accounts: List<AccountBalance>)
 
 /**
  * Главная карточка «Общий баланс» в выбранном стиле.
@@ -128,6 +125,8 @@ fun BalanceCard(
     showCaption: Boolean = true,
     /** Можно ли нажимать на сцену живой карточки и на Noodle, переворачивать и наклонять. */
     interactive: Boolean = true,
+    /** Наклон за движением телефона; выключается в студии карточек. */
+    tiltEnabled: Boolean = true,
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
@@ -149,7 +148,9 @@ fun BalanceCard(
     val showBack = turn > 90f
 
     val animated = skin != null && interactive && systemAnimationsOn()
-    val tilt = rememberTilt(animated)
+    // Наклон есть у всех стилей; бесконечные эффекты — только у скинов.
+    val tilting = tiltEnabled && interactive && systemAnimationsOn()
+    val tilt = rememberTilt(tilting)
 
     // Tap-Noodle: кот подпрыгивает, а подпись меняется по кругу.
     var taps by rememberSaveable(style) { mutableIntStateOf(0) }
@@ -172,19 +173,29 @@ fun BalanceCard(
         seenTotal = data.total
     }
 
-    val gesture = if (onChangeStyle != null || onClick != null) {
+    // Нажатие на карточку переворачивает её; свой onClick, если задан, главнее.
+    val flipLabel = stringResource(if (flipped) R.string.card_flip_back else R.string.card_flip_details)
+    val gesture = if (onChangeStyle != null || onClick != null || canFlip) {
         Modifier.combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
+            onClickLabel = flipLabel.takeIf { canFlip && onClick == null },
             onLongClick = onChangeStyle,
-            onClick = { onClick?.invoke() },
+            onClick = {
+                if (onClick != null) {
+                    onClick()
+                } else if (canFlip) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    flipped = !flipped
+                }
+            },
         )
     } else Modifier
 
     Box(
         modifier
             .fillMaxWidth()
-            .then(if (animated && !tilt.hasSensor) Modifier.fingerTilt(tilt.offset) else Modifier)
+            .then(if (tilting && !tilt.hasSensor) Modifier.fingerTilt(tilt.offset) else Modifier)
             .graphicsLayer {
                 cameraDistance = 14f * density
                 // Во второй половине поворота разворачиваем обратно, чтобы оборот не был зеркальным.
@@ -301,6 +312,11 @@ fun BalanceCard(
                             Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.92f))
                         }
                     }
+                    // Щит и так целиком про бюджет: второй индикатор на нём не нужен.
+                    data.live.budget()?.takeIf { style.live != LiveKind.SHIELD }?.let { budget ->
+                        Spacer(Modifier.height(8.dp))
+                        BudgetChip(budget, ink)
+                    }
                     style.live?.let { kind ->
                         Spacer(Modifier.height(10.dp))
                         LiveStage(kind, data, hidden, ink, interactive)
@@ -356,7 +372,7 @@ fun BalanceCard(
         }
         val parts = data.parts
         if (showBack && parts != null) {
-            CardBack(parts, hidden, ink, muted, pad, Modifier.matchParentSize()) { flipped = false }
+            CardBack(parts, data, hidden, ink, muted, pad, Modifier.matchParentSize()) { flipped = false }
         }
     }
 }
@@ -383,10 +399,41 @@ private fun CardButton(
     }
 }
 
-/** Оборот карточки: наличные, банки и прочие счета. */
+/** Маленький индикатор бюджета: точка состояния, шкала и подпись. */
+@Composable
+private fun BudgetChip(budget: CardBudget, ink: Color) {
+    // Тёмные чернила — значит, карточка светлая и цвета нужны плотнее.
+    val light = ink.luminance() < 0.5f
+    val color = when (budget.state) {
+        CardBudgetState.OK -> if (light) Color(0xFF0B7A53) else Color(0xFF86F0C8)
+        CardBudgetState.CLOSE -> if (light) Color(0xFF8A5A00) else Color(0xFFFFC96B)
+        CardBudgetState.CATEGORY_OVER, CardBudgetState.OVER -> if (light) Color(0xFFC0303D) else Color(0xFFFF9CA4)
+    }
+    val text = when (budget.state) {
+        CardBudgetState.OK, CardBudgetState.CLOSE -> stringResource(R.string.card_budget_percent, budget.percent)
+        CardBudgetState.CATEGORY_OVER -> stringResource(R.string.card_budget_category_over)
+        CardBudgetState.OVER -> stringResource(R.string.card_budget_over)
+    }
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(ink.copy(alpha = 0.11f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(32.dp).height(4.dp).clip(CircleShape).background(ink.copy(alpha = 0.22f))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth((budget.percent / 100f).coerceIn(0.06f, 1f)).background(color))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Оборот карточки: сколько лежит на каждом счёте и общий баланс. */
 @Composable
 private fun CardBack(
     parts: BalanceParts,
+    data: BalanceData,
     hidden: Boolean,
     ink: Color,
     muted: Color,
@@ -395,12 +442,13 @@ private fun CardBack(
     onBack: () -> Unit,
 ) {
     val currency = stringResource(R.string.currency_symbol)
+    val back by rememberUpdatedState(onBack)
     Column(
         modifier
-            // Нажатия не должны доставать до кнопок лицевой стороны.
-            .pointerInput(Unit) { detectTapGestures { } }
+            // Нажатие по обороту возвращает лицевую сторону и не достаёт до её кнопок.
+            .pointerInput(Unit) { detectTapGestures { back() } }
             .verticalScroll(rememberScrollState())
-            .padding(pad),
+            .padding(horizontal = pad, vertical = minOf(pad, 16.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -409,23 +457,65 @@ private fun CardBack(
                 color = muted,
                 modifier = Modifier.weight(1f),
             )
+            if (LocalNoodleEnabled.current) BreakdownNoodle(data.live)
             Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
                 CardButton(Icons.Rounded.Flip, stringResource(R.string.card_flip_back), muted, onArt = false, onClick = onBack)
             }
         }
-        Spacer(Modifier.height(14.dp))
-        val rows = buildList {
-            add(R.string.cash_label to parts.cash)
-            add(R.string.banks_label to parts.banks)
-            if (parts.other != 0L) add(R.string.card_breakdown_other to parts.other)
-        }
-        rows.forEach { (label, amount) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, color = ink, modifier = Modifier.weight(1f))
-                Text("${Money.masked(amount, hidden)} $currency", style = MaterialTheme.typography.titleMedium, color = ink)
+        Spacer(Modifier.height(8.dp))
+        parts.accounts.forEach { item ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    item.account.displayName(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Text("${Money.masked(item.balanceMinor, hidden)} $currency", style = MaterialTheme.typography.titleSmall, color = ink)
             }
         }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = ink.copy(alpha = 0.22f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.total_balance),
+                style = MaterialTheme.typography.titleSmall,
+                color = ink,
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+            )
+            Text("${Money.masked(data.total, hidden)} $currency", style = MaterialTheme.typography.titleMedium, color = ink)
+        }
     }
+}
+
+/** Noodle на обороте: выражение зависит от бюджета; появляется с подскоком и отвечает на нажатие. */
+@Composable
+private fun BreakdownNoodle(live: CardLive) {
+    val mood = when (live.budget()?.state) {
+        CardBudgetState.OVER, CardBudgetState.CATEGORY_OVER -> NoodleMood.SURPRISE
+        CardBudgetState.CLOSE -> NoodleMood.THINKING
+        CardBudgetState.OK -> NoodleMood.JOY
+        null -> NoodleMood.CALM
+    }
+    var taps by remember { mutableIntStateOf(0) }
+    val scale = remember { Animatable(0.7f) }
+    LaunchedEffect(taps) {
+        scale.snapTo(0.8f)
+        scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy))
+    }
+    val label = stringResource(R.string.card_noodle_react)
+    NoodleImage(
+        mood,
+        size = 40.dp,
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .clickable(onClickLabel = label) { taps++ }
+            .semantics { contentDescription = label },
+    )
 }
 
 /**

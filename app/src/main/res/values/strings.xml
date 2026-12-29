@@ -766,7 +766,6 @@
     <string name="card_flip_back">Back to total balance</string>
     <string name="card_noodle_change_quip">Change Noodle\'s joke</string>
     <string name="card_breakdown_title">Where the money is</string>
-    <string name="card_breakdown_other">Other</string>
     <string name="card_auto_noodle">Noodle follows the budget</string>
     <string name="card_auto_noodle_hint">The meme depends on how much of your budget is left</string>
     <string name="card_auto_noodle_no_budget">Set a budget first: without one your chosen card stays</string>
@@ -774,4 +773,15 @@
     <string name="budget_of_limit">of %1$s</string>
     <string name="budget_remove_confirm">Tap again to remove the limit</string>
     <string name="goal_left">%1$s to go</string>
+    <string name="card_budget_percent">Budget: %1$d%%</string>
+    <string name="card_budget_over">Budget exceeded</string>
+    <string name="card_budget_category_over">A limit is exceeded</string>
+    <string name="card_noodle_react">Noodle reacts</string>
+    <string name="card_previous">Previous card</string>
+    <string name="card_next">Next card</string>
+    <string name="card_position">%1$s · %2$d/%3$d</string>
+    <string name="card_tilt">Card tilt</string>
+    <string name="card_tilt_hint">The card gently follows how you move the phone</string>
+    <string name="card_tilt_no_sensor">No motion sensor: the card follows your finger</string>
+    <string name="card_tilt_animations_off">Not working: animations are turned off in phone settings</string>
 </resources>

@@ -285,7 +285,7 @@ try:
     tap("Settings")
     shot("08_settings")
 
-    check("версия в настройках берётся из сборки", find("1.16.0 (20)") is not None or scroll_to("1.16.0 (20)"))
+    check("версия в настройках берётся из сборки", find("1.17.0 (21)") is not None or scroll_to("1.17.0 (21)"))
     shot("08b_version")
 
     # 5б. Секретная комната: семь быстрых нажатий на версию. Нажатия идут внахлёст,
@@ -296,7 +296,7 @@ try:
         time.sleep(1)
     opened = False
     for _ in range(3):
-        row = find("1.16.0 (20)")
+        row = find("1.17.0 (21)")
         if row is None:
             break
         x, y = center(row)
@@ -314,7 +314,7 @@ try:
         check("дата открытия комнаты записана на диск", "opened_at" in saved)
         sh("input keyevent 4")
         time.sleep(2)
-        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.16.0 (20)", 3) is not None)
+        check("«Назад» возвращает из комнаты в настройки", find("Secret room", 2) is None and find("1.17.0 (21)", 3) is not None)
     sh("input swipe 540 700 540 2000 200")
     time.sleep(1)
 
@@ -485,6 +485,30 @@ try:
     launch()
     check("русский язык сохранился после перезапуска", find("Расход") is not None)
     shot("11_home_ru_dark")
+
+    # 9б. Карточка баланса: выбор из карусели и переворот переживают перезапуск, чужой ID не роняет приложение.
+    settings_file = f"/data/data/{PKG}/shared_prefs/voicewallet_settings.xml"
+
+    def saved_card():
+        m = re.search(r'name="card_style">([^<]*)<', sh(f"cat {settings_file}", check=False))
+        return m.group(1) if m else None
+
+    tap("Стиль карточки")
+    tap("Следующая карточка")
+    shot("12_card_carousel")
+    tap("Выбрать эту карточку")
+    time.sleep(2)
+    stop()
+    launch()
+    check("выбранная карточка сохранилась после перезапуска", saved_card() == "OCEAN", str(saved_card()))
+    tap("Общий баланс")
+    shot("13_card_back")
+    check("нажатие переворачивает карточку с разбивкой по счетам", find("Где лежат деньги", 5) is not None)
+    stop()
+    sh(f"sed -i 's/>OCEAN</>NO_SUCH_SKIN</' {settings_file}")
+    launch()
+    check("неизвестный ID карточки заменяется стандартной",
+          find("Общий баланс", 10) is not None and saved_card() == "VIOLET", str(saved_card()))
 
     mem = sh(f"dumpsys meminfo {PKG}")
     m = re.search(r"TOTAL PSS:\s+(\d+)", mem) or re.search(r"TOTAL\s+(\d+)", mem)

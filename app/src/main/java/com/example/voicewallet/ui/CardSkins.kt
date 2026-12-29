@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.provider.Settings
+import android.view.Surface
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -36,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -85,6 +87,21 @@ internal fun systemAnimationsOn(): Boolean {
 internal class Tilt(val offset: MutableState<Offset>, val hasSensor: Boolean)
 
 /**
+ * Оси датчика привязаны к корпусу телефона; при повороте экрана переводим их в оси экрана.
+ * [rotation] — значение Display.rotation.
+ */
+internal fun screenAxes(x: Float, y: Float, rotation: Int): Offset = when (rotation) {
+    Surface.ROTATION_90 -> Offset(-y, x)
+    Surface.ROTATION_180 -> Offset(-x, -y)
+    Surface.ROTATION_270 -> Offset(y, -x)
+    else -> Offset(x, y)
+}
+
+/** Есть ли датчик наклона: гироскоп не нужен, хватает акселерометра. */
+internal fun SensorManager.tiltSensor(): Sensor? =
+    getDefaultSensor(Sensor.TYPE_GRAVITY) ?: getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
+/**
  * Наклон по датчику гравитации; слушаем его только пока экран активен. Нейтраль — то положение,
  * в котором телефон держат: она медленно подстраивается, и карточка сама выравнивается.
  */
@@ -92,16 +109,21 @@ internal class Tilt(val offset: MutableState<Offset>, val hasSensor: Boolean)
 internal fun rememberTilt(enabled: Boolean): Tilt {
     val context = LocalContext.current
     val manager = remember { context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager }
-    val sensor = remember {
-        manager?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: manager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    }
+    val sensor = remember { manager?.tiltSensor() }
+    val view = LocalView.current
     val offset = remember { mutableStateOf(Offset.Zero) }
     LifecycleResumeEffect(enabled, sensor) {
         val listener = object : SensorEventListener {
             private var base: Offset? = null
+            private var rotation = -1
 
             override fun onSensorChanged(event: SensorEvent) {
-                val now = Offset(event.values[0], event.values[1])
+                val turned = view.display?.rotation ?: Surface.ROTATION_0
+                if (turned != rotation) {
+                    rotation = turned
+                    base = null
+                }
+                val now = screenAxes(event.values[0], event.values[1], turned)
                 val neutral = base?.let { it + (now - it) * 0.02f } ?: now
                 base = neutral
                 val target = Offset(
