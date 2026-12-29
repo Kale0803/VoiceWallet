@@ -765,7 +765,6 @@
     <string name="card_flip_back">Вернуться к общему балансу</string>
     <string name="card_noodle_change_quip">Поменять шутку Noodle</string>
     <string name="card_breakdown_title">Где лежат деньги</string>
-    <string name="card_breakdown_other">Другое</string>
     <string name="card_auto_noodle">Noodle по балансу</string>
     <string name="card_auto_noodle_hint">Мем меняется по остатку бюджета</string>
     <string name="card_auto_noodle_no_budget">Сначала задайте бюджет: без него остаётся выбранная карточка</string>
@@ -773,4 +772,15 @@
     <string name="budget_of_limit">из %1$s</string>
     <string name="budget_remove_confirm">Нажмите ещё раз, чтобы убрать лимит</string>
     <string name="goal_left">Осталось накопить: %1$s</string>
+    <string name="card_budget_percent">Бюджет: %1$d%%</string>
+    <string name="card_budget_over">Бюджет превышен</string>
+    <string name="card_budget_category_over">Есть превышение</string>
+    <string name="card_noodle_react">Реакция Noodle</string>
+    <string name="card_previous">Предыдущая карточка</string>
+    <string name="card_next">Следующая карточка</string>
+    <string name="card_position">%1$s · %2$d/%3$d</string>
+    <string name="card_tilt">Наклон карточки</string>
+    <string name="card_tilt_hint">Карточка плавно следует за движением телефона</string>
+    <string name="card_tilt_no_sensor">Датчика наклона нет: карточка следует за пальцем</string>
+    <string name="card_tilt_animations_off">Не работает: анимации отключены в настройках телефона</string>
 </resources>

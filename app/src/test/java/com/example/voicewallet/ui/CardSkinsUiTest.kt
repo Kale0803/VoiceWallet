@@ -9,15 +9,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountEntity
+import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.domain.CardLive
 import com.example.voicewallet.domain.Money
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +44,20 @@ import org.robolectric.annotation.GraphicsMode
 class CardSkinsUiTest {
     @get:Rule val rule = createComposeRule()
 
-    private val data = BalanceData(1_000_00, 500_00, 100_00, parts = BalanceParts(cash = 300_00, banks = 700_00, other = 0))
+    private val data = BalanceData(
+        1_000_00, 500_00, 100_00,
+        parts = BalanceParts(
+            listOf(
+                account(1, "cash", AccountType.CASH, 300_00),
+                account(2, "simbank", AccountType.BANK, 400_00),
+                account(3, "optima", AccountType.BANK, 250_00),
+                account(4, "mbank", AccountType.BANK, 50_00),
+            ),
+        ),
+    )
+
+    private fun account(id: Long, key: String, type: AccountType, balance: Long) =
+        AccountBalance(AccountEntity(id = id, systemKey = key, type = type, createdAt = 0), balance)
 
     private fun SemanticsNodeInteraction.layout(): TextLayoutResult {
         val result = mutableListOf<TextLayoutResult>()
@@ -55,7 +77,7 @@ class CardSkinsUiTest {
                 total = amount
                 rule.mainClock.advanceTimeBy(1_000)
                 rule.waitForIdle()
-                val layout = rule.onNodeWithText("${Money.format(amount)} сом").layout()
+                val layout = rule.onNodeWithText("${Money.format(amount)} сом", useUnmergedTree = true).layout()
                 assertEquals("${skin.id} $amount", 1, layout.lineCount)
                 assertFalse("${skin.id} $amount", layout.didOverflowWidth)
             }
@@ -70,9 +92,9 @@ class CardSkinsUiTest {
             }
         }
         val amount = "${Money.format(data.total)} сом"
-        rule.onNodeWithText(amount).performTouchInput { swipeRight() }
+        rule.onNodeWithText(amount, useUnmergedTree = true).performTouchInput { swipeRight() }
         rule.runOnIdle { assertEquals(false, hidden) }
-        rule.onNodeWithText(amount).performTouchInput { swipeLeft() }
+        rule.onNodeWithText(amount, useUnmergedTree = true).performTouchInput { swipeLeft() }
         rule.runOnIdle { assertEquals(true, hidden) }
         rule.onNodeWithText("${Money.MASK} сом").assertExists()
         rule.onNodeWithContentDescription("Показать баланс").performClick()
@@ -84,10 +106,66 @@ class CardSkinsUiTest {
         rule.setContent { VoiceWalletTheme { BalanceCard(data, CardStyle.ISSYK_KUL_DUSK) } }
         rule.onNodeWithContentDescription("Показать детали баланса").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("${Money.format(data.parts!!.cash)} сом").assertExists()
+        for (row in listOf("Наличные", "Simbank", "Optima Bank", "MBank", "Общий баланс")) rule.onNodeWithText(row).assertExists()
+        rule.onNodeWithText("${Money.format(250_00)} сом").assertExists()
         rule.onNodeWithContentDescription("Вернуться к общему балансу").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("${Money.format(data.total)} сом").assertExists()
+    }
+
+    @Test fun tapOnTheCardFlipsItAndTapOnTheBackReturns() {
+        rule.setContent { VoiceWalletTheme { BalanceCard(data, CardStyle.VIOLET, hidden = true) } }
+        rule.onNodeWithText("Общий баланс").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Где лежат деньги").assertExists()
+        // При скрытом балансе суммы на обороте тоже закрыты.
+        rule.onNodeWithText("${Money.format(250_00)} сом").assertDoesNotExist()
+        rule.onNodeWithText("Где лежат деньги").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Где лежат деньги").assertDoesNotExist()
+    }
+
+    @Test fun sideSwipeIsNotATap() {
+        rule.setContent { VoiceWalletTheme { BalanceCard(data, CardStyle.VIOLET) } }
+        rule.onNodeWithText("Общий баланс").performTouchInput {
+            down(centerLeft)
+            moveBy(androidx.compose.ui.geometry.Offset(width * 0.6f, 0f))
+            up()
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Где лежат деньги").assertDoesNotExist()
+    }
+
+    @Test fun budgetIndicatorFollowsTheRealBudgetState() {
+        var live by mutableStateOf(CardLive())
+        rule.setContent { VoiceWalletTheme { BalanceCard(data.copy(live = live), CardStyle.OCEAN) } }
+        rule.onNodeWithText("Бюджет", substring = true).assertDoesNotExist()
+        live = CardLive(budgetLimit = 1_000_00, budgetSpent = 680_00, budgetPercent = 68)
+        rule.onNodeWithText("Бюджет: 68%").assertExists()
+        live = live.copy(budgetPercent = 114)
+        rule.onNodeWithText("Есть превышение").assertExists()
+        live = live.copy(budgetSpent = 1_200_00)
+        rule.onNodeWithText("Бюджет превышен").assertExists()
+    }
+
+    @Test fun studioCarouselSwitchesCardsAndAppliesTheShownOne() {
+        var saved: CardStyle? = null
+        var tilt by mutableStateOf(true)
+        rule.setContent {
+            VoiceWalletTheme {
+                CardStudioContent(
+                    data, CardStyle.VIOLET, { saved = it }, captions = true, onCaptionsChange = {}, hidden = false,
+                    tilt = tilt, onTiltChange = { tilt = it },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Следующая карточка").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Выбрать эту карточку").performScrollTo().performClick()
+        assertEquals(CardStyle.OCEAN, saved)
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Наклон карточки"))
+        rule.onNodeWithText("Наклон карточки").performClick()
+        rule.runOnIdle { assertEquals(false, tilt) }
     }
 
     @Test fun tappingNoodleChangesTheJokeAndDoesNotOpenTheCard() {

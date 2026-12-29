@@ -2,10 +2,14 @@ package com.example.voicewallet.ui
 
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.view.Surface
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AppSettings
+import com.example.voicewallet.domain.CardBudgetState
 import com.example.voicewallet.domain.CardLive
+import com.example.voicewallet.domain.budget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -76,6 +80,30 @@ class CardSkinsTest {
         val restarted = MainViewModel(app)
         assertEquals(CardStyle.LIQUID_CHROME, restarted.cardStyle.value)
         assertEquals(false, restarted.cardAutoNoodle.value)
+    }
+
+    @Test fun tiltCanBeSwitchedOffAndStaysOffAfterRestart() {
+        val first = MainViewModel(app)
+        assertTrue(first.cardTilt.value)
+        first.setCardTilt(false)
+        assertEquals(false, MainViewModel(app).cardTilt.value)
+    }
+
+    @Test fun sensorAxesFollowScreenRotation() {
+        assertEquals(Offset(1f, 2f), screenAxes(1f, 2f, Surface.ROTATION_0))
+        assertEquals(Offset(-2f, 1f), screenAxes(1f, 2f, Surface.ROTATION_90))
+        assertEquals(Offset(-1f, -2f), screenAxes(1f, 2f, Surface.ROTATION_180))
+        assertEquals(Offset(2f, -1f), screenAxes(1f, 2f, Surface.ROTATION_270))
+    }
+
+    @Test fun budgetStateComesFromRealLimits() {
+        assertEquals(null, CardLive().budget())
+        fun state(spent: Long, top: Int) = CardLive(budgetLimit = 100_00, budgetSpent = spent, budgetPercent = top).budget()?.state
+        assertEquals(CardBudgetState.OK, state(50_00, 50))
+        assertEquals(CardBudgetState.CLOSE, state(80_00, 80))
+        assertEquals(CardBudgetState.CLOSE, state(100_00, 100))
+        assertEquals(CardBudgetState.CATEGORY_OVER, state(50_00, 114))
+        assertEquals(CardBudgetState.OVER, state(101_00, 114))
     }
 
     @Test fun autoModeOnlyWithBudget() {

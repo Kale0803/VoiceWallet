@@ -31,6 +31,26 @@ data class CardLive(
     val goalsPercent: Int get() = if (goalsTarget <= 0) 0 else (goalsSaved * 100 / goalsTarget).toInt()
 }
 
+/** Что говорит о бюджете маленький индикатор на карточке. */
+enum class CardBudgetState { OK, CLOSE, CATEGORY_OVER, OVER }
+
+/** [percent] — общий расход по лимитам этого месяца. */
+data class CardBudget(val state: CardBudgetState, val percent: Int)
+
+/** null — лимитов нет, и показывать нечего. */
+fun CardLive.budget(): CardBudget? {
+    if (budgetLimit <= 0) return null
+    val total = BudgetRules.status(budgetSpent, budgetLimit)
+    val state = when {
+        budgetSpent > budgetLimit -> CardBudgetState.OVER
+        // Общий лимит ещё держится, но одна из категорий уже вышла за свой.
+        (budgetPercent ?: 0) > 100 -> CardBudgetState.CATEGORY_OVER
+        total.level != BudgetLevel.OK -> CardBudgetState.CLOSE
+        else -> CardBudgetState.OK
+    }
+    return CardBudget(state, total.percent)
+}
+
 object CardLiveRules {
     /** Насколько одна сумма должна превышать другую, чтобы месяц считался «в плюсе» или «перерасходом». */
     const val PULSE_THRESHOLD_PERCENT = 12

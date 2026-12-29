@@ -321,6 +321,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _cardCaptions = MutableStateFlow(settings.cardCaptions)
     val cardCaptions: StateFlow<Boolean> = _cardCaptions.asStateFlow()
 
+    private val _cardTilt = MutableStateFlow(settings.cardTilt)
+    val cardTilt: StateFlow<Boolean> = _cardTilt.asStateFlow()
+
+    fun setCardTilt(value: Boolean) {
+        settings.cardTilt = value
+        _cardTilt.value = value
+    }
+
     fun setBudget(categoryId: String, limitMinor: Long, onResult: (OpResult<Unit>) -> Unit = {}) {
         launchSafe { onResult(budgetRepo.setLimit(categoryId, limitMinor)) }
     }

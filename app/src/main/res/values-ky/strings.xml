@@ -750,7 +750,6 @@
     <string name="card_flip_back">Жалпы баланска кайтуу</string>
     <string name="card_noodle_change_quip">Noodle тамашасын алмаштыруу</string>
     <string name="card_breakdown_title">Акча кайда турат</string>
-    <string name="card_breakdown_other">Башка</string>
     <string name="card_auto_noodle">Noodle баланс боюнча</string>
     <string name="card_auto_noodle_hint">Мем бюджеттин калдыгына жараша алмашат</string>
     <string name="card_auto_noodle_no_budget">Адегенде бюджет коюңуз: ансыз тандалган карта калат</string>
@@ -758,4 +757,15 @@
     <string name="budget_of_limit">%1$s ичинен</string>
     <string name="budget_remove_confirm">Лимитти алып салуу үчүн дагы басыңыз</string>
     <string name="goal_left">Дагы %1$s чогултуу керек</string>
+    <string name="card_budget_percent">Бюджет: %1$d%%</string>
+    <string name="card_budget_over">Бюджет ашты</string>
+    <string name="card_budget_category_over">Лимит ашкан</string>
+    <string name="card_noodle_react">Noodle реакциясы</string>
+    <string name="card_previous">Мурунку карта</string>
+    <string name="card_next">Кийинки карта</string>
+    <string name="card_position">%1$s · %2$d/%3$d</string>
+    <string name="card_tilt">Картанын кыйшаюусу</string>
+    <string name="card_tilt_hint">Карта телефондун кыймылына жараша акырын кыйшаят</string>
+    <string name="card_tilt_no_sensor">Кыймыл сенсору жок: карта манжаңызды ээрчийт</string>
+    <string name="card_tilt_animations_off">Иштебейт: телефондун жөндөөлөрүндө анимация өчүрүлгөн</string>
 </resources>

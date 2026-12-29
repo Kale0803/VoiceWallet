@@ -10,38 +10,43 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.Composable
-import com.example.voicewallet.domain.CardLive
-import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ApplicationProvider
 import com.example.voicewallet.MainActivity
-import java.time.LocalDate
-import java.time.ZoneId
-import androidx.compose.foundation.lazy.LazyColumn
-import com.example.voicewallet.domain.SpendingAnalysis
-import com.example.voicewallet.domain.OverviewScope
 import com.example.voicewallet.R
 import com.example.voicewallet.VoiceWalletApp
+import com.example.voicewallet.data.AccountBalance
+import com.example.voicewallet.data.AccountEntity
+import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.domain.Money
 import com.example.voicewallet.data.TxType
+import com.example.voicewallet.domain.CardLive
+import com.example.voicewallet.domain.OverviewScope
+import com.example.voicewallet.domain.SpendingAnalysis
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -53,8 +58,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.performSemanticsAction
+import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Рисует настоящие экраны приложения (настоящая Room, настоящий AppRoot) в PNG для визуальной проверки.
@@ -139,7 +144,12 @@ open class ScreenshotTest {
 
     private fun waitForData() {
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+            // Ждём итоговую сумму на карточке: список операций на низком экране может быть ниже края
+            // и тогда в разметке его ещё нет.
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText(Money.format(166_520_00), substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
         } catch (e: Throwable) {
             // Что было на экране в момент отказа: без этого причину по журналу не понять.
             shot("fail-wait")
@@ -431,12 +441,37 @@ class ScreenshotCardsTest {
     /** Все 19 дизайнерских скинов: обычный и узкий экран, длинная сумма. */
     @Test @Config(qualifiers = "ru-w360dp-h1900dp-xhdpi")
     fun designerSkins() {
-        val data = BalanceData(123_456_789_50, 50_000_00, 9_680_00, parts = BalanceParts(20_000_00, 146_520_00, 0))
+        val data = BalanceData(123_456_789_50, 50_000_00, 9_680_00, parts = BalanceParts(demoAccounts()))
         CardStyle.entries.filter { it.skin != null }.chunked(6).forEachIndexed { i, page ->
             show { page.forEach { BalanceCard(data, it, onChangeStyle = {}, onToggleHidden = {}) } }
             snapshot("skins-$i")
         }
     }
+
+    /** Оборот карточки с Noodle и индикатор бюджета на лицевой стороне. */
+    @Test @Config(qualifiers = "ru-w360dp-h1900dp-xhdpi")
+    fun cardBacks() {
+        val live = CardLive(budgetLimit = 12_000_00, budgetSpent = 8_230_00, budgetPercent = 114)
+        val data = BalanceData(166_520_00, 50_000_00, 9_680_00, live, BalanceParts(demoAccounts()))
+        val styles = listOf(CardStyle.VIOLET, CardStyle.OBSIDIAN_TITANIUM, CardStyle.LEDGER_GRID)
+        show {
+            CompositionLocalProvider(LocalNoodleEnabled provides true) {
+                styles.forEach { BalanceCard(data, it, onChangeStyle = {}, onToggleHidden = {}) }
+            }
+        }
+        snapshot("card-budget")
+        repeat(styles.size) {
+            rule.onAllNodesWithContentDescription("Показать детали баланса")[0].performClick()
+            rule.waitForIdle()
+        }
+        snapshot("card-back")
+    }
+
+    private fun demoAccounts() = listOf("cash" to 14_320_00L, "simbank" to 34_200_00L, "optima" to 88_000_00L, "mbank" to 30_000_00L)
+        .mapIndexed { i, (key, balance) ->
+            val type = if (key == "cash") AccountType.CASH else AccountType.BANK
+            AccountBalance(AccountEntity(id = i + 1L, systemKey = key, type = type, createdAt = 0), balance)
+        }
 
     private fun show(content: @Composable () -> Unit) {
         rule.runOnUiThread {
