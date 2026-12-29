@@ -232,8 +232,10 @@ fun SegmentedControl(
         val thumbWidth by animateDpAsState(own.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "segmentWidth")
         val scroll = rememberScrollState()
         LaunchedEffect(selected, widths, viewport) {
-            // Выбранный сегмент держим на виду.
-            scroll.animateScrollTo(with(density) { (start + own / 2 - viewport / 2).coerceAtLeast(0f).dp.roundToPx() })
+            // Выбранный сегмент держим на виду. Если всё помещается, прокручивать нечего.
+            if (widths.sum() > viewport + 1f) {
+                scroll.animateScrollTo(with(density) { (start + own / 2 - viewport / 2).coerceAtLeast(0f).dp.roundToPx() })
+            }
         }
         Row(
             Modifier
