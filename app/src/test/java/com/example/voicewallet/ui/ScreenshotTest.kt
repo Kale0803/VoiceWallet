@@ -42,6 +42,7 @@ import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
 import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.domain.Money
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CardLive
 import com.example.voicewallet.domain.OverviewScope
@@ -143,7 +144,12 @@ open class ScreenshotTest {
 
     private fun waitForData() {
         try {
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Кофе").fetchSemanticsNodes().isNotEmpty() }
+            // Ждём итоговую сумму на карточке: список операций на низком экране может быть ниже края
+            // и тогда в разметке его ещё нет.
+            rule.waitUntil(10_000) {
+                rule.onAllNodesWithText(Money.format(166_520_00), substring = true, useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
         } catch (e: Throwable) {
             // Что было на экране в момент отказа: без этого причину по журналу не понять.
             shot("fail-wait")

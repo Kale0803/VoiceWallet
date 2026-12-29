@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
@@ -92,6 +93,7 @@ import com.example.voicewallet.domain.budget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 /** Что показывает карточка. [parts] != null — карточку можно перевернуть и увидеть, где лежат деньги. */
 data class BalanceData(
@@ -176,7 +178,7 @@ fun BalanceCard(
     // Нажатие на карточку переворачивает её; свой onClick, если задан, главнее.
     val flipLabel = stringResource(if (flipped) R.string.card_flip_back else R.string.card_flip_details)
     val gesture = if (onChangeStyle != null || onClick != null || canFlip) {
-        Modifier.combinedClickable(
+        Modifier.cancelClickOnSideDrag().combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClickLabel = flipLabel.takeIf { canFlip && onClick == null },
@@ -314,14 +316,15 @@ fun BalanceCard(
                     }
                     // Щит и так целиком про бюджет: второй индикатор на нём не нужен.
                     data.live.budget()?.takeIf { style.live != LiveKind.SHIELD }?.let { budget ->
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         BudgetChip(budget, ink)
                     }
                     style.live?.let { kind ->
                         Spacer(Modifier.height(10.dp))
                         LiveStage(kind, data, hidden, ink, interactive)
                     }
-                    Spacer(Modifier.height(if (style.live != null) 8.dp else 16.dp))
+                    // С индикатором бюджета нижний отступ меньше, чтобы карточка почти не росла.
+                    Spacer(Modifier.height(if (style.live != null) 8.dp else if (data.live.budget() != null) 10.dp else 16.dp))
                 }
                 if (skin?.fx == SkinFx.STICKER && interactive) {
                     // Зона кота: справа под кнопками. Долгое нажатие по-прежнему открывает выбор стиля.
@@ -399,6 +402,21 @@ private fun CardButton(
     }
 }
 
+/**
+ * Движение пальца вбок — это свайп, а не нажатие: без этого свайп по карточке переворачивал бы её.
+ * Отменяет только нажатие: события вложенные и внешние жесты получают раньше.
+ */
+private fun Modifier.cancelClickOnSideDrag(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }
+            if (change == null || !change.pressed) break
+            if (abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) change.consume()
+        }
+    }
+}
+
 /** Маленький индикатор бюджета: точка состояния, шкала и подпись. */
 @Composable
 private fun BudgetChip(budget: CardBudget, ink: Color) {
@@ -418,7 +436,7 @@ private fun BudgetChip(budget: CardBudget, ink: Color) {
         Modifier
             .clip(CircleShape)
             .background(ink.copy(alpha = 0.11f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 10.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(32.dp).height(4.dp).clip(CircleShape).background(ink.copy(alpha = 0.22f))) {

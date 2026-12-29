@@ -125,6 +125,17 @@ class CardSkinsUiTest {
         rule.onNodeWithText("Где лежат деньги").assertDoesNotExist()
     }
 
+    @Test fun sideSwipeIsNotATap() {
+        rule.setContent { VoiceWalletTheme { BalanceCard(data, CardStyle.VIOLET) } }
+        rule.onNodeWithText("Общий баланс").performTouchInput {
+            down(centerLeft)
+            moveBy(androidx.compose.ui.geometry.Offset(width * 0.6f, 0f))
+            up()
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Где лежат деньги").assertDoesNotExist()
+    }
+
     @Test fun budgetIndicatorFollowsTheRealBudgetState() {
         var live by mutableStateOf(CardLive())
         rule.setContent { VoiceWalletTheme { BalanceCard(data.copy(live = live), CardStyle.OCEAN) } }
