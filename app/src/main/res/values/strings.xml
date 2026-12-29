@@ -727,10 +727,10 @@
     <string name="live_radar_max">Largest: %1$s</string>
 
     <!-- Дизайнерские скины карточки баланса -->
-    <string name="card_group_premium">Premium & minimal</string>
-    <string name="card_group_local">Kyrgyzstan & nature</string>
-    <string name="card_group_glass">Glass & aesthetic</string>
-    <string name="card_group_retro">Retro & neon</string>
+    <string name="card_group_premium">Premium &amp; minimal</string>
+    <string name="card_group_local">Kyrgyzstan &amp; nature</string>
+    <string name="card_group_glass">Glass &amp; aesthetic</string>
+    <string name="card_group_retro">Retro &amp; neon</string>
     <string name="card_skin_obsidian_titanium">Obsidian titanium</string>
     <string name="card_skin_swiss_monolith">Swiss monolith</string>
     <string name="card_skin_liquid_chrome">Liquid chrome</string>
