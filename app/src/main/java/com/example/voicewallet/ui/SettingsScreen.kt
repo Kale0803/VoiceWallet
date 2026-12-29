@@ -175,7 +175,7 @@ fun SettingsScreen(vm: MainViewModel, padding: PaddingValues, onSecretRoom: () -
                     }
                 }
             }
-            RowDivider()
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
             ChoiceRow(stringResource(R.string.theme)) {
                 val labels = ThemeMode.entries.map { m ->
                     stringResource(

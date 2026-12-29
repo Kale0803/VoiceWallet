@@ -407,7 +407,7 @@ private fun ConfirmForm(vm: MainViewModel, s: RecurringEntity, onDismiss: () -> 
                 Pill(a.account.displayName(), selected = accountId == a.account.id, onClick = { accountId = a.account.id })
             }
         }
-        error?.let { Text(scheduleError(it), color = MaterialTheme.colorScheme.error) }
+        error?.let { FormError(scheduleError(it)) }
     }
 }
 
@@ -490,7 +490,7 @@ private fun ScheduleForm(vm: MainViewModel, existing: RecurringEntity?, onDismis
         ) {
             Text(stringResource(R.string.rp_short_month), style = MaterialTheme.typography.bodySmall)
         }
-        error?.let { Text(scheduleError(it), color = MaterialTheme.colorScheme.error) }
+        error?.let { FormError(scheduleError(it)) }
     }
     if (picking) {
         ScheduleDatePicker(date, earliest = today.minusDays(31), onDismiss = { picking = false }) {

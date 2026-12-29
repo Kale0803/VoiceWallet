@@ -72,6 +72,7 @@ import com.example.voicewallet.domain.OverviewScope
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import java.time.LocalDate
 
 @Composable
 private fun planningError(e: FinanceError): String = stringResource(
@@ -243,7 +244,7 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
             item { PaneSection(stringResource(R.string.an_largest)) }
             item {
                 Column(Modifier.fillMaxWidth().appCard(CardShape).clip(CardShape).padding(vertical = 4.dp)) {
-                    r.largest.forEach { tx -> TransactionRow(tx, onClick = {}) }
+                    r.largest.forEach { tx -> TransactionRow(tx, onClick = { vm.edit(tx) }) }
                 }
             }
         }
@@ -440,12 +441,32 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
             item {
                 val spent = items.sumOf { it.status.spentMinor }
                 val limit = items.sumOf { it.status.limitMinor }
-                AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val accent = if (spent > limit) appColors.expense else cs.primary
+                val month = remember { LocalDate.now().month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()) }
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.budget_month_spent, month),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = cs.onSurfaceVariant,
+                            )
+                            Text("${Money.format(spent)} $currency", style = MaterialTheme.typography.headlineMedium)
+                            Text(
+                                stringResource(R.string.budget_of_limit, "${Money.format(limit)} $currency"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        if (limit > 0) Text("${spent * 100 / limit}%", style = MaterialTheme.typography.titleLarge, color = accent)
+                    }
+                    ProgressBar(if (limit > 0) spent.toFloat() / limit else 0f, accent)
                     Text(
-                        stringResource(R.string.budget_spent_of, "${Money.format(spent)} $currency", "${Money.format(limit)} $currency"),
-                        style = MaterialTheme.typography.titleMedium,
+                        if (spent <= limit) stringResource(R.string.budget_left, "${Money.format(limit - spent)} $currency")
+                        else stringResource(R.string.budget_over_by, "${Money.format(spent - limit)} $currency"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent,
                     )
-                    ProgressBar(if (limit > 0) spent.toFloat() / limit else 0f, if (spent > limit) appColors.expense else cs.primary)
                 }
             }
         }
@@ -519,6 +540,7 @@ private fun BudgetForm(
     var categoryId by remember { mutableStateOf(fixedCategoryId ?: choices.firstOrNull()?.id) }
     var text by remember { mutableStateOf(initialLimitMinor?.let { Money.plain(it) }.orEmpty()) }
     var error by remember { mutableStateOf<FinanceError?>(null) }
+    var removing by remember { mutableStateOf(false) }
     val limit = Money.toMinor(text)
 
     FormSheet(
@@ -533,8 +555,12 @@ private fun BudgetForm(
         onDismiss = onDismiss,
         extra = if (hasBudget) {
             {
-                TextButton(onClick = { vm.removeBudget(fixedCategoryId!!); onDismiss() }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.remove), color = appColors.expense)
+                // Лимит убирается только со второго нажатия, чтобы не потерять его случайно.
+                TextButton(
+                    onClick = { if (removing) { vm.removeBudget(fixedCategoryId!!); onDismiss() } else removing = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(if (removing) R.string.budget_remove_confirm else R.string.remove), color = appColors.expense)
                 }
             }
         } else null,
@@ -554,7 +580,7 @@ private fun BudgetForm(
             label = stringResource(R.string.budget_limit),
             keyboardType = KeyboardType.Decimal,
         )
-        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+        error?.let { FormError(planningError(it)) }
     }
 }
 
@@ -607,7 +633,15 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                     }
                 }
                 ProgressBar(pct / 100f, accent)
-                if (reached) Text(stringResource(R.string.goal_reached), style = MaterialTheme.typography.labelLarge, color = appColors.income)
+                if (reached) {
+                    Text(stringResource(R.string.goal_reached), style = MaterialTheme.typography.labelLarge, color = appColors.income)
+                } else {
+                    Text(
+                        stringResource(R.string.goal_left, "${Money.format(g.goal.targetMinor - g.savedMinor)} $currency"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryButton(stringResource(R.string.goal_topup), onClick = { contribution = g to false }, modifier = Modifier.weight(1f))
                     // Пока в цели пусто, забирать нечего.
@@ -666,7 +700,7 @@ private fun NewGoalForm(vm: MainViewModel, onDismiss: () -> Unit) {
             label = stringResource(R.string.goal_target),
             keyboardType = KeyboardType.Decimal,
         )
-        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+        error?.let { FormError(planningError(it)) }
     }
 }
 
@@ -708,7 +742,7 @@ private fun ContributeForm(
             label = stringResource(R.string.amount),
             keyboardType = KeyboardType.Decimal,
         )
-        error?.let { Text(planningError(it), color = MaterialTheme.colorScheme.error) }
+        error?.let { FormError(planningError(it)) }
     }
 }
 
@@ -761,6 +795,6 @@ private fun DeleteGoalForm(
                 Text(stringResource(R.string.goal_delete_keep_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
-        error?.let { Text(planningError(it), color = cs.error) }
+        error?.let { FormError(planningError(it)) }
     }
 }

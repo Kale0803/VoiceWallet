@@ -18,7 +18,7 @@
     <string name="day_before">2 days ago</string>
 
     <string name="empty_title">No transactions yet</string>
-    <string name="empty_subtitle">Tap “Speak” and say what you spent, or try an example:</string>
+    <string name="empty_subtitle">Tap the microphone and say what you spent, add it manually, or try an example:</string>
 
     <string name="add_manually">Add manually</string>
     <string name="speak">Speak</string>
@@ -770,4 +770,9 @@
     <string name="card_auto_noodle">Noodle follows the budget</string>
     <string name="card_auto_noodle_hint">The meme depends on how much of your budget is left</string>
     <string name="card_auto_noodle_no_budget">Set a budget first: without one your chosen card stays</string>
+    <string name="add_manually">Add manually</string>
+    <string name="budget_month_spent">Spent in %1$s</string>
+    <string name="budget_of_limit">of %1$s</string>
+    <string name="budget_remove_confirm">Tap again to remove the limit</string>
+    <string name="goal_left">%1$s to go</string>
 </resources>

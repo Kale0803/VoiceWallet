@@ -130,31 +130,42 @@ private fun StatsOverview(vm: MainViewModel, padding: PaddingValues) {
 
         item { TypeToggle(type, vm::setStatsType) }
 
-        item {
-            CategoryBreakdown(
-                items = stats.items,
-                total = stats.total,
-                totalLabel = stringResource(if (type == TxType.EXPENSE) R.string.expense else R.string.income),
-                currency = currency,
-            ) {
-                if (stats.total > 0) {
-                    val today = LocalDate.now()
-                    val days = if (month == YearMonth.from(today)) today.dayOfMonth else month.lengthOfMonth()
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        "${stringResource(R.string.avg_per_day)}: ${Money.format(stats.total / days)} $currency",
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+        // Пустая диаграмма с нулём ничего не сообщает: вместо неё объяснение и действие.
+        if (stats.items.isEmpty()) {
+            item {
+                AppCard(Modifier.fillMaxWidth()) {
+                    EmptyBlock(
+                        icon = Icons.Rounded.PieChart,
+                        title = stringResource(R.string.no_data),
+                        // Новая операция получает сегодняшнюю дату, поэтому в прошлых месяцах кнопки нет.
+                        actionLabel = if (canGoNext) null else stringResource(R.string.add_manually),
+                        onAction = { vm.newManualDraft(type) },
                     )
                 }
             }
-        }
-
-        if (stats.items.isEmpty()) {
-            item { EmptyBlock(Icons.Rounded.PieChart, stringResource(R.string.no_data)) }
+        } else {
+            item {
+                CategoryBreakdown(
+                    items = stats.items,
+                    total = stats.total,
+                    totalLabel = stringResource(if (type == TxType.EXPENSE) R.string.expense else R.string.income),
+                    currency = currency,
+                ) {
+                    if (stats.total > 0) {
+                        val today = LocalDate.now()
+                        val days = if (month == YearMonth.from(today)) today.dayOfMonth else month.lengthOfMonth()
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "${stringResource(R.string.avg_per_day)}: ${Money.format(stats.total / days)} $currency",
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
