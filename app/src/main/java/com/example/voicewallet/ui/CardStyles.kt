@@ -160,35 +160,35 @@ enum class CardStyle(
         skin = skinArt(R.drawable.skin_night_bishkek, 0xFF2CD9C5, SkinFx.BOKEH),
     ),
     MEME_NOODLE_THIS_IS_FINE(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_this_is_fine, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_this_is_fine, listOf(Color(0xFF182C4C), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_this_is_fine), skin = meme(R.drawable.skin_meme_noodle_this_is_fine),
     ),
     MEME_NOODLE_DOSHIK(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_doshik, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_doshik, listOf(Color(0xFF0A1022), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_doshik), skin = meme(R.drawable.skin_meme_noodle_doshik),
     ),
     MEME_NOODLE_AKCHA_BAR(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_akcha_bar, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_akcha_bar, listOf(Color(0xFF0F142C), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_akcha_bar), skin = meme(R.drawable.skin_meme_noodle_akcha_bar),
     ),
     MEME_NOODLE_WHERE_SOM(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_where_som, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_where_som, listOf(Color(0xFF0D1027), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_where_som), skin = meme(R.drawable.skin_meme_noodle_where_som),
     ),
     MEME_NOODLE_KONOK(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_konok, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_konok, listOf(Color(0xFF0B0F22), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_konok), skin = meme(R.drawable.skin_meme_noodle_konok),
     ),
     MEME_NOODLE_MARSHRUTKA(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_marshrutka, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_marshrutka, listOf(Color(0xFF0D1025), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_marshrutka), skin = meme(R.drawable.skin_meme_noodle_marshrutka),
     ),
     MEME_NOODLE_ZEN(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_zen, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_zen, listOf(Color(0xFF0C122C), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_zen), skin = meme(R.drawable.skin_meme_noodle_zen),
     ),
     MEME_NOODLE_SPEEDRUN(
-        CardGroup.MEMES, R.string.card_skin_meme_noodle_speedrun, listOf(Color(0xFF0D1128), Color(0xFF191C42)),
+        CardGroup.MEMES, R.string.card_skin_meme_noodle_speedrun, listOf(Color(0xFF0C112D), Color(0xFF191C42)),
         mood = fixed(R.string.quip_noodle_speedrun), skin = meme(R.drawable.skin_meme_noodle_speedrun),
     ),
 

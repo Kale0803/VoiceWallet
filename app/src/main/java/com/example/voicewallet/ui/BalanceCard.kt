@@ -261,7 +261,11 @@ fun BalanceCard(
                     }
                     Spacer(Modifier.height(if (skin != null) 14.dp else 4.dp))
                     // На скинах сумма и подпись не заходят на иллюстрацию справа.
-                    val textWidth = if (skin != null) Modifier.fillMaxWidth(SKIN_TEXT_FRACTION) else Modifier
+                    val textWidth = when {
+                        skin == null -> Modifier
+                        skin.fx == SkinFx.STICKER -> Modifier.fillMaxWidth(MEME_TEXT_FRACTION)
+                        else -> Modifier.fillMaxWidth(SKIN_TEXT_FRACTION)
+                    }
                     AnimatedMoney(
                         minor = data.total,
                         style = MaterialTheme.typography.displayMedium.let {

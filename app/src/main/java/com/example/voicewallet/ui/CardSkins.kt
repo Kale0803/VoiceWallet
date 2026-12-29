@@ -54,6 +54,12 @@ class Skin(@DrawableRes val art: Int, val accent: Color, val fx: SkinFx)
 /** Какую долю ширины карточки занимают сумма и подпись: правее начинается иллюстрация. */
 internal const val SKIN_TEXT_FRACTION = 0.6f
 
+/** На мемах чуть уже: Noodle не должен оказаться под длинной суммой. */
+internal const val MEME_TEXT_FRACTION = 0.55f
+
+/** Мем чуть уменьшен и прижат к правому нижнему углу: кот не лезет под сумму и кнопки. */
+private const val MEME_SCALE = 0.86f
+
 /** Наклон до ±7°. */
 internal const val TILT_DEGREES = 7f
 
@@ -168,6 +174,12 @@ internal fun BoxScope.SkinArtLayers(
         contentScale = ContentScale.Crop,
         alignment = androidx.compose.ui.Alignment.CenterEnd,
         modifier = Modifier.matchParentSize().graphicsLayer {
+            if (skin.fx == SkinFx.STICKER) {
+                scaleX = MEME_SCALE
+                scaleY = MEME_SCALE
+                transformOrigin = TransformOrigin(1f, 1f)
+            }
+        }.graphicsLayer {
             val drift = if (skin.fx == SkinFx.MIST) sin(phase.value * TWO_PI) * 0.01f else 0f
             val scale = bounce() * if (skin.fx == SkinFx.STICKER) 1f else 1.04f + drift
             scaleX = scale
@@ -177,6 +189,12 @@ internal fun BoxScope.SkinArtLayers(
             if (skin.fx != SkinFx.STICKER) translationX = -tilt.value.x * 5.dp.toPx() + drift * size.width
         },
     )
+    if (skin.fx == SkinFx.STICKER) {
+        // Края уменьшенной картинки растворяются в фоне.
+        val edge = 1f - MEME_SCALE
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(edge to base, edge + 0.18f to Color.Transparent)))
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(edge to base, edge + 0.18f to Color.Transparent)))
+    }
     Box(
         Modifier.matchParentSize().background(
             Brush.horizontalGradient(
