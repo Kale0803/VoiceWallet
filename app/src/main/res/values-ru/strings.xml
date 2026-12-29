@@ -769,7 +769,6 @@
     <string name="card_auto_noodle">Noodle по балансу</string>
     <string name="card_auto_noodle_hint">Мем меняется по остатку бюджета</string>
     <string name="card_auto_noodle_no_budget">Сначала задайте бюджет: без него остаётся выбранная карточка</string>
-    <string name="add_manually">Добавить вручную</string>
     <string name="budget_month_spent">Потрачено за %1$s</string>
     <string name="budget_of_limit">из %1$s</string>
     <string name="budget_remove_confirm">Нажмите ещё раз, чтобы убрать лимит</string>
