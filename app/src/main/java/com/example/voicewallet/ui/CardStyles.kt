@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.CardLive
-import com.example.voicewallet.domain.NoodleBudgetRules
-import com.example.voicewallet.domain.NoodleReaction
+import com.example.voicewallet.domain.BudgetMemeRules
+import com.example.voicewallet.domain.BudgetMeme
 
 enum class CardGroup(@StringRes val title: Int) {
     LIVE(R.string.card_group_live),
@@ -343,19 +343,19 @@ enum class CardStyle(
             return entries.firstOrNull { it.name.equals(wanted, ignoreCase = true) } ?: VIOLET
         }
 
-        fun forReaction(reaction: NoodleReaction): CardStyle = when (reaction) {
-            NoodleReaction.AKCHA_BAR -> MEME_NOODLE_AKCHA_BAR
-            NoodleReaction.ZEN -> MEME_NOODLE_ZEN
-            NoodleReaction.THIS_IS_FINE -> MEME_NOODLE_THIS_IS_FINE
-            NoodleReaction.DOSHIK -> MEME_NOODLE_DOSHIK
-            NoodleReaction.WHERE_SOM -> MEME_NOODLE_WHERE_SOM
+        fun forReaction(reaction: BudgetMeme): CardStyle = when (reaction) {
+            BudgetMeme.AKCHA_BAR -> MEME_NOODLE_AKCHA_BAR
+            BudgetMeme.ZEN -> MEME_NOODLE_ZEN
+            BudgetMeme.THIS_IS_FINE -> MEME_NOODLE_THIS_IS_FINE
+            BudgetMeme.DOSHIK -> MEME_NOODLE_DOSHIK
+            BudgetMeme.WHERE_SOM -> MEME_NOODLE_WHERE_SOM
         }
     }
 
     /** Что показывать на самом деле: в авто-режиме при заданном бюджете скин выбирает Noodle. */
     fun orAuto(auto: Boolean, live: CardLive): CardStyle {
         if (!auto) return this
-        return NoodleBudgetRules.reaction(live.budgetLimit, live.budgetSpent)?.let(::forReaction) ?: this
+        return BudgetMemeRules.reaction(live.budgetLimit, live.budgetSpent)?.let(::forReaction) ?: this
     }
 }
 
