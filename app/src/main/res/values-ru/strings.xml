@@ -17,7 +17,7 @@
     <string name="day_before">Позавчера</string>
 
     <string name="empty_title">Пока нет операций</string>
-    <string name="empty_subtitle">Нажмите «Сказать» и назовите трату или попробуйте пример:</string>
+    <string name="empty_subtitle">Нажмите на микрофон и назовите трату, добавьте вручную или попробуйте пример:</string>
 
     <string name="add_manually">Добавить вручную</string>
     <string name="speak">Сказать</string>
@@ -769,4 +769,8 @@
     <string name="card_auto_noodle">Noodle по балансу</string>
     <string name="card_auto_noodle_hint">Мем меняется по остатку бюджета</string>
     <string name="card_auto_noodle_no_budget">Сначала задайте бюджет: без него остаётся выбранная карточка</string>
+    <string name="budget_month_spent">Потрачено за %1$s</string>
+    <string name="budget_of_limit">из %1$s</string>
+    <string name="budget_remove_confirm">Нажмите ещё раз, чтобы убрать лимит</string>
+    <string name="goal_left">Осталось накопить: %1$s</string>
 </resources>

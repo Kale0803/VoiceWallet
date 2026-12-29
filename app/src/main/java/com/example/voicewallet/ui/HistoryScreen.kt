@@ -175,7 +175,7 @@ fun HistoryScreen(vm: MainViewModel, padding: PaddingValues) {
         if (!ready && all.isEmpty()) {
             item(key = "skeleton") { Box(side) { SkeletonList(6) } }
         } else if (all.isEmpty()) {
-            item(key = "empty") { Box(side) { EmptyState(hints, onExample = { vm.submitPhrase(it) }) } }
+            item(key = "empty") { Box(side) { EmptyState(hints, onExample = { vm.submitPhrase(it) }, onAdd = { vm.newManualDraft(TxType.EXPENSE) }) } }
         } else if (txs.isEmpty()) {
             item(key = "nothing") {
                 EmptyBlock(

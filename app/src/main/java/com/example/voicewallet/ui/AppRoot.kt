@@ -337,7 +337,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                                 }
                                 HomePageDots(
                                     page = homePager.currentPage,
-                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 4.dp),
+                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = padding.calculateTopPadding() + 1.dp),
                                 )
                             }
                         }

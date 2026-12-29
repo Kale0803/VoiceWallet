@@ -119,7 +119,7 @@ fun HomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            top = padding.calculateTopPadding() + 8.dp,
+            top = padding.calculateTopPadding() + 12.dp,
             bottom = padding.calculateBottomPadding() + 16.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -480,6 +480,8 @@ internal fun TransactionRow(
     val isIncome = tx.type == TxType.INCOME
     val category = LocalCategories.current.resolve(tx.categoryKey)
     val categoryName = category.title()
+    // На узком телефоне значок меньше: описанию и счёту нужно место рядом с суммой.
+    val narrow = isNarrowScreen()
 
     Row(
         modifier
@@ -488,8 +490,8 @@ internal fun TransactionRow(
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CategoryIcon(category, size = 44.dp)
-        Spacer(Modifier.width(14.dp))
+        CategoryIcon(category, size = if (narrow) 36.dp else 44.dp)
+        Spacer(Modifier.width(if (narrow) 10.dp else 14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 tx.note.ifBlank { categoryName },
@@ -521,7 +523,9 @@ internal fun TransactionRow(
 
 /** Первая операция ещё не добавлена: что сделать и примеры фраз, которые можно нажать. */
 @Composable
-internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit) {
+internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit, onAdd: (() -> Unit)? = null) {
+    // Кнопка нужна там, где рядом нет быстрых действий «Расход» и «Доход».
+    val addLabel = if (onAdd != null) stringResource(R.string.add_manually) else null
     Column(Modifier.fillMaxWidth().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (LocalNoodleEnabled.current) {
             // Операций ещё нет: Noodle спит и ждёт первую.
@@ -534,11 +538,17 @@ internal fun EmptyState(examples: List<String>, onExample: (String) -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 6.dp, bottom = 16.dp),
             )
+            if (onAdd != null && addLabel != null) {
+                PrimaryButton(addLabel, onAdd, icon = Icons.Rounded.Add)
+                Spacer(Modifier.height(12.dp))
+            }
         } else {
             EmptyBlock(
                 icon = Icons.Rounded.ReceiptLong,
                 title = stringResource(R.string.empty_title),
                 subtitle = stringResource(R.string.empty_subtitle),
+                actionLabel = addLabel,
+                onAction = { onAdd?.invoke() },
             )
         }
         examples.forEach { example ->

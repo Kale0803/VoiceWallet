@@ -87,6 +87,16 @@ import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 
 /* Общие элементы интерфейса. Все экраны собираются из них, чтобы выглядеть одинаково. */
 
@@ -175,7 +185,19 @@ fun SectionHeader(
     }
 }
 
-/** Переключатель с «переезжающим» выделением. */
+/**
+ * Ширины сегментов: поровну, пока все подписи помещаются; иначе по длине подписи.
+ * Если не помещаются и так, каждый сегмент остаётся по своей подписи, а ряд прокручивается.
+ */
+internal fun segmentWidths(natural: List<Float>, available: Float): List<Float> {
+    if (natural.isEmpty()) return emptyList()
+    val equal = available / natural.size
+    if (natural.all { it <= equal }) return List(natural.size) { equal }
+    val spare = (available - natural.sum()).coerceAtLeast(0f) / natural.size
+    return natural.map { it + spare }
+}
+
+/** Переключатель с «переезжающим» выделением. Подписи не обрезаются ни на узком экране, ни в длинном переводе. */
 @Composable
 fun SegmentedControl(
     labels: List<String>,
@@ -186,46 +208,61 @@ fun SegmentedControl(
     selectedContent: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val cs = MaterialTheme.colorScheme
-    val position by animateFloatAsState(selected.toFloat(), spring(stiffness = Spring.StiffnessMediumLow), label = "segment")
     val indicatorColor by animateColorAsState(indicator, label = "segmentColor")
-    Row(
+    // На узких экранах четыре подписи не помещаются крупным кеглем.
+    val style = if (LocalConfiguration.current.screenWidthDp < 360 || labels.size > 4) MaterialTheme.typography.labelMedium
+    else MaterialTheme.typography.labelLarge
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val natural = remember(labels, style, density) {
+        labels.map { with(density) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toDp().value } + 9f }
+    }
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(cs.surfaceContainer)
-            .padding(4.dp)
-            .drawBehind {
-                val w = size.width / labels.size
-                drawRoundRect(
-                    indicatorColor,
-                    topLeft = Offset(position * w, 0f),
-                    size = Size(w, size.height),
-                    cornerRadius = CornerRadius(12.dp.toPx()),
-                )
-            }
-            .selectableGroup(),
+            .padding(4.dp),
     ) {
-        labels.forEachIndexed { i, label ->
-            val color by animateColorAsState(if (i == selected) selectedContent else cs.onSurfaceVariant, label = "segmentText")
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .selectable(selected = i == selected, role = Role.Tab, onClick = { onSelect(i) })
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 4.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    // На узких экранах четыре подписи не помещаются крупным кеглем.
-                    style = if (LocalConfiguration.current.screenWidthDp < 360 || labels.size > 4) MaterialTheme.typography.labelMedium
-                    else MaterialTheme.typography.labelLarge,
-                    color = color,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        val viewport = maxWidth.value
+        val widths = segmentWidths(natural, viewport)
+        val start = widths.take(selected).sum()
+        val own = widths.getOrElse(selected) { 0f }
+        val thumbStart by animateDpAsState(start.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "segment")
+        val thumbWidth by animateDpAsState(own.dp, spring(stiffness = Spring.StiffnessMediumLow), label = "segmentWidth")
+        val scroll = rememberScrollState()
+        LaunchedEffect(selected, widths, viewport) {
+            // Выбранный сегмент держим на виду. Если всё помещается, прокручивать нечего.
+            if (widths.sum() > viewport + 1f) {
+                scroll.animateScrollTo(with(density) { (start + own / 2 - viewport / 2).coerceAtLeast(0f).dp.roundToPx() })
+            }
+        }
+        Row(
+            Modifier
+                .horizontalScroll(scroll)
+                .drawBehind {
+                    drawRoundRect(
+                        indicatorColor,
+                        topLeft = Offset(thumbStart.toPx(), 0f),
+                        size = Size(thumbWidth.toPx(), size.height),
+                        cornerRadius = CornerRadius(12.dp.toPx()),
+                    )
+                }
+                .selectableGroup(),
+        ) {
+            labels.forEachIndexed { i, label ->
+                val color by animateColorAsState(if (i == selected) selectedContent else cs.onSurfaceVariant, label = "segmentText")
+                Box(
+                    Modifier
+                        .width(widths[i].dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .selectable(selected = i == selected, role = Role.Tab, onClick = { onSelect(i) })
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 4.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = style, color = color, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -241,8 +278,8 @@ fun Pill(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    val background by animateColorAsState(if (selected) cs.onSurface else cs.surfaceContainerLow, label = "pillBg")
-    val content by animateColorAsState(if (selected) cs.surface else cs.onSurface, label = "pillFg")
+    val background by animateColorAsState(if (selected) cs.primary else cs.surfaceContainerLow, label = "pillBg")
+    val content by animateColorAsState(if (selected) cs.onPrimary else cs.onSurface, label = "pillFg")
     Row(
         modifier
             .minimumInteractiveComponentSize()
@@ -437,6 +474,25 @@ fun AppTextField(
     )
 }
 
+/** Сообщение об ошибке в форме: заметный блок со значком, экранный диктор читает его сам. */
+@Composable
+fun FormError(text: String, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(TileShape)
+            .background(cs.errorContainer)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = cs.onErrorContainer, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = cs.onErrorContainer)
+    }
+}
+
 /** Нижняя шторка с формой: поля прокручиваются, кнопки всегда на виду. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -484,14 +540,7 @@ fun FormSheet(
                 content()
             }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)) {
-                if (error != null) {
-                    Text(
-                        error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = appColors.expense,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
+                if (error != null) FormError(error, Modifier.padding(bottom = 10.dp))
                 PrimaryButton(confirmLabel, confirmOnce, Modifier.fillMaxWidth(), enabled = confirmEnabled && !busy)
                 extra?.invoke()
                 if (showCancel) {

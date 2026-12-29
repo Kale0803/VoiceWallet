@@ -53,6 +53,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
 import java.io.File
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 
 /**
  * Рисует настоящие экраны приложения (настоящая Room, настоящий AppRoot) в PNG для визуальной проверки.
@@ -85,7 +87,10 @@ open class ScreenshotTest {
 
     private fun click(label: String) {
         settle()
-        rule.onAllNodesWithText(label).onFirst().performClick()
+        val node = rule.onAllNodesWithText(label).onFirst()
+        // Вкладка отчётов на узком экране может быть за краем: касание туда не попадёт, вызываем само действие.
+        if (SemanticsActions.OnClick in node.fetchSemanticsNode().config) node.performSemanticsAction(SemanticsActions.OnClick)
+        else node.performClick()
     }
 
     private fun shot(name: String) {

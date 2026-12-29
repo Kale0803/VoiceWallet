@@ -13,7 +13,7 @@
     <string name="yesterday">Кечээ</string>
     <string name="day_before">Мурдагы күнү</string>
     <string name="empty_title">Азырынча операциялар жок</string>
-    <string name="empty_subtitle">«Айтуу» баскычын басып, чыгымды айтыңыз же мисалды сынап көрүңүз:</string>
+    <string name="empty_subtitle">Микрофонду басып чыгымды айтыңыз, кол менен кошуңуз же мисалды сынап көрүңүз:</string>
     <string name="add_manually">Кол менен кошуу</string>
     <string name="speak">Айтуу</string>
     <string name="stop">Токтотуу</string>
@@ -754,4 +754,8 @@
     <string name="card_auto_noodle">Noodle баланс боюнча</string>
     <string name="card_auto_noodle_hint">Мем бюджеттин калдыгына жараша алмашат</string>
     <string name="card_auto_noodle_no_budget">Адегенде бюджет коюңуз: ансыз тандалган карта калат</string>
+    <string name="budget_month_spent">%1$s айында сарпталды</string>
+    <string name="budget_of_limit">%1$s ичинен</string>
+    <string name="budget_remove_confirm">Лимитти алып салуу үчүн дагы басыңыз</string>
+    <string name="goal_left">Дагы %1$s чогултуу керек</string>
 </resources>
