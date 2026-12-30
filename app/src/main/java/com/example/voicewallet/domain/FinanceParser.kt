@@ -64,7 +64,7 @@ object FinanceParser {
         val asks = t.has(*question)
 
         if (!asks && t.has("открой", "открыть", "перейди", "open", "go to", "ач\\b", "ачып")) {
-            section(t)?.let { return FinanceRequest(Topic.OPEN, section = it) }
+            section(t)?.let { return FinanceRequest(Topic.OPEN, section = it, period = periodIn(t), months = monthsIn(t)) }
         }
         if (asks) return null
 

@@ -102,6 +102,7 @@ class FinanceAssistantTest {
         assertEquals(Topic.DELETE_LAST_TX, parse("удали последнюю операцию")?.topic)
         assertEquals("Спорт".lowercase(), parse("создай категорию Спорт")?.name)
         assertEquals(ReportSection.BUDGETS, parse("открой бюджеты")?.section)
+        assertEquals(Period.LAST_MONTH, parse("открой аналитику за прошлый месяц")?.period)
     }
 
     @Test fun ordinaryOperationsAreNotTaken() {
