@@ -35,6 +35,11 @@ data class AiIntentDto(
     val monthB: String? = null,
     val reply: String? = null,
     val category: String? = null,
+    val topic: String? = null,
+    val percent: Int? = null,
+    val name: String? = null,
+    val months: Int? = null,
+    val dayOfMonth: Int? = null,
 )
 
 /**
@@ -90,6 +95,24 @@ object AiIntentMapper {
             }
             "query_budget_left" -> VoiceIntent.QueryBudgetLeft
             "query_income" -> VoiceIntent.QueryIncome(period(dto.period))
+            "finance" -> {
+                val topic = Topic.entries.firstOrNull { it.name == dto.topic } ?: return VoiceIntent.Unknown
+                VoiceIntent.Finance(
+                    FinanceRequest(
+                        topic = topic,
+                        period = Period.entries.firstOrNull { it.name == dto.period },
+                        categoryText = dto.categoryText?.trim()?.take(40)?.ifBlank { null },
+                        amountMinor = minor(dto.amount),
+                        percent = dto.percent?.coerceIn(-100, 100),
+                        name = dto.name?.trim()?.take(40)?.ifBlank { null },
+                        months = dto.months?.coerceIn(1, 60),
+                        dayOfMonth = dto.dayOfMonth?.takeIf { it in 1..31 },
+                        section = if (topic == Topic.OPEN) {
+                            ReportSection.entries.firstOrNull { it.name == dto.categoryText }
+                        } else null,
+                    ),
+                )
+            }
             "reply" -> dto.reply?.trim()?.take(600)?.ifBlank { null }?.let { VoiceIntent.Reply(it) } ?: VoiceIntent.Unknown
             else -> VoiceIntent.Unknown
         }

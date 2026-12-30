@@ -29,10 +29,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,18 +99,19 @@ private fun scheduleError(e: FinanceError): String = stringResource(
 /** Раздел «Планы»: прогноз и регулярные платежи. */
 @Composable
 fun PlansPane(vm: MainViewModel, padding: PaddingValues) {
-    var page by rememberSaveable { mutableIntStateOf(0) }
+    // Страницу выбирает и помощник («открой прогноз», «открой платежи»).
+    val page by vm.plansPage.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<RecurringEntity?>(null) }
     var creating by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf<RecurringEntity?>(null) }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.fc_title), selected = page == 0, onClick = { page = 0 })
-            Pill(stringResource(R.string.rp_title), selected = page == 1, onClick = { page = 1 })
+            Pill(stringResource(R.string.fc_title), selected = page == 0, onClick = { vm.setPlansPage(0) })
+            Pill(stringResource(R.string.rp_title), selected = page == 1, onClick = { vm.setPlansPage(1) })
         }
         val content = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp)
-        if (page == 0) ForecastList(vm, content, onAdd = { page = 1; creating = true })
+        if (page == 0) ForecastList(vm, content, onAdd = { vm.setPlansPage(1); creating = true })
         else PaymentList(vm, content, onAdd = { creating = true }, onEdit = { editing = it }, onConfirm = { confirming = it })
     }
 

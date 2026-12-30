@@ -29,6 +29,9 @@ interface GoalDao {
     @Query("SELECT * FROM goals WHERE id = :id")
     suspend fun getGoal(id: Long): GoalEntity?
 
+    @Query("UPDATE goals SET targetMinor = :targetMinor WHERE id = :id AND deletedAt IS NULL")
+    suspend fun setTarget(id: Long, targetMinor: Long)
+
     @Query("UPDATE goals SET deletedAt = :deletedAt WHERE id = :id")
     suspend fun markDeleted(id: Long, deletedAt: Long)
 

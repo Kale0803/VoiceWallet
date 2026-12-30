@@ -68,7 +68,7 @@ class GeminiAssistant(
 
         internal val ACTIONS = listOf(
             "add_transaction", "transfer", "adjust_balance", "query_total_balance", "query_account_balance",
-            "query_spent", "query_top_expenses", "compare_months", "query_budget_left", "query_income", "reply", "unknown",
+            "query_spent", "query_top_expenses", "compare_months", "query_budget_left", "query_income", "finance", "reply", "unknown",
         )
         internal val PERIODS = listOf("TODAY", "YESTERDAY", "THIS_WEEK", "THIS_MONTH", "LAST_MONTH", "THIS_YEAR", "ALL")
 
@@ -92,6 +92,10 @@ class GeminiAssistant(
                 " \"from_account_id\": id|null, \"to_account_id\": id|null (transfer),",
                 " \"period\": ${PERIODS.joinToString("|")} (query_spent, query_top_expenses, query_income), \"category_text\": string|null,",
                 " \"month_a\":\"YYYY-MM\",\"month_b\":\"YYYY-MM\" (compare_months), \"reply\": string (reply), \"category\": string (add_transaction)}",
+                "Use action \"finance\" for questions about reports, budgets, goals, forecasts and regular payments, and for requests to change them.",
+                "Its \"topic\" is one of ${Topic.entries.joinToString("|") { it.name }}. Extra fields: \"name\" (goal or payment title),",
+                "\"percent\" (positive = spend less), \"months\", \"day_of_month\". For topic OPEN put one of ${ReportSection.entries.joinToString("|")} into category_text.",
+                "Fill only what the user actually said; leave the rest null. The app computes all figures and asks to confirm every change.",
                 "category: a short general noun in the interface language. Reuse one of the existing categories whenever it fits, else name a new one",
                 "(never a brand, a person or a sentence). Existing categories: ${categories.joinToString(", ") { it.take(40) }}",
                 "Understand casual speech, slang and speech-recognition typos, and pick a data action whenever one fits.",
@@ -131,6 +135,11 @@ class GeminiAssistant(
                 monthB = s("month_b"),
                 reply = s("reply"),
                 category = s("category"),
+                topic = s("topic"),
+                percent = if (has("percent") && !isNull("percent")) optInt("percent") else null,
+                name = s("name"),
+                months = if (has("months") && !isNull("months")) optInt("months") else null,
+                dayOfMonth = if (has("day_of_month") && !isNull("day_of_month")) optInt("day_of_month") else null,
             )
         }
     }

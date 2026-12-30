@@ -37,6 +37,8 @@ sealed interface VoiceIntent {
 
     /** Свободный ответ ИИ на разговор или вопрос о приложении. Только текст: данных не меняет. */
     data class Reply(val text: String) : VoiceIntent
+    /** Вопрос об отчётах или просьба изменить данные. Изменения выполняются только после подтверждения. */
+    data class Finance(val request: FinanceRequest) : VoiceIntent
     data object Unknown : VoiceIntent
 }
 

@@ -219,4 +219,62 @@ class MainViewModelTest {
         val balances = runBlocking { app.container.accountRepository.observeBalances().first() }
         assertEquals(0L, balances.first { it.account.id == 4L }.balanceMinor)
     }
+
+    private fun budgets() = runBlocking { app.container.budgetRepository.observeAll().first() }
+    private fun goals() = runBlocking { app.container.goalRepository.observeProgress().first() }
+
+    private fun confirm(vm: MainViewModel, edit: (com.example.voicewallet.domain.ActionProposal) -> com.example.voicewallet.domain.ActionProposal = { it }) {
+        vm.confirmAction(edit(vm.action.value!!))
+        var waited = 0
+        while (vm.action.value != null && waited++ < 20) settle()
+    }
+
+    @Test
+    fun assistantChangesBudgetOnlyAfterConfirmation() {
+        val vm = MainViewModel(app)
+        runBlocking { app.container.budgetRepository.setLimit("fun", 500_000) }
+        say(vm, "Уменьши бюджет на развлечения до 3000 сомов")
+        assertEquals(300_000L, vm.action.value?.amountMinor)
+        assertEquals(500_000L, budgets().single().limitMinor)
+        confirm(vm)
+        assertEquals(300_000L, budgets().single().limitMinor)
+    }
+
+    @Test
+    fun staleProposalIsNotApplied() {
+        val vm = MainViewModel(app)
+        runBlocking { app.container.budgetRepository.setLimit("fun", 500_000) }
+        say(vm, "Уменьши бюджет на развлечения до 3000 сомов")
+        runBlocking { app.container.budgetRepository.setLimit("fun", 700_000) }
+        vm.confirmAction(vm.action.value!!)
+        settle()
+        assertNotNull(vm.saveState.value.error)
+        assertEquals(700_000L, budgets().single().limitMinor)
+    }
+
+    @Test
+    fun goalIsCreatedOnceAfterConfirmation() {
+        val vm = MainViewModel(app)
+        say(vm, "Создай цель накопить 50 000 сомов")
+        assertEquals(emptyList<Any>(), goals())
+        val proposal = vm.action.value!!.copy(name = "Телефон")
+        vm.confirmAction(proposal)
+        vm.confirmAction(proposal)
+        settle()
+        assertEquals(listOf(5_000_000L), goals().map { it.goal.targetMinor })
+
+        say(vm, "как продвигается моя цель?")
+        assertEquals("Телефон", vm.chat.value.last().rows.single().label)
+    }
+
+    @Test
+    fun followUpAsksAboutTheSameCategoryLastMonth() {
+        val vm = MainViewModel(app)
+        say(vm, "сколько я потратил на еду?")
+        val first = vm.chat.value.last().text
+        say(vm, "а в прошлом?")
+        val second = vm.chat.value.last().text
+        assertFalse(first == second)
+        assertNull(vm.draft.value)
+    }
 }

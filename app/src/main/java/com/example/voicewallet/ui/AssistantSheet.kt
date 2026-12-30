@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.NoodleMood
+import com.example.voicewallet.domain.ReportSection
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.BoxWithConstraints
 
 /**
@@ -159,7 +161,7 @@ fun AssistantSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(chat, key = { it.id }) { Bubble(it) }
+                        items(chat, key = { it.id }) { Bubble(it, onOpen = vm::openSection) }
                         if (listening) {
                             item(key = "live") {
                                 LiveBubble(partial ?: stringResource(R.string.listening))
@@ -258,7 +260,7 @@ private fun EmptyAssistant(onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun Bubble(m: ChatMessage) {
+private fun Bubble(m: ChatMessage, onOpen: (ReportSection) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val shape = if (m.fromUser) {
         RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp)
@@ -277,6 +279,31 @@ private fun Bubble(m: ChatMessage) {
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (m.fromUser) cs.onPrimary else cs.onSurface,
             )
+            m.rows.forEach { row ->
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        row.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.size(8.dp))
+                    Text(row.value, style = MaterialTheme.typography.bodyMedium)
+                }
+                row.progress?.let {
+                    Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(CircleShape).background(cs.surfaceContainerHighest)) {
+                        Box(Modifier.fillMaxWidth(it.coerceIn(0f, 1f)).fillMaxHeight().background(cs.primary))
+                    }
+                }
+            }
+            m.section?.let { section ->
+                TextButton(onClick = { onOpen(section) }) {
+                    Text(stringResource(R.string.as_open, stringResource(AssistantText.title(section))))
+                }
+            }
             if (!m.fromUser) {
                 Spacer(Modifier.height(4.dp))
                 Text(

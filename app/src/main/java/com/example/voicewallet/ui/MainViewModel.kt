@@ -1,5 +1,19 @@
 package com.example.voicewallet.ui
 
+import com.example.voicewallet.domain.ActionPlanner
+import com.example.voicewallet.domain.ActionProposal
+import com.example.voicewallet.domain.Answer
+import com.example.voicewallet.domain.AnswerRow
+import com.example.voicewallet.domain.CategoryFinder
+import com.example.voicewallet.domain.DialogContext
+import com.example.voicewallet.domain.FinanceParser
+import com.example.voicewallet.domain.FinanceReports
+import com.example.voicewallet.domain.FinanceRequest
+import com.example.voicewallet.domain.FinanceSnapshot
+import com.example.voicewallet.domain.Plan
+import com.example.voicewallet.domain.ReportSection
+import com.example.voicewallet.domain.Texts
+import com.example.voicewallet.domain.Topic
 import com.example.voicewallet.data.OccurrenceStatus
 import com.example.voicewallet.data.RepeatPeriod
 import com.example.voicewallet.domain.Forecasting
@@ -159,7 +173,15 @@ data class Summary(val income: Long = 0, val expense: Long = 0) {
 data class AssistantReply(val text: String, val ai: Boolean = false)
 
 /** Реплика в диалоге с помощником. [ai] — ответ получен с помощью ИИ, а не локальных правил. */
-data class ChatMessage(val id: Long, val fromUser: Boolean, val text: String, val ai: Boolean = false)
+data class ChatMessage(
+    val id: Long,
+    val fromUser: Boolean,
+    val text: String,
+    val ai: Boolean = false,
+    /** Компактная карточка с цифрами и раздел, который можно открыть из ответа. */
+    val rows: List<AnswerRow> = emptyList(),
+    val section: ReportSection? = null,
+)
 
 /** Денежное действие, которое помощник разобрал, но выполнит только после подтверждения в диалоге. */
 sealed interface PendingAction {
@@ -189,6 +211,7 @@ sealed interface UiEvent {
     data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
     /** Короткое сообщение пользователю (результат экспорта, восстановления). */
     data class Notice(val text: String) : UiEvent
+    data class Open(val section: ReportSection) : UiEvent
 }
 
 /** Проверенная копия, ждущая подтверждения: до него текущие данные не трогаются. */
@@ -1017,6 +1040,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Всё, что в памяти ссылалось на старые данные, сбрасываем.
             _draft.value = null
             _pending.value = null
+            _action.value = null
             _filter.value = TxFilter()
             _datePreset.value = DatePreset.ALL
             _analyticsAccount.value = null
@@ -1046,12 +1070,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearChat() {
         _chat.value = emptyList()
+        dialog = DialogContext()
+        _action.value = null
         resetAssistant()
     }
 
-    private fun addChat(fromUser: Boolean, text: String, ai: Boolean = false) {
+    private fun addChat(fromUser: Boolean, text: String, ai: Boolean = false, answer: Answer? = null) {
         // Историю диалога держим в памяти, не в базе, и не длиннее 40 реплик.
-        _chat.value = (_chat.value + ChatMessage(++chatId, fromUser, text, ai)).takeLast(40)
+        _chat.value = (_chat.value + ChatMessage(++chatId, fromUser, text, ai, answer?.rows.orEmpty(), answer?.section)).takeLast(40)
     }
 
     /** Есть ли у приложения настроенный ИИ-прокси (адрес и токен заданы при сборке). */
@@ -1065,8 +1091,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _aiEnabled.value = on
     }
 
-    private fun say(text: String, source: TxSource) {
-        addChat(fromUser = false, text = text, ai = lastViaAi)
+    private fun say(text: String, source: TxSource, answer: Answer? = null) {
+        addChat(fromUser = false, text = text, ai = lastViaAi, answer = answer)
         _reply.value = AssistantReply(text, lastViaAi)
         if (source == TxSource.VOICE && settings.voiceReplies) speaker.speak(text, speechLocale())
     }
@@ -1122,13 +1148,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
-        var parsed = IntentParser.parse(text, refs, today)
+        // Вопросы об отчётах и изменения разбираются на устройстве: внешнему ИИ такую фразу не отправляем.
+        val local = FinanceParser.parse(text, dialog)
+        var parsed: VoiceIntent = local?.let { VoiceIntent.Finance(it) } ?: IntentParser.parse(text, refs, today)
         lastViaAi = false
         // Если ИИ включён и настроен, каждую фразу разбирает он; локальный разбор остаётся запасным.
         // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
         val assistant = container.assistant
         // «Плюс/минус на счёт» локальный разбор понимает сам: внешний ИИ такого намерения не знает.
-        if (assistant != null && settings.aiAssistant && parsed !is VoiceIntent.ChangeBalance) {
+        if (assistant != null && settings.aiAssistant && local == null && parsed !is VoiceIntent.ChangeBalance) {
             val ai = assistant.interpret(
                 text = text,
                 lang = Appearance.language(getApplication()),
@@ -1148,6 +1176,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        // «А в прошлом?» после вопроса о тратах или доходах идёт прежним путём ответа.
+        (parsed as? VoiceIntent.Finance)?.request?.let { r ->
+            val period = r.period ?: Period.THIS_MONTH
+            if (r.topic == Topic.SPENT) parsed = VoiceIntent.QuerySpent(period, r.categoryText)
+            if (r.topic == Topic.INCOME) parsed = VoiceIntent.QueryIncome(period)
+        }
+        remember(parsed)
         var fx: FxQuote? = null
         // Неоднозначную фразу не превращаем в операцию молча, даже если ИИ уверен в ответе.
         val check = PhraseGuard.check(text)
@@ -1298,7 +1333,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     say(str(R.string.ans_spent, periodPhrase(intent.period), Money.format(QueryEngine.spent(txs, intent.period, today, zone))), source)
                 } else {
                     val names = categories.value.filter { it.type == TxType.EXPENSE }.associate { it.id to categoryName(it.id) }
-                    val keys = CategoryMatcher.match(phrase, anyLanguageNames(names.keys)).ifEmpty {
+                    val known = anyLanguageNames(names.keys)
+                    val keys = CategoryMatcher.match(phrase, known).ifEmpty { setOfNotNull(CategoryFinder.find(phrase, known)) }.ifEmpty {
                         setOfNotNull(RuleCategorizer().categorize(phrase, TxType.EXPENSE)?.key?.takeIf { it in names })
                     }
                     if (keys.isEmpty()) {
@@ -1361,7 +1397,169 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 say(str(R.string.ans_income, periodPhrase(intent.period), Money.format(sum)), source)
             }
             is VoiceIntent.Reply -> say(intent.text, source)
+            is VoiceIntent.Finance -> handleFinance(intent.request, today, zone, source)
             VoiceIntent.Unknown -> say(str(R.string.ans_unknown), source)
+        }
+    }
+
+    // ---- отчёты и действия помощника ----
+
+    /** Тема и параметры последнего вопроса. Только в памяти, сбрасывается вместе с чатом. */
+    private var dialog = DialogContext()
+
+    private val _action = MutableStateFlow<ActionProposal?>(null)
+    /** Изменение, которое ждёт подтверждения пользователя. */
+    val action: StateFlow<ActionProposal?> = _action.asStateFlow()
+
+    private val _plansPage = MutableStateFlow(0)
+    /** 0 — прогноз, 1 — регулярные платежи. */
+    val plansPage: StateFlow<Int> = _plansPage.asStateFlow()
+
+    fun setPlansPage(page: Int) { _plansPage.value = page }
+
+    private fun remember(intent: VoiceIntent) {
+        val request = when (intent) {
+            is VoiceIntent.QuerySpent -> FinanceRequest(Topic.SPENT, intent.period, intent.categoryText)
+            is VoiceIntent.QueryIncome -> FinanceRequest(Topic.INCOME, intent.period)
+            is VoiceIntent.QueryTopExpenses -> FinanceRequest(Topic.TOP_CATEGORIES, intent.period)
+            is VoiceIntent.QueryBudgetLeft -> FinanceRequest(Topic.BUDGETS)
+            // Переход на другое дело обрывает ожидание ответа на уточнение.
+            else -> null
+        }
+        dialog = if (request != null) dialog.remember(request) else dialog.copy(pending = null)
+    }
+
+    private suspend fun snapshot(today: LocalDate, zone: ZoneId): FinanceSnapshot {
+        val balances = accountRepo.observeBalances().first().filter { !it.account.isArchived }
+        return FinanceSnapshot(
+            today = today,
+            zone = zone,
+            balanceMinor = balances.sumOf { it.balanceMinor },
+            activeAccounts = balances.map { it.account.id }.toSet(),
+            transactions = repo.observeAll().first(),
+            adjustments = accountRepo.observeAdjustments().first(),
+            budgets = budgetRepo.observeAll().first(),
+            goals = goalRepo.observeProgress().first(),
+            contributions = goalRepo.observeContributions().first(),
+            schedules = recurringRepo.observeAll().first(),
+            occurrences = recurringRepo.observeOccurrences().first(),
+        )
+    }
+
+    private suspend fun handleFinance(request: FinanceRequest, today: LocalDate, zone: ZoneId, source: TxSource) {
+        val previous = dialog.last
+        val expenseIds = categories.value.ifEmpty { categoryRepo.observeAll().first() }
+            .filter { it.type == TxType.EXPENSE }.map { it.id }
+        val known = anyLanguageNames(expenseIds)
+        val named = request.categoryText?.let { CategoryFinder.find(it, known) }
+        // Категорию из предыдущего вопроса берём, только если речь о том же разделе или это просьба изменить.
+        val inherited = previous?.takeIf { it.target == request.target || request.topic.changes || request.topic == Topic.SCENARIO }
+            ?.categoryText?.let { CategoryFinder.find(it, known) }
+        val category = named ?: inherited
+        val texts = Texts { msg, args -> str(AssistantText.resource(msg), *args) }
+        val data = snapshot(today, zone)
+        val reports = FinanceReports(data, texts, ::categoryName)
+        // Запоминаем найденную категорию, чтобы «а на такси?» и «а если меньше?» знали, о чём речь.
+        val kept = request.copy(categoryText = named?.let { request.categoryText } ?: previous?.categoryText?.takeIf { inherited != null })
+
+        if (request.topic == Topic.OPEN) {
+            val section = request.section ?: previous?.target ?: ReportSection.OVERVIEW
+            open(section, request)
+            return
+        }
+        if (request.topic.changes) {
+            val contextName = previous?.takeIf { it.target == request.target }?.name
+            when (val plan = ActionPlanner.plan(request, data, reports, category, contextName)) {
+                is Plan.Clarify -> {
+                    dialog = dialog.copy(pending = request.takeIf { plan.ask in AssistantText.awaitsAnswer })
+                    say(str(AssistantText.question(plan.ask)), source)
+                }
+                is Plan.Propose -> {
+                    dialog = dialog.remember(kept.copy(name = plan.action.name.ifBlank { null }))
+                    val tx = plan.action.oldTransaction
+                    if (request.topic == Topic.EDIT_LAST_TX && tx != null) {
+                        // Обычная форма операции и есть подтверждение.
+                        edit(tx.copy(amountMinor = request.amountMinor ?: tx.amountMinor))
+                        say(str(R.string.ans_draft_ready), source)
+                    } else {
+                        say(str(R.string.as_confirm_hint), source)
+                        _action.value = plan.action
+                    }
+                }
+            }
+            return
+        }
+        val needsCategory = request.topic in setOf(Topic.AVERAGE, Topic.TREND, Topic.COMPARE, Topic.SCENARIO, Topic.BUDGETS)
+        val answer = reports.answer(request, category.takeIf { needsCategory })
+        dialog = dialog.remember(kept)
+        say(answer.text, source, answer)
+    }
+
+    private fun open(section: ReportSection, request: FinanceRequest? = null) {
+        when {
+            request?.months == 3 -> setAnalyticsPeriod(AnalyticsPeriod.LAST_3_MONTHS)
+            request?.period == Period.LAST_MONTH -> setAnalyticsPeriod(AnalyticsPeriod.LAST_MONTH)
+            request?.period == Period.THIS_MONTH -> setAnalyticsPeriod(AnalyticsPeriod.THIS_MONTH)
+            request?.period == Period.THIS_YEAR -> setAnalyticsPeriod(AnalyticsPeriod.THIS_YEAR)
+        }
+        if (section == ReportSection.FORECAST) setPlansPage(0)
+        if (section == ReportSection.PAYMENTS) setPlansPage(1)
+        viewModelScope.launch { _events.send(UiEvent.Open(section)) }
+    }
+
+    fun openSection(section: ReportSection) = open(section)
+
+    fun dismissAction() {
+        if (_saveState.value.saving) return
+        clearSaveError()
+        _action.value = null
+    }
+
+    /** Выполняет подтверждённое изменение через прежние репозитории. [edited] — то, что пользователь видел и поправил. */
+    fun confirmAction(edited: ActionProposal) {
+        if (_action.value == null) return
+        commit({ execute(edited) }) { _action.value = null }
+    }
+
+    private suspend fun execute(a: ActionProposal): OpResult<*> {
+        val invalid = OpResult.Err(FinanceError.INVALID_AMOUNT)
+        val stale = OpResult.Err(FinanceError.STALE)
+        suspend fun currentLimit() = budgetRepo.observeAll().first().firstOrNull { it.categoryId == a.categoryKey }?.limitMinor
+        suspend fun unchanged() = recurringRepo.observeAll().first().any { it == a.oldSchedule }
+        return when (a.topic) {
+            Topic.SET_BUDGET -> when {
+                currentLimit() != a.oldAmountMinor -> stale
+                else -> budgetRepo.setLimit(a.categoryKey.orEmpty(), a.amountMinor ?: return invalid)
+            }
+            Topic.DELETE_BUDGET ->
+                if (currentLimit() != a.oldAmountMinor) stale else OpResult.Ok(budgetRepo.remove(a.categoryKey.orEmpty()))
+            Topic.CREATE_GOAL ->
+                if (goalRepo.observeProgress().first().any { it.goal.name.equals(a.name.trim(), ignoreCase = true) }) {
+                    OpResult.Err(FinanceError.DUPLICATE_NAME)
+                } else goalRepo.create(a.name, a.amountMinor ?: return invalid)
+            Topic.EDIT_GOAL -> goalRepo.setTarget(a.goalId, a.amountMinor ?: return invalid, a.oldAmountMinor ?: return stale)
+            Topic.ADD_PAYMENT, Topic.EDIT_PAYMENT -> {
+                if (a.topic == Topic.EDIT_PAYMENT && !unchanged()) return stale
+                val same = recurringRepo.observeAll().first()
+                    .any { it.id != a.oldSchedule?.id && it.title.equals(a.name.trim(), ignoreCase = true) && it.period == a.repeat }
+                if (a.topic == Topic.ADD_PAYMENT && same) return OpResult.Err(FinanceError.DUPLICATE_NAME)
+                recurringRepo.save(
+                    RecurringInput(
+                        a.oldSchedule?.id ?: 0, a.type, a.amountMinor ?: return invalid, a.categoryKey.orEmpty(), a.name,
+                        a.accountId, a.repeat, a.date ?: return stale,
+                    ),
+                )
+            }
+            Topic.DELETE_PAYMENT -> if (!unchanged()) stale else OpResult.Ok(recurringRepo.delete(a.oldSchedule!!.id))
+            Topic.CREATE_CATEGORY -> categoryRepo.create(a.name, a.type, "star", CATEGORY_COLORS.first(), namesOfType(a.type))
+            Topic.DELETE_LAST_TX -> {
+                val tx = a.oldTransaction ?: return stale
+                if (repo.observeAll().first().none { it == tx }) return stale
+                repo.delete(tx)
+                _events.send(UiEvent.Deleted(tx))
+                OpResult.Ok(Unit)
+            }
+            else -> OpResult.Err(FinanceError.STALE)
         }
     }
 
@@ -1490,6 +1688,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         FinanceError.INVALID_AMOUNT -> R.string.err_amount
         FinanceError.SAME_ACCOUNT -> R.string.err_same_account
         FinanceError.ACCOUNT_ARCHIVED -> R.string.err_account_archived
+        FinanceError.STALE -> R.string.as_err_stale
+        FinanceError.DUPLICATE_NAME -> R.string.as_err_duplicate
+        FinanceError.BLANK_NAME -> R.string.name_required
         else -> R.string.err_save_retry
     }
 
