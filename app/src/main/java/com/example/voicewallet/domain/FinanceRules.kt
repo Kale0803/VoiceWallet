@@ -19,6 +19,8 @@ enum class FinanceError {
     ALREADY_RECORDED,
     /** Срок платежа ещё не наступил или расписание на паузе. */
     NOT_DUE,
+    /** Данные изменились, пока пользователь подтверждал. */
+    STALE,
 }
 
 sealed interface OpResult<out T> {

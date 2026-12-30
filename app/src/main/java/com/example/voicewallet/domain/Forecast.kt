@@ -71,8 +71,10 @@ object Forecasting {
         zone: ZoneId,
         /** Разовые платежи, которые уже записаны или пропущены: это не «пауза». */
         finished: Set<Long> = emptySet(),
+        /** Другой последний день прогноза (помощник: «через полгода», «до зарплаты»). */
+        endOverride: LocalDate? = null,
     ): Forecast {
-        val end = horizon.end(today)
+        val end = endOverride ?: horizon.end(today)
         val (usable, archived) = schedules.filter { it.isEnabled }.partition { it.accountId in activeAccounts }
         val events = usable.flatMap { s ->
             val anchor = LocalDate.ofEpochDay(s.anchorDay)

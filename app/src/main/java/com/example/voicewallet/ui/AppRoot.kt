@@ -106,6 +106,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.DuplicateCheck
 import com.example.voicewallet.domain.Money
+import com.example.voicewallet.domain.ReportSection
 import com.example.voicewallet.voice.VoiceRecognizer
 import kotlinx.coroutines.launch
 
@@ -148,6 +149,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
     val voiceState by vm.voice.state.collectAsStateWithLifecycle()
     val reply by vm.reply.collectAsStateWithLifecycle()
     val pending by vm.pending.collectAsStateWithLifecycle()
+    val action by vm.action.collectAsStateWithLifecycle()
     val saveState by vm.saveState.collectAsStateWithLifecycle()
     val savedMsg = stringResource(R.string.ans_saved)
 
@@ -220,6 +222,18 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 UiEvent.Failure -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(context.getString(R.string.err_generic))
+                }
+                is UiEvent.Open -> {
+                    showAssistant = false
+                    vm.abandonAssistant()
+                    statsSection = when (event.section) {
+                        ReportSection.OVERVIEW -> 0
+                        ReportSection.ANALYTICS -> 1
+                        ReportSection.BUDGETS -> 2
+                        ReportSection.GOALS -> 3
+                        ReportSection.FORECAST, ReportSection.PAYMENTS -> 4
+                    }
+                    tab = 2
                 }
                 is UiEvent.Notice -> scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
@@ -381,7 +395,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 // Не поверх заставки, форм, диалогов и записи голоса: реакция ждёт, пока они закроются.
                 NoodleReactionHost(
                     noodle = vm.noodle,
-                    blocked = coins.isNotEmpty() || covered || showSecretRoom || onAchievementsPage || busy || showAssistant || showTransfer || pending != null || draft != null,
+                    blocked = coins.isNotEmpty() || covered || showSecretRoom || onAchievementsPage || busy || showAssistant || showTransfer || pending != null || action != null || draft != null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp),
@@ -414,7 +428,7 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
         // Монета — только над главной и когда ничего не открыто; иначе ждёт своей очереди.
         val coin = coins.firstOrNull()
         if (coin != null && tab == 0 && !onAchievementsPage && !covered && !showSecretRoom &&
-            !busy && !showAssistant && !showTransfer && pending == null && draft == null
+            !busy && !showAssistant && !showTransfer && pending == null && action == null && draft == null
         ) {
             key(coin) { CoinTossOverlay(coin, onDismiss = vm::dismissCoin) }
         }
@@ -459,6 +473,13 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                 )
             }
             null -> Unit
+        }
+
+        // Изменения из помощника: только после подтверждения в этой форме.
+        action?.let { a ->
+            key(a) {
+                AssistantActionForm(a, activeAccounts, saveState, onDismiss = vm::dismissAction, onConfirm = vm::confirmAction)
+            }
         }
 
         draft?.let { d ->

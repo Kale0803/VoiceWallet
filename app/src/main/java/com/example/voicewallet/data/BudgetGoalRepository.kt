@@ -37,10 +37,24 @@ class GoalRepository(private val db: AppDatabase, private val accounts: AccountR
         goals.map { GoalProgress(it, saved[it.id] ?: 0L) }
     }
 
+    fun observeContributions(): Flow<List<GoalContributionEntity>> = dao.observeContributions()
+
     suspend fun create(name: String, targetMinor: Long): OpResult<Long> {
         val clean = FinanceRules.normalizeName(name) ?: return OpResult.Err(FinanceError.BLANK_NAME)
         if (targetMinor <= 0) return OpResult.Err(FinanceError.INVALID_AMOUNT)
         return OpResult.Ok(dao.insertGoal(GoalEntity(name = clean, targetMinor = targetMinor, createdAt = System.currentTimeMillis())))
+    }
+
+    /** Новая сумма цели. [expectedOld] — та, что видел пользователь: если уже другая, не меняем. */
+    suspend fun setTarget(goalId: Long, targetMinor: Long, expectedOld: Long): OpResult<Unit> {
+        if (targetMinor <= 0) return OpResult.Err(FinanceError.INVALID_AMOUNT)
+        return db.withTransaction {
+            val goal = dao.getGoal(goalId)?.takeIf { it.deletedAt == null }
+                ?: return@withTransaction OpResult.Err(FinanceError.GOAL_NOT_FOUND)
+            if (goal.targetMinor != expectedOld) return@withTransaction OpResult.Err(FinanceError.STALE)
+            dao.setTarget(goalId, targetMinor)
+            OpResult.Ok(Unit)
+        }
     }
 
     /**
