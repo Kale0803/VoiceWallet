@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -129,6 +130,8 @@ fun BalanceCard(
     interactive: Boolean = true,
     /** Наклон за движением телефона; выключается в студии карточек. */
     tiltEnabled: Boolean = true,
+    /** Тень под карточкой. В карусели студии выключена: пейджер обрезал бы её прямоугольником. */
+    elevated: Boolean = true,
 ) {
     val currency = stringResource(R.string.currency_symbol)
     val month = remember { DateTimeFormatter.ofPattern("LLL", Locale.getDefault()).format(LocalDate.now()) }
@@ -205,7 +208,7 @@ fun BalanceCard(
                 rotationY = flip + tilt.offset.value.x * TILT_DEGREES
                 rotationX = -tilt.offset.value.y * TILT_DEGREES
             }
-            .shadow(18.dp, shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
+            .shadow(if (elevated) 18.dp else 0.dp, shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape)
             .drawBehind { style.background(this, isDark) }
             .then(
@@ -228,11 +231,21 @@ fun BalanceCard(
         }
         // Лицевая сторона остаётся в разметке и под оборотом: высота карточки не прыгает.
         Column(if (showBack) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) {
-            Box(if (skin != null) Modifier.fillMaxWidth().clipToBounds().minHeightForWidth(2f) else Modifier.fillMaxWidth()) {
+            val artHeight = when {
+                skin == null -> Modifier
+                skin.framed -> {
+                    val art = painterResource(skin.art).intrinsicSize
+                    Modifier.clipToBounds().minHeightForArt(art.width / art.height, ART_INSET)
+                }
+                else -> Modifier.clipToBounds().minHeightForWidth(2f)
+            }
+            // Текст на картинке с рамкой отступает дальше, чтобы не лечь на орнамент.
+            val textPad = maxOf(pad, skin?.framePadding ?: pad)
+            Box(Modifier.fillMaxWidth().then(artHeight)) {
                 if (skin != null) {
                     SkinArtLayers(skin, style.colors.first(), animated, tilt.offset) { bounce.value }
                 }
-                Column(Modifier.fillMaxWidth().padding(start = pad, top = pad, end = pad)) {
+                Column(Modifier.fillMaxWidth().padding(start = textPad, top = textPad, end = textPad)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             stringResource(R.string.total_balance),
