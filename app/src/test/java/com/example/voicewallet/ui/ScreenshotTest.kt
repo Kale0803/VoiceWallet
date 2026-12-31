@@ -75,16 +75,16 @@ import java.time.ZoneId
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
-open class ScreenshotTest {
+abstract class ScreenshotBase {
     protected open val prefix = ""
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private val out = File("build/screenshots").apply { mkdirs() }
-    private val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
+    protected val app get() = ApplicationProvider.getApplicationContext<VoiceWalletApp>()
 
-    private fun text(id: Int) = rule.activity.getString(id)
+    protected fun text(id: Int) = rule.activity.getString(id)
 
-    private fun settle() {
+    protected fun settle() {
         // Бесконечные анимации не дают Compose «затихнуть», поэтому часы ведём вручную.
         rule.mainClock.autoAdvance = false
         repeat(3) {
@@ -96,7 +96,7 @@ open class ScreenshotTest {
         rule.mainClock.advanceTimeBy(600)
     }
 
-    private fun click(label: String) {
+    protected fun click(label: String) {
         settle()
         val node = rule.onAllNodesWithText(label).onFirst()
         // Вкладка отчётов на узком экране может быть за краем: касание туда не попадёт, вызываем само действие.
@@ -104,7 +104,7 @@ open class ScreenshotTest {
         else node.performClick()
     }
 
-    private fun shot(name: String) {
+    protected fun shot(name: String) {
         settle()
         // captureToImage ждёт «тишины» и упирается в таймаут из-за бесконечных анимаций,
         // поэтому рисуем окно напрямую на Bitmap (Robolectric NATIVE это поддерживает).
@@ -122,7 +122,31 @@ open class ScreenshotTest {
         File(out, "$prefix$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun seed(history: Boolean = false) {
+    /** Прошлые расходы для сравнения и расписание регулярного платежа. */
+    private suspend fun seedHistory() {
+        val day = 24 * 3_600_000L
+        val now = System.currentTimeMillis()
+        listOf(
+            Triple(75, "food", 900_00L), Triple(35, "food", 1_200_00L),
+            Triple(34, "entertainment", 600_00L), Triple(33, "transport", 3_000_00L),
+        ).forEach { (ago, category, amount) ->
+            app.container.repository.save(
+                TransactionEntity(
+                    type = TxType.EXPENSE, amountMinor = amount, categoryKey = category, note = "",
+                    timestamp = now - ago * day, accountId = 2,
+                ),
+            )
+        }
+        val saved = app.container.recurringRepository.save(
+            RecurringInput(
+                type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
+                accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
+            ),
+        )
+        check(saved is OpResult.Ok) { "Расписание не сохранилось: $saved" }
+    }
+
+    protected fun seed(history: Boolean = false) {
         val repo = app.container.repository
         val now = System.currentTimeMillis()
         val h = 3_600_000L
@@ -153,7 +177,7 @@ open class ScreenshotTest {
         }
     }
 
-    private fun waitForData() {
+    protected fun waitForData() {
         try {
             // Ждём итоговую сумму на карточке: список операций на низком экране может быть ниже края
             // и тогда в разметке его ещё нет.
@@ -170,13 +194,18 @@ open class ScreenshotTest {
     }
 
     /** Монеты за достижения из тестовых данных закрываем, чтобы они не перехватывали нажатия. */
-    private fun dismissCoins() {
+    protected fun dismissCoins() {
         val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
         settle()
         rule.runOnUiThread { while (vm.coinQueue.value.isNotEmpty()) vm.dismissCoin() }
         settle()
     }
+}
 
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+open class ScreenshotTest : ScreenshotBase() {
     @Test fun screens() {
         seed()
         waitForData()
@@ -208,81 +237,6 @@ open class ScreenshotTest {
     }
 
     /** Нижняя часть отчётов: ленивый список рисует её только после прокрутки, поэтому нужен свой кадр. */
-    @Test fun reportDetails() {
-        // Всё пишется одним заходом: добавленное позже в этой тестовой среде до открытого экрана не доходит.
-        seed(history = true)
-        dismissCoins()
-        click(text(R.string.tab_stats))
-        click(text(R.string.analytics_title))
-        // Экран должен видеть добавленную историю и расписание, иначе снимки ниже ничего не проверяют.
-        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        fun ready() = vm.recurring.value.size == 1 && vm.analytics.value.comparison == PeriodComparison.OK
-        var tries = 0
-        while (!ready() && tries++ < 30) settle()
-        check(ready()) {
-            val inDb = runBlocking {
-                "${app.container.repository.observeAll().first().size} операций, " +
-                    "${app.container.recurringRepository.observeAll().first().size} расписаний"
-            }
-            "На экране: операций ${vm.transactions.value.size}, расписаний ${vm.recurring.value.size}, " +
-                "сравнение ${vm.analytics.value.comparison}. В базе: $inDb"
-        }
-        scrollTo(text(R.string.an_by_category), 1_200f)
-        shot("31b-analytics-categories")
-        scrollTo(text(R.string.an_regular_open), 300f)
-        shot("31c-analytics-regular")
-        click(text(R.string.goals_title))
-        shot("33b-goals-topup")
-    }
-
-    /**
-     * Прокрутка шагами. performScrollToNode здесь нельзя: часы стоят, анимация прокрутки не идёт,
-     * и он крутится бесконечно.
-     */
-    private fun scrollTo(label: String, extraPx: Float) {
-        repeat(20) {
-            settle()
-            val visible = rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.boundsInRoot.height > 0f }
-            if (visible) {
-                scrollDown(extraPx)
-                return
-            }
-            scrollDown(900f)
-        }
-        error("Не удалось прокрутить до: $label")
-    }
-
-    private fun scrollDown(px: Float) {
-        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
-            .onFirst()
-            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
-        settle()
-    }
-
-    /** Прошлые расходы для сравнения и расписание регулярного платежа. */
-    private suspend fun seedHistory() {
-        val day = 24 * 3_600_000L
-        val now = System.currentTimeMillis()
-        listOf(
-            Triple(75, "food", 900_00L), Triple(35, "food", 1_200_00L),
-            Triple(34, "entertainment", 600_00L), Triple(33, "transport", 3_000_00L),
-        ).forEach { (ago, category, amount) ->
-            app.container.repository.save(
-                TransactionEntity(
-                    type = TxType.EXPENSE, amountMinor = amount, categoryKey = category, note = "",
-                    timestamp = now - ago * day, accountId = 2,
-                ),
-            )
-        }
-        val saved = app.container.recurringRepository.save(
-            RecurringInput(
-                type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
-                accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
-            ),
-        )
-        check(saved is OpResult.Ok) { "Расписание не сохранилось: $saved" }
-    }
-
     /** Настоящий экран на настоящей базе. Карточки выводов проверяются в [ScreenshotInsightsTest]. */
     @Test fun insights() {
         seed()
@@ -606,4 +560,71 @@ class ScreenshotCardsTest {
         File("build/screenshots").mkdirs()
         File("build/screenshots/$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+}
+
+/**
+ * Нижняя часть отчётов: сравнение категорий, регулярные расходы, пополнение цели.
+ * Отдельный класс с одним тестом: после соседнего теста открытый экран здесь видел его данные, а не свои.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w411dp-h891dp-xxhdpi")
+open class ScreenshotReportTest : ScreenshotBase() {
+    @Test fun reportDetails() {
+        // Всё пишется одним заходом: добавленное позже в этой тестовой среде до открытого экрана не доходит.
+        seed(history = true)
+        dismissCoins()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        // Экран должен видеть добавленную историю и расписание, иначе снимки ниже ничего не проверяют.
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        fun ready() = vm.recurring.value.size == 1 && vm.analytics.value.comparison == PeriodComparison.OK
+        var tries = 0
+        while (!ready() && tries++ < 30) settle()
+        check(ready()) {
+            val inDb = runBlocking {
+                "${app.container.repository.observeAll().first().size} операций, " +
+                    "${app.container.recurringRepository.observeAll().first().size} расписаний"
+            }
+            "На экране: операций ${vm.transactions.value.size}, расписаний ${vm.recurring.value.size}, " +
+                "сравнение ${vm.analytics.value.comparison}. В базе: $inDb"
+        }
+        scrollTo(text(R.string.an_by_category), 1_200f)
+        shot("31b-analytics-categories")
+        scrollTo(text(R.string.an_regular_open), 300f)
+        shot("31c-analytics-regular")
+        click(text(R.string.goals_title))
+        shot("33b-goals-topup")
+    }
+
+    /**
+     * Прокрутка шагами. performScrollToNode здесь нельзя: часы стоят, анимация прокрутки не идёт,
+     * и он крутится бесконечно.
+     */
+    private fun scrollTo(label: String, extraPx: Float) {
+        repeat(20) {
+            settle()
+            val visible = rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.boundsInRoot.height > 0f }
+            if (visible) {
+                scrollDown(extraPx)
+                return
+            }
+            scrollDown(900f)
+        }
+        error("Не удалось прокрутить до: $label")
+    }
+
+    private fun scrollDown(px: Float) {
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
+        settle()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w320dp-h640dp-night-xhdpi")
+class ScreenshotReportSmallDarkTest : ScreenshotReportTest() {
+    override val prefix = "small-dark-"
 }
