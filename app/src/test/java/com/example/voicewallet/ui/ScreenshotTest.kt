@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -41,6 +44,8 @@ import com.example.voicewallet.VoiceWalletApp
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.AccountEntity
 import com.example.voicewallet.data.AccountType
+import com.example.voicewallet.data.RecurringInput
+import com.example.voicewallet.data.RepeatPeriod
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.data.TxType
@@ -194,6 +199,54 @@ open class ScreenshotTest {
         shot("32-budgets")
         click(text(R.string.goals_title))
         shot("33-goals")
+    }
+
+    /** Нижняя часть отчётов: ленивый список рисует её только после прокрутки, поэтому нужен свой кадр. */
+    @Test fun reportDetails() {
+        seed()
+        waitForData()
+        dismissCoins()
+        seedHistory()
+        click(text(R.string.tab_stats))
+        click(text(R.string.analytics_title))
+        scrollTo(text(R.string.an_by_category))
+        shot("31b-analytics-categories")
+        scrollTo(text(R.string.an_regular_open))
+        shot("31c-analytics-regular")
+        click(text(R.string.goals_title))
+        shot("33b-goals-topup")
+    }
+
+    private fun scrollTo(label: String) {
+        settle()
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(label))
+    }
+
+    /** Прошлые расходы для сравнения, расписание и пополнение цели. */
+    private fun seedHistory() {
+        val day = 24 * 3_600_000L
+        val now = System.currentTimeMillis()
+        runBlocking {
+            listOf(
+                Triple(75, "food", 900_00L), Triple(35, "food", 1_200_00L),
+                Triple(34, "entertainment", 600_00L), Triple(33, "transport", 3_000_00L),
+            ).forEach { (ago, category, amount) ->
+                app.container.repository.save(
+                    TransactionEntity(
+                        type = TxType.EXPENSE, amountMinor = amount, categoryKey = category, note = "",
+                        timestamp = now - ago * day, accountId = 2,
+                    ),
+                )
+            }
+            app.container.recurringRepository.save(
+                RecurringInput(
+                    type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
+                    accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
+                ),
+            )
+            val goal = app.container.goalRepository.observeProgress().first().first()
+            app.container.goalRepository.contribute(goal.goal.id, 2, 10_000_00)
+        }
     }
 
     /** Настоящий экран на настоящей базе. Карточки выводов проверяются в [ScreenshotInsightsTest]. */
