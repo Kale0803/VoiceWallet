@@ -15,7 +15,7 @@ class StatsCalculatorTest {
         LocalDate.of(y, m, d).atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     private fun tx(type: TxType, amount: Long, cat: Category, ts: Long) =
-        TransactionEntity(type = type, amountMinor = amount, categoryKey = cat.key, note = "", timestamp = ts)
+        TransactionEntity(type = type, amountMinor = amount, categoryKey = cat.key, note = "", timestamp = ts, accountId = 1)
 
     private val dec = YearMonth.of(2026, 12)
 
@@ -28,7 +28,7 @@ class StatsCalculatorTest {
         )
         val s = StatsCalculator.forMonth(txs, TxType.EXPENSE, dec, ZoneOffset.UTC)
         assertEquals(500L, s.total)
-        assertEquals(listOf(Category.TRANSPORT, Category.FOOD), s.items.map { it.category })
+        assertEquals(listOf(Category.TRANSPORT.key, Category.FOOD.key), s.items.map { it.categoryKey })
         assertEquals(0.6f, s.items[0].share, 0.001f)
         assertEquals(1f, s.items.sumOf { it.share.toDouble() }.toFloat(), 0.001f)
     }

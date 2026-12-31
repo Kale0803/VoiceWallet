@@ -26,6 +26,8 @@ enum class Category(val key: String, val type: TxType, @StringRes val label: Int
         fun fromKey(key: String): Category =
             entries.firstOrNull { it.key == key } ?: OTHER_EXPENSE
 
+        fun fromKeyOrNull(key: String): Category? = entries.firstOrNull { it.key == key }
+
         fun forType(type: TxType): List<Category> = entries.filter { it.type == type }
 
         fun defaultFor(type: TxType): Category =

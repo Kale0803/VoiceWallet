@@ -1,9 +1,22 @@
 package com.example.voicewallet.data
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = AccountEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["accountId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index("accountId")],
+)
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val type: TxType,
@@ -13,6 +26,6 @@ data class TransactionEntity(
     val note: String,
     /** Unix time в миллисекундах. */
     val timestamp: Long,
-) {
-    val category: Category get() = Category.fromKey(categoryKey)
-}
+    val accountId: Long,
+    val source: TxSource = TxSource.MANUAL,
+)

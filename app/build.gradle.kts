@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -5,6 +6,11 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+// Firebase (Gemini) включается, только если рядом лежит app/google-services.json. Без него приложение собирается и работает как раньше.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 // Опциональный ключ для LLM-фолбэка категоризации. Кладётся в local.properties:
@@ -15,6 +21,11 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// Схемы Room (JSON) сохраняются в app/schemas — по ним проверяются миграции. Коммитить обязательно.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.example.voicewallet"
     compileSdk = 35
@@ -23,11 +34,13 @@ android {
         applicationId = "com.example.voicewallet"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 25
+        versionName = "1.19.2"
 
-        buildConfigField("String", "ANTHROPIC_API_KEY", "\"${localProps.getProperty("anthropic.apiKey", "")}\"")
-        buildConfigField("String", "LLM_MODEL", "\"claude-haiku-5-5\"")
+        // Секретного ключа Claude в приложении нет. ИИ работает через ваш прокси (см. server/README.md).
+        // Адрес и токен прокси не секрет в строгом смысле (они видны в APK), но и в репозиторий не попадают.
+        buildConfigField("String", "AI_PROXY_URL", "\"${localProps.getProperty("ai.proxyUrl", "")}\"")
+        buildConfigField("String", "AI_APP_TOKEN", "\"${localProps.getProperty("ai.appToken", "")}\"")
     }
 
     // Фиксированный ключ подписи, чтобы новые сборки ставились поверх старых.
@@ -44,6 +57,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
+            // Личное приложение: тот же ключ, что и раньше, чтобы обновление ставилось поверх без потери данных.
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -54,6 +70,11 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        // Образы Android для Robolectric берём с того же зеркала.
+        unitTests.all { it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2") }
     }
     buildFeatures {
         compose = true
@@ -79,7 +100,28 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.coroutines.android)
+    implementation(libs.firebase.ai)
+
+    // Блокировка приложения: официальный BiometricPrompt, FragmentActivity для него и
+    // зашифрованное хранилище настроек (PIN-хэш, переключатели) под Android Keystore.
+    implementation(libs.biometric)
+    implementation(libs.fragment.ktx)
+    implementation(libs.security.crypto)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.test.core)
+    testImplementation(bom)
+    testImplementation(libs.compose.ui.test)
+    debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Полный текст падения теста прямо в логе CI.
+tasks.withType<Test>().configureEach {
+    // Каждый класс в своём процессе: тесты экранов не должны зависеть от того, что осталось после соседних.
+    forkEvery = 1
+    // Зависший тест должен ронять сборку, а не держать её часами.
+    timeout.set(Duration.ofMinutes(15))
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

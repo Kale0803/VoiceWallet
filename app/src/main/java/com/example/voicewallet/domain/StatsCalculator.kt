@@ -1,13 +1,12 @@
 package com.example.voicewallet.domain
 
-import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.data.TxType
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 
-data class CategoryTotal(val category: Category, val amountMinor: Long, val share: Float)
+data class CategoryTotal(val categoryKey: String, val amountMinor: Long, val share: Float)
 
 data class MonthStats(val total: Long = 0, val items: List<CategoryTotal> = emptyList())
 
@@ -25,7 +24,7 @@ object StatsCalculator {
         }
         val total = filtered.sumOf { it.amountMinor }
         val items = filtered
-            .groupBy { it.category }
+            .groupBy { it.categoryKey }
             .map { (category, list) ->
                 val sum = list.sumOf { it.amountMinor }
                 CategoryTotal(category, sum, if (total > 0) sum.toFloat() / total else 0f)
