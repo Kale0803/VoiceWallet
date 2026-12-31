@@ -21,9 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.hasScrollToNodeAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -209,17 +208,36 @@ open class ScreenshotTest {
         seedHistory()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
-        scrollTo(text(R.string.an_by_category))
+        scrollTo(text(R.string.an_by_category), 1_200f)
         shot("31b-analytics-categories")
-        scrollTo(text(R.string.an_regular_open))
+        scrollTo(text(R.string.an_regular_open), 300f)
         shot("31c-analytics-regular")
         click(text(R.string.goals_title))
         shot("33b-goals-topup")
     }
 
-    private fun scrollTo(label: String) {
+    /**
+     * Прокрутка шагами. performScrollToNode здесь нельзя: часы стоят, анимация прокрутки не идёт,
+     * и он крутится бесконечно.
+     */
+    private fun scrollTo(label: String, extraPx: Float) {
+        repeat(20) {
+            settle()
+            val visible = rule.onAllNodesWithText(label).fetchSemanticsNodes().any { it.boundsInRoot.height > 0f }
+            if (visible) {
+                scrollDown(extraPx)
+                return
+            }
+            scrollDown(900f)
+        }
+        error("Не удалось прокрутить до: $label")
+    }
+
+    private fun scrollDown(px: Float) {
+        rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .onFirst()
+            .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }
         settle()
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(label))
     }
 
     /** Прошлые расходы для сравнения, расписание и пополнение цели. */
