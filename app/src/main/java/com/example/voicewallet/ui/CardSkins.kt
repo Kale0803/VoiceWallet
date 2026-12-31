@@ -19,17 +19,23 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -39,6 +45,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.math.roundToInt
@@ -51,7 +58,21 @@ enum class SkinFx { SHEEN, BREATHE, MIST, CONSOLE, BOKEH, STICKER }
  * Дизайнерский скин: три слоя. 1) фон — градиент стиля и иллюстрация с акцентом справа;
  * 2) затемнение слева для контраста, контур, блик и микроанимация; 3) содержимое карточки.
  */
-class Skin(@DrawableRes val art: Int, val accent: Color, val fx: SkinFx)
+class Skin(
+    @DrawableRes val art: Int,
+    val accent: Color,
+    val fx: SkinFx,
+    /**
+     * У иллюстрации есть своя рамка: показываем её целиком, с отступом от краёв карточки,
+     * иначе скруглённые углы режут рамку. Значение — отступ содержимого, чтобы текст не лёг на рамку.
+     */
+    val framePadding: Dp? = null,
+) {
+    val framed: Boolean get() = framePadding != null
+}
+
+/** Отступ иллюстрации с рамкой. Не меньше 0,3 радиуса карточки: тогда её прямые углы остаются внутри. */
+internal val ART_INSET = 9.dp
 
 /** Какую долю ширины карточки занимают сумма и подпись: правее начинается иллюстрация. */
 internal const val SKIN_TEXT_FRACTION = 0.6f
@@ -68,6 +89,18 @@ internal const val TILT_DEGREES = 7f
 /** Высота верхней части скина — не меньше половины ширины, чтобы иллюстрацию было видно. */
 internal fun Modifier.minHeightForWidth(ratio: Float): Modifier = layout { measurable, constraints ->
     val min = if (constraints.hasBoundedWidth) (constraints.maxWidth / ratio).roundToInt() else 0
+    val placeable = measurable.measure(
+        constraints.copy(minHeight = min.coerceIn(constraints.minHeight, constraints.maxHeight)),
+    )
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** Высота верхней части под иллюстрацию с рамкой: картинка помещается целиком. [ratio] — ширина к высоте. */
+internal fun Modifier.minHeightForArt(ratio: Float, inset: Dp): Modifier = layout { measurable, constraints ->
+    val edge = inset.roundToPx()
+    val min = if (constraints.hasBoundedWidth) {
+        ((constraints.maxWidth - 2 * edge) / ratio).roundToInt() + 2 * edge
+    } else 0
     val placeable = measurable.measure(
         constraints.copy(minHeight = min.coerceIn(constraints.minHeight, constraints.maxHeight)),
     )
@@ -190,12 +223,11 @@ internal fun BoxScope.SkinArtLayers(
     } else {
         remember { mutableStateOf(0f) }
     }
-    Image(
-        painterResource(skin.art),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alignment = androidx.compose.ui.Alignment.CenterEnd,
-        modifier = Modifier.matchParentSize().graphicsLayer {
+    val placement = if (skin.framed) {
+        // Рамка должна остаться внутри карточки: без кадрирования, увеличения и параллакса.
+        Modifier.padding(ART_INSET)
+    } else {
+        Modifier.graphicsLayer {
             if (skin.fx == SkinFx.STICKER) {
                 scaleX = MEME_SCALE
                 scaleY = MEME_SCALE
@@ -209,7 +241,14 @@ internal fun BoxScope.SkinArtLayers(
             // Мем прыгает вокруг самого кота, остальные скины чуть смещаются против наклона (параллакс).
             transformOrigin = if (skin.fx == SkinFx.STICKER) TransformOrigin(0.76f, 0.6f) else TransformOrigin.Center
             if (skin.fx != SkinFx.STICKER) translationX = -tilt.value.x * 5.dp.toPx() + drift * size.width
-        },
+        }
+    }
+    Image(
+        painterResource(skin.art),
+        contentDescription = null,
+        contentScale = if (skin.framed) ContentScale.Fit else ContentScale.Crop,
+        alignment = if (skin.framed) Alignment.TopEnd else Alignment.CenterEnd,
+        modifier = Modifier.matchParentSize().then(placement),
     )
     if (skin.fx == SkinFx.STICKER) {
         // Края уменьшенной картинки растворяются в фоне.
@@ -227,11 +266,27 @@ internal fun BoxScope.SkinArtLayers(
             ),
         ),
     )
-    // Нижний край картинки плавно переходит в фон под плитками.
-    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0.78f to Color.Transparent, 1f to base)))
+    // Нижний край плавно переходит в фон под плитками: без ровного среза и видимого шва.
     Canvas(Modifier.matchParentSize()) {
+        // У картинки с рамкой гасим только поле под ней, саму рамку не трогаем.
+        val top = if (skin.framed) size.height - ART_INSET.toPx() else size.height * 0.6f
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, base), startY = top, endY = size.height),
+            topLeft = Offset(0f, top),
+            size = Size(size.width, size.height - top),
+        )
+    }
+    // Эффекты и блик к низу растворяются тоже, иначе на границе с плитками видна черта.
+    // Маска действует только внутри своего слоя (saveLayer): саму карточку под ним она не стирает.
+    Canvas(Modifier.matchParentSize()) {
+        drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
         if (animated) effects(skin, phase.value)
         glare(tilt.value, phase.value, animated)
+        drawRect(
+            Brush.verticalGradient(0.7f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
+        )
+        drawContext.canvas.restore()
     }
 }
 
@@ -266,14 +321,14 @@ private fun DrawScope.effects(skin: Skin, phase: Float) {
         SkinFx.CONSOLE -> {
             var y = 0f
             while (y < size.height) {
-                drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, 1.dp.toPx()))
                 y += 4.dp.toPx()
             }
             if (phase < 0.5f) {
                 drawRect(
                     skin.accent,
                     Offset(size.width * 0.66f, size.height * 0.72f),
-                    androidx.compose.ui.geometry.Size(8.dp.toPx(), 14.dp.toPx()),
+                    Size(8.dp.toPx(), 14.dp.toPx()),
                 )
             }
         }

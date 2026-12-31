@@ -24,9 +24,8 @@
     <string name="as_m_budget_one">«%1$s»: потрачено %2$s из %3$s, остаток %4$s.</string>
     <string name="as_m_none_over">Ни один бюджет не превышен.</string>
     <string name="as_m_over">«%1$s» превышен на %2$s.</string>
-    <string name="as_m_pace_ok">«%1$s»: при таком темпе к концу месяца около %2$s — в пределах лимита %3$s (оценка).</string>
-    <string name="as_m_pace_risk">«%1$s»: при таком темпе к концу месяца около %2$s — выше лимита %3$s (оценка).</string>
-    <string name="as_m_pace_early">Месяц только начался, темп оценивать рано. Остаток по бюджетам: %1$s.</string>
+    <string name="as_m_pace_ok">«%1$s»: пока в среднем %2$s в день; чтобы уложиться в лимит, можно до %3$s в день.</string>
+    <string name="as_m_pace_risk">«%1$s»: пока в среднем %2$s в день — это больше, чем %3$s в день, остающиеся до лимита.</string>
     <string name="as_m_no_goals">Целей пока нет.</string>
     <string name="as_m_goal">«%1$s»: накоплено %2$s%%, осталось %3$s.</string>
     <string name="as_m_goal_done">Цель «%1$s» уже достигнута.</string>

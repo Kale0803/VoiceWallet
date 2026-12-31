@@ -244,7 +244,11 @@ fun AppRoot(vm: MainViewModel = viewModel(), covered: Boolean = false) {
                     snackbar.currentSnackbarData?.dismiss()
                     snackbar.showSnackbar(
                         context.getString(
-                            if (event.level == com.example.voicewallet.domain.BudgetLevel.OVER) R.string.budget_over_warn else R.string.budget_warn,
+                            when {
+                                event.exhausted -> R.string.budget_full_warn
+                                event.level == com.example.voicewallet.domain.BudgetLevel.OVER -> R.string.budget_over_warn
+                                else -> R.string.budget_warn
+                            },
                             name, event.percent,
                         ),
                         duration = SnackbarDuration.Long,

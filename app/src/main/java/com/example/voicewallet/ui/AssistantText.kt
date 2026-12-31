@@ -35,7 +35,6 @@ object AssistantText {
         Msg.OVER -> R.string.as_m_over
         Msg.PACE_OK -> R.string.as_m_pace_ok
         Msg.PACE_RISK -> R.string.as_m_pace_risk
-        Msg.PACE_EARLY -> R.string.as_m_pace_early
         Msg.NO_GOALS -> R.string.as_m_no_goals
         Msg.GOAL -> R.string.as_m_goal
         Msg.GOAL_DONE -> R.string.as_m_goal_done

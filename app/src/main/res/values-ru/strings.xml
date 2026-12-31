@@ -553,12 +553,12 @@
     <string name="in_ev_rule_growth">Правило: показывается, если рост не меньше %1$d%% и не меньше %2$s %3$s.</string>
     <string name="in_ev_rule_one_off">Одна операция составляет не меньше %1$d%% суммы категории, поэтому это считается разовой покупкой.</string>
     <string name="in_ev_budget_month">%1$s: %2$s %3$s</string>
-    <string name="in_pace_title">Темп этого месяца</string>
-    <string name="in_pace_body">Потрачено %1$s %2$s за %3$d из %4$d дней. Если темп сохранится, месяц закончится примерно на %5$s %2$s.</string>
+    <string name="in_pace_title">Расходы этого месяца</string>
+    <string name="in_pace_body">Потрачено %1$s %2$s за %3$d из %4$d дней, в среднем %5$s %2$s в день.</string>
     <string name="in_pace_prev">За весь прошлый месяц: %1$s %2$s.</string>
-    <string name="in_pace_caveat">Это оценка, а не прогноз: крупные или запланированные платежи позже в месяце могут её изменить.</string>
+    <string name="in_pace_caveat">Это записанные расходы по сегодня, а не прогноз.</string>
     <string name="in_ev_pace_ops">Операций с расходами с %2$s по %3$s: %1$d</string>
-    <string name="in_ev_pace_calc">%1$s ÷ %2$d дн. × %3$d дн. ≈ %4$s %5$s</string>
+    <string name="in_ev_pace_calc">%1$s ÷ %2$d дн. = %3$s %4$s в день</string>
     <string name="in_ev_pace_rule">Показывается начиная с %1$d-го дня месяца и при минимум %2$d операциях с расходами.</string>
     <string name="in_unusual_title">Необычно крупный расход: %1$s</string>
     <string name="in_unusual_body">%1$s %2$s, %3$s. Это не меньше ×%4$d от обычного расхода в категории «%5$s» (около %6$s %2$s).</string>
@@ -574,7 +574,6 @@
     <string name="in_ev_recurring_found">Найдено операций с одинаковой заметкой, ровным шагом и близкой суммой: %1$d</string>
     <string name="in_ev_recurring_rule">Правило: не меньше %1$d операций подряд с одной заметкой, недельным или месячным шагом и суммой в пределах %2$d%% от типичной.</string>
     <string name="in_details_title">Подробная аналитика</string>
-    <string name="an_partial_note">Текущий период ещё не закончился, поэтому это сравнение занижено. Честное сравнение — в «Разборе расходов» выше.</string>
 
     <!-- Достижения -->
     <string name="ach_screen_title">Достижения</string>
@@ -783,4 +782,38 @@
     <string name="card_tilt_hint">Карточка плавно следует за движением телефона</string>
     <string name="card_tilt_no_sensor">Датчика наклона нет: карточка следует за пальцем</string>
     <string name="card_tilt_animations_off">Не работает: анимации отключены в настройках телефона</string>
+    <string name="budget_state_ok">В пределах лимита</string>
+    <string name="budget_state_near">Близко к лимиту</string>
+    <string name="budget_state_full">Лимит израсходован</string>
+    <string name="budget_state_over">Лимит превышен</string>
+    <string name="budget_per_day">Чтобы уложиться: до %1$s в день, включая сегодня (дней: %2$d)</string>
+    <string name="budget_sum_over">Перерасход: %1$s</string>
+    <string name="budget_count_over">Превышено бюджетов: %1$d</string>
+    <string name="budget_count_full">Израсходовано полностью: %1$d</string>
+    <string name="budget_count_near">Близко к лимиту: %1$d</string>
+    <string name="budget_all_ok">Все бюджеты в пределах лимита</string>
+    <string name="budget_full_warn">%1$s: месячный лимит израсходован полностью</string>
+    <string name="budget_more_alerts">Ещё бюджетов от 80%% и выше: %1$d</string>
+    <string name="goal_sum_title">Накоплено во всех целях</string>
+    <string name="goal_sum_reached">Достигнуто целей: %1$d из %2$d</string>
+    <string name="goal_month">В этом месяце: %1$s</string>
+    <string name="goal_last_topup">Последнее пополнение: %1$s</string>
+    <string name="goal_no_topups">Пополнений пока не было</string>
+    <string name="goal_over">Сверх цели: %1$s</string>
+    <string name="an_compare_dates">Сравнение с %1$s – %2$s</string>
+    <string name="an_prev_none">За этот прошлый отрезок записей нет, сравнивать не с чем.</string>
+    <string name="an_prev_partial">Записи начинаются %1$s: прошлый период неполный, проценты не показываются.</string>
+    <string name="an_facts_title">Что видно по записям</string>
+    <string name="an_fact_top">Больше всего расходов: %1$s — %2$s (%3$d%%)</string>
+    <string name="an_fact_up">Сильнее всего выросли: %1$s, +%2$s</string>
+    <string name="an_fact_down">Сильнее всего снизились: %1$s, −%2$s</string>
+    <string name="an_cat_up">+%1$s к прошлому периоду</string>
+    <string name="an_cat_down">−%1$s к прошлому периоду</string>
+    <string name="an_cat_new">В прошлом периоде расходов не было</string>
+    <string name="an_cat_same">Как в прошлом периоде</string>
+    <string name="an_regular_title">Регулярные расходы</string>
+    <string name="an_regular_note">По вашим расписаниям из «Планов».</string>
+    <string name="an_regular_recorded">Записано по расписаниям за период: %1$s (операций: %2$d)</string>
+    <string name="an_regular_open">Открыть платежи</string>
+    <string name="an_regular_more">Ещё расписаний: %1$d</string>
 </resources>

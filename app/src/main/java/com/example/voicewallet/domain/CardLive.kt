@@ -21,6 +21,8 @@ data class CardLive(
     val weekExpenses: List<Long> = emptyList(),
     /** Самый заполненный бюджет в процентах; null — лимитов нет. */
     val budgetPercent: Int? = null,
+    /** Хотя бы одна категория потратила больше своего лимита (даже на тыйын, когда процент ещё 100). */
+    val budgetCategoryOver: Boolean = false,
     val budgetName: String = "",
     val goalsSaved: Long = 0,
     val goalsTarget: Long = 0,
@@ -44,7 +46,7 @@ fun CardLive.budget(): CardBudget? {
     val state = when {
         budgetSpent > budgetLimit -> CardBudgetState.OVER
         // Общий лимит ещё держится, но одна из категорий уже вышла за свой.
-        (budgetPercent ?: 0) > 100 -> CardBudgetState.CATEGORY_OVER
+        budgetCategoryOver || (budgetPercent ?: 0) > 100 -> CardBudgetState.CATEGORY_OVER
         total.level != BudgetLevel.OK -> CardBudgetState.CLOSE
         else -> CardBudgetState.OK
     }
@@ -89,6 +91,7 @@ object CardLiveRules {
         zone: ZoneId,
         budgetLimit: Long = 0,
         budgetSpent: Long = 0,
+        budgetCategoryOver: Boolean = false,
     ): CardLive {
         fun day(tx: TransactionEntity) = Instant.ofEpochMilli(tx.timestamp).atZone(zone).toLocalDate()
         val last = txs.maxByOrNull { it.id }
@@ -103,6 +106,7 @@ object CardLiveRules {
                 .map { it.amountMinor },
             budgetPercent = budgetPercent,
             budgetName = budgetName,
+            budgetCategoryOver = budgetCategoryOver,
             // Переполненная цель не должна «закрывать» собой остальные.
             goalsSaved = active.sumOf { it.savedMinor.coerceIn(0, it.goal.targetMinor) },
             goalsTarget = active.sumOf { it.goal.targetMinor },

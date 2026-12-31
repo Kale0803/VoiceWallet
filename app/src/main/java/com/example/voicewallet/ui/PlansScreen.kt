@@ -64,7 +64,7 @@ import kotlin.math.abs
 private const val SHOWN_EVENTS = 20
 
 @Composable
-private fun dateText(date: LocalDate): String =
+internal fun dateText(date: LocalDate): String =
     date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalConfiguration.current.locales[0]))
 
 @Composable
@@ -74,7 +74,7 @@ private fun money(minor: Long): String = "${Money.format(minor)} ${stringResourc
 private fun signed(type: TxType, minor: Long): String = (if (type == TxType.INCOME) "+" else "−") + money(minor)
 
 @Composable
-private fun periodName(p: RepeatPeriod): String = stringResource(
+internal fun periodName(p: RepeatPeriod): String = stringResource(
     when (p) {
         RepeatPeriod.ONCE -> R.string.rp_once
         RepeatPeriod.DAILY -> R.string.rp_daily

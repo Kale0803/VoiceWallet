@@ -148,13 +148,14 @@ sealed interface Insight {
         val samples: Int,
     ) : Insight
 
-    /** Сколько потрачено к этому дню месяца и сколько получится, если темп не изменится. */
+    /** Сколько потрачено к этому дню месяца и сколько это в день. */
     data class MonthPace(
         val spentMinor: Long,
         val elapsedDays: Int,
         val daysInMonth: Int,
         val expenseCount: Int,
-        val projectedMinor: Long,
+        /** Фактический средний расход в день. Сумму на конец месяца не достраиваем: это был бы прогноз. */
+        val perDayMinor: Long,
         /** Расходы за весь прошлый месяц; null, если история начинается позже его начала. */
         val previousMonthMinor: Long?,
     ) : Insight
@@ -544,7 +545,7 @@ object SpendingAnalysis {
             elapsedDays = elapsed,
             daysInMonth = daysInMonth,
             expenseCount = spent.size,
-            projectedMinor = sum * daysInMonth / elapsed,
+            perDayMinor = sum / elapsed,
             previousMonthMinor = previousTotal,
         )
     }

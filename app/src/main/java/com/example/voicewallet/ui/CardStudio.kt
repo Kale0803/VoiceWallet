@@ -139,6 +139,7 @@ internal fun CardStudioContent(
                     // Соседние карточки во время пролистывания стоят неподвижно.
                     interactive = page == pager.currentPage,
                     tiltEnabled = tilt,
+                    elevated = false,
                 )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -290,9 +291,10 @@ private fun StyleThumbnail(style: CardStyle, chosen: Boolean, onClick: () -> Uni
                 Image(
                     painterResource(skin.art),
                     contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                    contentScale = if (skin.framed) ContentScale.Fit else ContentScale.Crop,
                     alignment = Alignment.CenterEnd,
-                    modifier = Modifier.matchParentSize(),
+                    // Рамка целиком внутри миниатюры: скруглённые углы её не режут.
+                    modifier = Modifier.matchParentSize().padding(if (skin.framed) 6.dp else 0.dp),
                 )
                 Box(
                     Modifier.matchParentSize().background(

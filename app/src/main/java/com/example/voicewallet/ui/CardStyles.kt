@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.example.voicewallet.R
 import com.example.voicewallet.domain.CardLive
 import com.example.voicewallet.domain.BudgetMemeRules
@@ -50,7 +52,8 @@ private class Themed(
 
 private class Stickers(val good: String, val bad: String, val empty: String)
 
-private fun skinArt(art: Int, accent: Long, fx: SkinFx = SkinFx.SHEEN) = Skin(art, Color(accent), fx)
+private fun skinArt(art: Int, accent: Long, fx: SkinFx = SkinFx.SHEEN, framePadding: Dp? = null) =
+    Skin(art, Color(accent), fx, framePadding)
 
 private fun meme(art: Int) = Skin(art, Color(0xFFFF8A3D), SkinFx.STICKER)
 
@@ -117,7 +120,7 @@ enum class CardStyle(
 
     OBSIDIAN_TITANIUM(
         CardGroup.PREMIUM, R.string.card_skin_obsidian_titanium, listOf(Color(0xFF0C0F18), Color(0xFF1B2133)),
-        skin = skinArt(R.drawable.skin_obsidian_titanium, 0xFFD9B86C),
+        skin = skinArt(R.drawable.skin_obsidian_titanium, 0xFFD9B86C, framePadding = 22.dp),
     ),
     SWISS_MONOLITH(
         CardGroup.PREMIUM, R.string.card_skin_swiss_monolith, listOf(Color(0xFF202023), Color(0xFF2C2C30)),
@@ -129,7 +132,7 @@ enum class CardStyle(
     ),
     ISSYK_KUL_DUSK(
         CardGroup.LOCAL_NATURE, R.string.card_skin_issyk_kul_dusk, listOf(Color(0xFF0E1A33), Color(0xFF0F6B73)),
-        skin = skinArt(R.drawable.skin_issyk_kul_dusk, 0xFFC89B3C),
+        skin = skinArt(R.drawable.skin_issyk_kul_dusk, 0xFFC89B3C, framePadding = 36.dp),
     ),
     ALA_ARCHA_MIST(
         CardGroup.LOCAL_NATURE, R.string.card_skin_ala_archa_mist, listOf(Color(0xFF142228), Color(0xFF2E4E52)),
@@ -137,7 +140,7 @@ enum class CardStyle(
     ),
     SHYRDAK_GOLD(
         CardGroup.LOCAL_NATURE, R.string.card_skin_shyrdak_gold, listOf(Color(0xFF191426), Color(0xFF231B36)),
-        skin = skinArt(R.drawable.skin_shyrdak_gold, 0xFFC89B3C),
+        skin = skinArt(R.drawable.skin_shyrdak_gold, 0xFFC89B3C, framePadding = 22.dp),
     ),
     AURORA_GLASS(
         CardGroup.GLASS_AESTHETIC, R.string.card_skin_aurora_glass, listOf(Color(0xFF0E1426), Color(0xFF17223F)),

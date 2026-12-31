@@ -44,6 +44,43 @@ class BudgetsAnalyticsTest {
         assertNull(BudgetRules.crossed(BudgetLevel.OVER, BudgetLevel.OK))
     }
 
+    @Test fun summaryKeepsOverspendApartFromRemaining() {
+        val s = BudgetRules.summary(
+            listOf(BudgetRules.status(12_000, 10_000), BudgetRules.status(2_000, 10_000),
+                BudgetRules.status(10_000, 10_000), BudgetRules.status(8_500, 10_000)),
+        )
+        assertEquals(9_500, s.remainingMinor)
+        assertEquals(2_000, s.overMinor)
+        assertEquals(1, s.overCount)
+        assertEquals(1, s.exhaustedCount)
+        assertEquals(1, s.nearCount)
+    }
+
+    @Test fun exactLimitIsNotOverspendAndPerDayUsesRealRemainder() {
+        assertEquals(false, BudgetRules.status(10_000, 10_000).isOver)
+        assertEquals(true, BudgetRules.status(10_000, 10_000).isExhausted)
+        assertEquals(1_000L, BudgetRules.perDayMinor(13_000, LocalDate.of(2026, 12, 19)))
+        assertEquals(500L, BudgetRules.perDayMinor(500, LocalDate.of(2026, 12, 31)))
+        assertNull(BudgetRules.perDayMinor(0, LocalDate.of(2026, 12, 19)))
+    }
+
+    @Test fun categoryComparisonKeepsVanishedCategories() {
+        val d = Analytics.compareCategories(
+            listOf(CategoryTotal("food", 700, 1f)),
+            listOf(CategoryTotal("food", 500, 0.5f), CategoryTotal("taxi", 500, 0.5f)),
+        )
+        assertEquals(listOf("taxi", "food"), d.map { it.categoryKey })
+        assertEquals(listOf(-500L, 200L), d.map { it.deltaMinor })
+    }
+
+    @Test fun comparisonNeedsHistory() {
+        val day = 24 * 60 * 60 * 1000L
+        assertEquals(PeriodComparison.NO_RECORDS, Analytics.comparison(null, 10 * day, 20 * day))
+        assertEquals(PeriodComparison.NO_RECORDS, Analytics.comparison(25 * day, 10 * day, 20 * day))
+        assertEquals(PeriodComparison.PARTIAL_HISTORY, Analytics.comparison(15 * day, 10 * day, 20 * day))
+        assertEquals(PeriodComparison.OK, Analytics.comparison(10 * day + 5_000, 10 * day, 20 * day))
+    }
+
     @Test fun limitMustBePositive() {
         assertEquals(FinanceError.INVALID_AMOUNT, BudgetRules.validateLimit(0))
         assertNull(BudgetRules.validateLimit(1))
@@ -131,7 +168,26 @@ class BudgetsAnalyticsTest {
 
     @Test fun previousRangeAndChange() {
         val today = LocalDate.of(2026, 12, 19)
-        assertEquals(AnalyticsPeriod.LAST_MONTH.range(today, zone), AnalyticsPeriod.THIS_MONTH.previousRange(today, zone)!!.let { it.first to it.second })
+        fun ms(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
+        // Незаконченный месяц — с теми же днями прошлого, законченный — с целым прошлым.
+        assertEquals(ms(LocalDate.of(2026, 11, 1)) to ms(LocalDate.of(2026, 11, 20)), AnalyticsPeriod.THIS_MONTH.previousRange(today, zone))
+        assertEquals(
+            ms(LocalDate.of(2026, 11, 1)) to ms(LocalDate.of(2026, 12, 1)),
+            AnalyticsPeriod.THIS_MONTH.previousRange(LocalDate.of(2026, 12, 31), zone),
+        )
+        assertEquals(
+            ms(LocalDate.of(2026, 2, 1)) to ms(LocalDate.of(2026, 3, 1)),
+            AnalyticsPeriod.THIS_MONTH.previousRange(LocalDate.of(2026, 3, 30), zone),
+        )
+        assertEquals(
+            ms(LocalDate.of(2026, 7, 1)) to ms(LocalDate.of(2026, 9, 20)),
+            AnalyticsPeriod.LAST_3_MONTHS.previousRange(today, zone),
+        )
+        assertEquals(
+            ms(LocalDate.of(2025, 1, 1)) to ms(LocalDate.of(2025, 12, 20)),
+            AnalyticsPeriod.THIS_YEAR.previousRange(today, zone),
+        )
+        assertEquals(ms(LocalDate.of(2026, 12, 1)) to ms(LocalDate.of(2026, 12, 20)), AnalyticsPeriod.THIS_MONTH.comparedRange(today, zone))
         assertNull(AnalyticsPeriod.ALL.previousRange(today, zone))
         assertEquals(40, Analytics.changePercent(140, 100))
         assertEquals(-50, Analytics.changePercent(50, 100))

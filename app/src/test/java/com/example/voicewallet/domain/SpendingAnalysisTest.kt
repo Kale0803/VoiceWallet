@@ -421,13 +421,13 @@ class SpendingAnalysisTest {
 
     private fun decemberSpending() = listOf(1, 2, 4, 6, 8).map { exp(d(2026, 12, it), 1000) }
 
-    @Test fun paceExtrapolatesWithoutPretendingToBeExact() {
+    @Test fun paceReportsFactsWithoutForecast() {
         val p = report(decemberSpending(), day = d(2026, 12, 10)).pace!!
         assertEquals(som(5000), p.spentMinor)
         assertEquals(10, p.elapsedDays)
         assertEquals(31, p.daysInMonth)
         assertEquals(5, p.expenseCount)
-        assertEquals(som(5000) * 31 / 10, p.projectedMinor)
+        assertEquals(som(5000) / 10, p.perDayMinor)
         assertNull(p.previousMonthMinor) // история началась в декабре: прошлого месяца нет
     }
 

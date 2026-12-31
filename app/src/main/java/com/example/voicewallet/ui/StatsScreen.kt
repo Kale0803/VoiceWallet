@@ -79,7 +79,7 @@ fun StatsScreen(vm: MainViewModel, padding: PaddingValues, section: Int, onSecti
         Crossfade(section, modifier = Modifier.weight(1f), label = "statsSection") { current ->
             when (current) {
                 0 -> StatsOverview(vm, inner)
-                1 -> AnalyticsPane(vm, inner)
+                1 -> AnalyticsPane(vm, inner, onOpenPayments = { vm.setPlansPage(1); onSection(4) })
                 2 -> BudgetsPane(vm, inner)
                 3 -> GoalsPane(vm, inner)
                 else -> PlansPane(vm, inner)
@@ -196,6 +196,8 @@ internal fun CategoryBreakdown(
     currency: String,
     modifier: Modifier = Modifier,
     showChart: Boolean = true,
+    /** Подпись под категорией (например, изменение к прошлому периоду). */
+    note: (@Composable (CategoryTotal) -> String?)? = null,
     footer: @Composable () -> Unit = {},
 ) {
     var selected by remember(items) { mutableStateOf<String?>(null) }
@@ -233,14 +235,14 @@ internal fun CategoryBreakdown(
         if (items.isNotEmpty()) {
             if (showChart) Spacer(Modifier.height(12.dp))
             items.forEach { item ->
-                CategoryRow(item, currency, selected = item.categoryKey == selected) { toggle(item.categoryKey) }
+                CategoryRow(item, currency, item.categoryKey == selected, note?.invoke(item)) { toggle(item.categoryKey) }
             }
         }
     }
 }
 
 @Composable
-private fun CategoryRow(item: CategoryTotal, currency: String, selected: Boolean, onClick: () -> Unit) {
+private fun CategoryRow(item: CategoryTotal, currency: String, selected: Boolean, note: String?, onClick: () -> Unit) {
     val category = LocalCategories.current.resolve(item.categoryKey)
     val cs = MaterialTheme.colorScheme
     Row(
@@ -276,6 +278,10 @@ private fun CategoryRow(item: CategoryTotal, currency: String, selected: Boolean
                     modifier = Modifier.width(34.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 )
+            }
+            if (note != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(note, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
         }
     }
