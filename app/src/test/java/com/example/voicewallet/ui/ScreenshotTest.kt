@@ -122,7 +122,7 @@ open class ScreenshotTest {
         File(out, "$prefix$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun seed() {
+    private fun seed(history: Boolean = false) {
         val repo = app.container.repository
         val now = System.currentTimeMillis()
         val h = 3_600_000L
@@ -141,10 +141,15 @@ open class ScreenshotTest {
             TransactionEntity(type = TxType.EXPENSE, amountMinor = 7_800_00, categoryKey = "transport", note = "Бензин", timestamp = now - 50 * h, accountId = 2),
         )
         runBlocking {
+            if (history) seedHistory()
             (rows + recent).forEach { repo.save(it) }
             app.container.budgetRepository.setLimit("food", 5_000_00)
             app.container.budgetRepository.setLimit("transport", 7_000_00)
             app.container.goalRepository.create("Отпуск", 120_000_00)
+            if (history) {
+                val goal = app.container.goalRepository.observeProgress().first().first()
+                app.container.goalRepository.contribute(goal.goal.id, 2, 10_000_00)
+            }
         }
     }
 
@@ -204,9 +209,8 @@ open class ScreenshotTest {
 
     /** Нижняя часть отчётов: ленивый список рисует её только после прокрутки, поэтому нужен свой кадр. */
     @Test fun reportDetails() {
-        seed()
-        // Всё добавляем до первого показа экрана: фоновые обновления базы в этой тестовой среде до экрана не доходят.
-        seedHistory()
+        // Всё пишется одним заходом: добавленное позже в этой тестовой среде до открытого экрана не доходит.
+        seed(history = true)
         dismissCoins()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
@@ -255,32 +259,28 @@ open class ScreenshotTest {
         settle()
     }
 
-    /** Прошлые расходы для сравнения, расписание и пополнение цели. */
-    private fun seedHistory() {
+    /** Прошлые расходы для сравнения и расписание регулярного платежа. */
+    private suspend fun seedHistory() {
         val day = 24 * 3_600_000L
         val now = System.currentTimeMillis()
-        runBlocking {
-            listOf(
-                Triple(75, "food", 900_00L), Triple(35, "food", 1_200_00L),
-                Triple(34, "entertainment", 600_00L), Triple(33, "transport", 3_000_00L),
-            ).forEach { (ago, category, amount) ->
-                app.container.repository.save(
-                    TransactionEntity(
-                        type = TxType.EXPENSE, amountMinor = amount, categoryKey = category, note = "",
-                        timestamp = now - ago * day, accountId = 2,
-                    ),
-                )
-            }
-            val saved = app.container.recurringRepository.save(
-                RecurringInput(
-                    type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
-                    accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
+        listOf(
+            Triple(75, "food", 900_00L), Triple(35, "food", 1_200_00L),
+            Triple(34, "entertainment", 600_00L), Triple(33, "transport", 3_000_00L),
+        ).forEach { (ago, category, amount) ->
+            app.container.repository.save(
+                TransactionEntity(
+                    type = TxType.EXPENSE, amountMinor = amount, categoryKey = category, note = "",
+                    timestamp = now - ago * day, accountId = 2,
                 ),
             )
-            check(saved is OpResult.Ok) { "Расписание не сохранилось: $saved" }
-            val goal = app.container.goalRepository.observeProgress().first().first()
-            app.container.goalRepository.contribute(goal.goal.id, 2, 10_000_00)
         }
+        val saved = app.container.recurringRepository.save(
+            RecurringInput(
+                type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
+                accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
+            ),
+        )
+        check(saved is OpResult.Ok) { "Расписание не сохранилось: $saved" }
     }
 
     /** Настоящий экран на настоящей базе. Карточки выводов проверяются в [ScreenshotInsightsTest]. */
