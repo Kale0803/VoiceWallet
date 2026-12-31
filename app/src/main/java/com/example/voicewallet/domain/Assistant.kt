@@ -18,6 +18,8 @@ sealed interface VoiceIntent {
         val account: AccountMatch,
         /** Название категории от ИИ (существующей или новой); локальный разбор его не даёт. */
         val category: String? = null,
+        /** Категория, выбранная по имени получателя («перевел Апам»): подбирать её заново не нужно. */
+        val categoryId: String? = null,
     ) : VoiceIntent
 
     data class Transfer(val amountMinor: Long?, val from: AccountMatch, val to: AccountMatch) : VoiceIntent
@@ -212,15 +214,25 @@ object IntentParser {
     private val incomingMoney = Regex("(?<![\\p{L}])(получил|пришел|пришёл|пришла|пришли|received|келди|түшт|алдым)")
     private val kyrgyzTransfer = Regex("(?<![\\p{L}])(котор(?![\\p{L}])|которуп|которуу|которду|которгон|которчу|өткөр|жөнөт|жибер)")
 
-    fun parse(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
+    fun parse(
+        raw: String,
+        accounts: List<AccountRef>,
+        today: LocalDate,
+        recipients: List<RecipientRef> = emptyList(),
+    ): VoiceIntent {
         val (main, comment) = PhraseGuard.splitComment(raw)
-        val intent = parseCommand(main, accounts, today)
+        val intent = parseCommand(main, accounts, today, recipients)
         return if (comment != null && intent is VoiceIntent.AddTransaction) {
             intent.copy(note = PhraseGuard.withComment(intent.note, comment))
         } else intent
     }
 
-    private fun parseCommand(raw: String, accounts: List<AccountRef>, today: LocalDate): VoiceIntent {
+    private fun parseCommand(
+        raw: String,
+        accounts: List<AccountRef>,
+        today: LocalDate,
+        recipients: List<RecipientRef>,
+    ): VoiceIntent {
         val text = raw.trim().lowercase()
         if (text.isEmpty()) return VoiceIntent.Unknown
 
@@ -237,12 +249,15 @@ object IntentParser {
             return VoiceIntent.AdjustBalance(AccountMatcher.summarize(hits), PhraseParser.parse(rest).amountMinor)
         }
 
+        // 1б. «Перевел Апам с Оптимы», «перевод Нурбек 100 сом»: деньги ушли человеку, это расход.
+        sentToPerson(text, hits, today, recipients)?.let { return it }
+
         // 2. Перевод между счетами
         val twoAccounts = hits.map { it.accountId }.distinct().size >= 2
         val transferWord = has("перевед", "перевод", "перевест", "перекин", "transfer", "өткөр") ||
             kyrgyzTransfer.containsMatchIn(text) || (has("move") && has("to")) ||
             // «скинь», «снял» значат перевод только между двумя названными счетами.
-            (twoAccounts && has("пополн", "скинь", "скинул", "кинь", "снял", "сними", "чечип"))
+            (twoAccounts && has("перевел", "перевёл", "пополн", "скинь", "скинул", "кинь", "снял", "сними", "чечип"))
         // «Пришёл перевод 5000» — это доход, а не перевод между своими счетами.
         if (transferWord && (twoAccounts || !incomingMoney.containsMatchIn(text))) {
             val (from, to) = splitTransfer(text, hits)
@@ -310,6 +325,31 @@ object IntentParser {
             note = parsed.note,
             daysAgo = parsed.daysAgo,
             account = AccountMatcher.summarize(hits),
+        )
+    }
+
+    private fun sentToPerson(
+        text: String,
+        hits: List<AccountHit>,
+        today: LocalDate,
+        recipients: List<RecipientRef>,
+    ): VoiceIntent? {
+        // Два названных счёта — перевод между своими, даже если в фразе есть имя.
+        if (hits.map { it.accountId }.distinct().size >= 2 || !Recipients.saysSend(text)) return null
+        val rest = removeSpans(text, hits, stripPreposition = true)
+        val recipient = Recipients.find(rest, recipients) ?: return null
+        if (Recipients.isIncoming(rest, recipient)) return null
+        if (tokens(text).any { it == "сколько" || it == "канча" || it == "how" }) {
+            return VoiceIntent.QuerySpent(period(text), recipient.name.trim())
+        }
+        val parsed = PhraseParser.parse(rest.replace(addVerbs, " "), today)
+        return VoiceIntent.AddTransaction(
+            type = TxType.EXPENSE,
+            amountMinor = parsed.amountMinor,
+            note = Recipients.cleanNote(parsed.note, recipient),
+            daysAgo = parsed.daysAgo,
+            account = AccountMatcher.summarize(hits),
+            categoryId = recipient.categoryId,
         )
     }
 
