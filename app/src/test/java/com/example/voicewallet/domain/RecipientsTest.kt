@@ -52,10 +52,17 @@ class RecipientsTest {
     }
 
     @Test
-    fun moneyFromPersonIsNotExpense() {
-        listOf("Нурбек перевел мне 100", "получил перевод от Нурбека 100", "Нурбектен 100 сом которду мага").forEach {
-            val intent = parse(it)
-            assertTrue(it, (intent as? VoiceIntent.AddTransaction)?.categoryId == null)
+    fun moneyFromPersonIsIncome() {
+        listOf(
+            "Нурбек перевел мне 100",
+            "Айбек перевела мне 100 на мбанк",
+            "получил перевод от Нурбека 100",
+            "пришел перевод 100",
+            "Нурбектен 100 сом которду мага",
+        ).forEach {
+            val intent = parse(it) as VoiceIntent.AddTransaction
+            assertEquals(it, TxType.INCOME, intent.type)
+            assertEquals(it, 10_000L, intent.amountMinor)
         }
     }
 
