@@ -257,7 +257,7 @@ object IntentParser {
         val transferWord = has("перевед", "перевод", "перевест", "перекин", "transfer", "өткөр") ||
             kyrgyzTransfer.containsMatchIn(text) || (has("move") && has("to")) ||
             // «скинь», «снял» значат перевод только между двумя названными счетами.
-            (twoAccounts && has("пополн", "скинь", "скинул", "кинь", "снял", "сними", "чечип"))
+            (twoAccounts && has("перевел", "перевёл", "пополн", "скинь", "скинул", "кинь", "снял", "сними", "чечип"))
         // «Пришёл перевод 5000» — это доход, а не перевод между своими счетами.
         if (transferWord && (twoAccounts || !incomingMoney.containsMatchIn(text))) {
             val (from, to) = splitTransfer(text, hits)
