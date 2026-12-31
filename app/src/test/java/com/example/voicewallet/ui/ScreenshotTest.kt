@@ -210,12 +210,19 @@ open class ScreenshotTest {
         seedHistory()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
-        settle()
         // Экран должен видеть добавленную историю и расписание, иначе снимки ниже ничего не проверяют.
         val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
-        val seen = "операций ${vm.transactions.value.size}, расписаний ${vm.recurring.value.size}, " +
-            "сравнение ${vm.analytics.value.comparison}, первая запись ${vm.analytics.value.firstRecordDay}"
-        check(vm.recurring.value.size == 1 && vm.analytics.value.comparison == PeriodComparison.OK) { seen }
+        fun ready() = vm.recurring.value.size == 1 && vm.analytics.value.comparison == PeriodComparison.OK
+        var tries = 0
+        while (!ready() && tries++ < 30) settle()
+        check(ready()) {
+            val inDb = runBlocking {
+                "${app.container.repository.observeAll().first().size} операций, " +
+                    "${app.container.recurringRepository.observeAll().first().size} расписаний"
+            }
+            "На экране: операций ${vm.transactions.value.size}, расписаний ${vm.recurring.value.size}, " +
+                "сравнение ${vm.analytics.value.comparison}. В базе: $inDb"
+        }
         scrollTo(text(R.string.an_by_category), 1_200f)
         shot("31b-analytics-categories")
         scrollTo(text(R.string.an_regular_open), 300f)
