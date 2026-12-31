@@ -1,5 +1,6 @@
 package com.example.voicewallet.domain
 
+import com.example.voicewallet.data.Category
 import com.example.voicewallet.data.TxType
 import java.time.LocalDate
 import java.time.YearMonth
@@ -335,10 +336,24 @@ object IntentParser {
         recipients: List<RecipientRef>,
     ): VoiceIntent? {
         // Два названных счёта — перевод между своими, даже если в фразе есть имя.
-        if (hits.map { it.accountId }.distinct().size >= 2 || !Recipients.saysSend(text)) return null
+        if (hits.map { it.accountId }.distinct().size >= 2) return null
         val rest = removeSpans(text, hits, stripPreposition = true)
-        val recipient = Recipients.find(rest, recipients) ?: return null
-        if (Recipients.isIncoming(rest, recipient)) return null
+        val recipient = Recipients.find(rest, recipients)
+        val question = tokens(text).any { it == "сколько" || it == "канча" || it == "how" }
+        val incoming = Recipients.isMoneyToMe(rest) ||
+            (recipient != null && Recipients.saysSend(text) && Recipients.isIncoming(rest, recipient))
+        if (incoming && !question) {
+            val parsed = PhraseParser.parse(rest.replace(addVerbs, " "), today)
+            return VoiceIntent.AddTransaction(
+                type = TxType.INCOME,
+                amountMinor = parsed.amountMinor,
+                note = parsed.note,
+                daysAgo = parsed.daysAgo,
+                account = AccountMatcher.summarize(hits),
+                categoryId = Category.OTHER_INCOME.key,
+            )
+        }
+        if (incoming || recipient == null || !Recipients.saysSend(text)) return null
         if (tokens(text).any { it == "сколько" || it == "канча" || it == "how" }) {
             return VoiceIntent.QuerySpent(period(text), recipient.name.trim())
         }

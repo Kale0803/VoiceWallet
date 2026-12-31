@@ -1197,7 +1197,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
         val assistant = container.assistant
         // «Плюс/минус на счёт» локальный разбор понимает сам: внешний ИИ такого намерения не знает.
-        // Расход на человека из категорий тоже решается на устройстве: ИИ мог бы принять его за перевод.
+        // Расход человеку из категорий и перевод вам тоже решаются на устройстве: ИИ мог бы принять его за перевод.
         val toPerson = (parsed as? VoiceIntent.AddTransaction)?.categoryId != null
         if (assistant != null && settings.aiAssistant && local == null && !toPerson && parsed !is VoiceIntent.ChangeBalance) {
             val ai = assistant.interpret(

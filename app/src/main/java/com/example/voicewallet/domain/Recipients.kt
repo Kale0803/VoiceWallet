@@ -27,6 +27,18 @@ object Recipients {
     )
     private val toMe = Regex("(?<![\\p{L}])(мне|мага|me|получил[аи]?|пришел|пришёл|пришла|пришли|received|келди|түштү|алдым)(?![\\p{L}])")
 
+    private val sentToMe = Regex(
+        "(?<![\\p{L}])(перев[её]л[аи]?|перевод[а-я]*|отправил[аи]?|скинул[аи]?|кинул[аи]?|sent|transferred|которду[мк]?|которду|котор|жиберди)(?![\\p{L}])"
+    )
+    private val forMe = Regex("(?<![\\p{L}])(мне|мага|me)(?![\\p{L}])")
+    private val gotTransfer = Regex("(?<![\\p{L}])(получил[аи]?|пришел|пришёл|received)(?![\\p{L}]).*(перевод|transfer)")
+
+    /** «Айбек перевел мне», «получил перевод»: деньги пришли пользователю, даже если имени нет в категориях. */
+    fun isMoneyToMe(text: String): Boolean {
+        val lower = text.lowercase()
+        return forMe.containsMatchIn(lower) && sentToMe.containsMatchIn(lower) || gotTransfer.containsMatchIn(lower)
+    }
+
     private fun normalize(word: String) = word.replace('ё', 'е').replace('ң', 'н').replace('ө', 'о').replace('ү', 'у')
 
     private fun words(text: String) = text.lowercase().split(splitter).filter { it.isNotEmpty() }.map(::normalize)
