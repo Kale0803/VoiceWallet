@@ -87,6 +87,8 @@ import com.example.voicewallet.domain.QueryEngine
 import com.example.voicewallet.domain.VoiceIntent
 import com.example.voicewallet.voice.Speaker
 import com.example.voicewallet.domain.CategoryGuess
+import com.example.voicewallet.domain.CategoryChoice
+import com.example.voicewallet.domain.RecipientRef
 import com.example.voicewallet.domain.DatePreset
 import com.example.voicewallet.domain.FinanceError
 import com.example.voicewallet.domain.RuleCategorizer
@@ -1185,13 +1187,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val today = LocalDate.now()
         // Вопросы об отчётах и изменения разбираются на устройстве: внешнему ИИ такую фразу не отправляем.
         val local = FinanceParser.parse(text, dialog)
-        var parsed: VoiceIntent = local?.let { VoiceIntent.Finance(it) } ?: IntentParser.parse(text, refs, today)
+        val recipients = categoryRepo.observeAll().first()
+            .filter { it.type == TxType.EXPENSE && !it.isHidden }
+            .mapNotNull { c -> c.customName?.let { RecipientRef(c.id, it) } }
+        var parsed: VoiceIntent = local?.let { VoiceIntent.Finance(it) }
+            ?: IntentParser.parse(text, refs, today, recipients)
         lastViaAi = false
         // Если ИИ включён и настроен, каждую фразу разбирает он; локальный разбор остаётся запасным.
         // Если ИИ не ответил (нет сети, таймаут, ошибка прокси), остаётся локальный результат, и мы прямо говорим об этом.
         val assistant = container.assistant
         // «Плюс/минус на счёт» локальный разбор понимает сам: внешний ИИ такого намерения не знает.
-        if (assistant != null && settings.aiAssistant && local == null && parsed !is VoiceIntent.ChangeBalance) {
+        // Расход на человека из категорий тоже решается на устройстве: ИИ мог бы принять его за перевод.
+        val toPerson = (parsed as? VoiceIntent.AddTransaction)?.categoryId != null
+        if (assistant != null && settings.aiAssistant && local == null && !toPerson && parsed !is VoiceIntent.ChangeBalance) {
             val ai = assistant.interpret(
                 text = text,
                 lang = Appearance.language(getApplication()),
@@ -1284,7 +1292,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     DateIssue.VAGUE -> str(R.string.ask_date_vague)
                     null -> null
                 }
-                val choice = container.categorizer.choose(note, intent.type, intent.category)
+                val choice = intent.categoryId?.let { CategoryChoice(it, CategoryGuess.Source.RULES) }
+                    ?: container.categorizer.choose(note, intent.type, intent.category)
                 _draft.value = Draft(
                     type = intent.type,
                     amount = amountMinor?.let { Money.plain(it) }.orEmpty(),
