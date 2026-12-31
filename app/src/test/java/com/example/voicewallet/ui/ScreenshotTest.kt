@@ -49,7 +49,9 @@ import com.example.voicewallet.data.TransactionEntity
 import com.example.voicewallet.domain.Money
 import com.example.voicewallet.data.TxType
 import com.example.voicewallet.domain.CardLive
+import com.example.voicewallet.domain.OpResult
 import com.example.voicewallet.domain.OverviewScope
+import com.example.voicewallet.domain.PeriodComparison
 import com.example.voicewallet.domain.SpendingAnalysis
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -208,6 +210,12 @@ open class ScreenshotTest {
         seedHistory()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
+        settle()
+        // Экран должен видеть добавленную историю и расписание, иначе снимки ниже ничего не проверяют.
+        val vm = ViewModelProvider(rule.activity)[MainViewModel::class.java]
+        val seen = "операций ${vm.transactions.value.size}, расписаний ${vm.recurring.value.size}, " +
+            "сравнение ${vm.analytics.value.comparison}, первая запись ${vm.analytics.value.firstRecordDay}"
+        check(vm.recurring.value.size == 1 && vm.analytics.value.comparison == PeriodComparison.OK) { seen }
         scrollTo(text(R.string.an_by_category), 1_200f)
         shot("31b-analytics-categories")
         scrollTo(text(R.string.an_regular_open), 300f)
@@ -256,12 +264,13 @@ open class ScreenshotTest {
                     ),
                 )
             }
-            app.container.recurringRepository.save(
+            val saved = app.container.recurringRepository.save(
                 RecurringInput(
                     type = TxType.EXPENSE, amountMinor = 990_00, categoryKey = "bills", title = "Интернет",
                     accountId = 2, period = RepeatPeriod.MONTHLY, nextDate = LocalDate.now().plusDays(5),
                 ),
             )
+            check(saved is OpResult.Ok) { "Расписание не сохранилось: $saved" }
             val goal = app.container.goalRepository.observeProgress().first().first()
             app.container.goalRepository.contribute(goal.goal.id, 2, 10_000_00)
         }
