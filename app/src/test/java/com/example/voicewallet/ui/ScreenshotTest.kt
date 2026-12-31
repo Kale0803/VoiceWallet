@@ -205,9 +205,9 @@ open class ScreenshotTest {
     /** Нижняя часть отчётов: ленивый список рисует её только после прокрутки, поэтому нужен свой кадр. */
     @Test fun reportDetails() {
         seed()
-        waitForData()
-        dismissCoins()
+        // Всё добавляем до первого показа экрана: фоновые обновления базы в этой тестовой среде до экрана не доходят.
         seedHistory()
+        dismissCoins()
         click(text(R.string.tab_stats))
         click(text(R.string.analytics_title))
         // Экран должен видеть добавленную историю и расписание, иначе снимки ниже ничего не проверяют.
