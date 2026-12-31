@@ -67,6 +67,9 @@ import com.example.voicewallet.domain.AccountRef
 import com.example.voicewallet.domain.AnalysisReport
 import com.example.voicewallet.domain.Analytics
 import com.example.voicewallet.domain.AnalyticsPeriod
+import com.example.voicewallet.domain.GoalActivity
+import com.example.voicewallet.domain.GoalRules
+import com.example.voicewallet.domain.PeriodComparison
 import com.example.voicewallet.domain.AnalyticsResult
 import com.example.voicewallet.domain.BalanceCalculator
 import com.example.voicewallet.domain.BudgetLevel
@@ -122,7 +125,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
-import java.util.Calendar
 import java.util.Locale
 import com.example.voicewallet.Appearance
 import com.example.voicewallet.data.AppLanguage
@@ -199,7 +201,16 @@ sealed interface PendingAction {
 data class BudgetItem(val categoryId: String, val status: BudgetStatus)
 
 /** Аналитика за период и, если есть с чем сравнивать, за предыдущий такой же период. */
-data class AnalyticsUi(val current: AnalyticsResult = AnalyticsResult(), val previous: AnalyticsResult? = null)
+data class AnalyticsUi(
+    val current: AnalyticsResult = AnalyticsResult(),
+    /** null — сравнивать не с чем (период «за всё время»). */
+    val previous: AnalyticsResult? = null,
+    /** Та часть текущего периода, что сравнивается с [previous]. */
+    val compared: AnalyticsResult = current,
+    val previousSpan: Pair<LocalDate, LocalDate>? = null,
+    val comparison: PeriodComparison = PeriodComparison.NO_RECORDS,
+    val firstRecordDay: LocalDate? = null,
+)
 
 sealed interface UiEvent {
     data class Deleted(val tx: TransactionEntity) : UiEvent
@@ -208,7 +219,13 @@ sealed interface UiEvent {
 
     /** Неожиданная ошибка при выполнении действия; данные не изменены или откатились транзакцией. */
     data object Failure : UiEvent
-    data class BudgetWarning(val categoryId: String, val level: BudgetLevel, val percent: Int) : UiEvent
+    data class BudgetWarning(
+        val categoryId: String,
+        val level: BudgetLevel,
+        val percent: Int,
+        /** Потрачено ровно столько, сколько лимит: это ещё не превышение. */
+        val exhausted: Boolean = false,
+    ) : UiEvent
     /** Короткое сообщение пользователю (результат экспорта, восстановления). */
     data class Notice(val text: String) : UiEvent
     data class Open(val section: ReportSection) : UiEvent
@@ -244,10 +261,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val transactions: StateFlow<List<TransactionEntity>> = repo.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val summary: StateFlow<Summary> = transactions
-        .map { list ->
-            val start = startOfMonth()
-            val month = list.filter { it.timestamp >= start }
+    /** Сегодняшняя дата; обновляется при возврате в приложение, чтобы после полуночи сроки были верными. */
+    private val _today = MutableStateFlow(LocalDate.now())
+    val today: StateFlow<LocalDate> = _today.asStateFlow()
+
+    fun refreshToday() { _today.value = LocalDate.now() }
+
+    val summary: StateFlow<Summary> = combine(transactions, _today) { list, day ->
+            val (from, to) = AnalyticsPeriod.THIS_MONTH.range(day, ZoneId.systemDefault())
+            val month = list.filter { it.timestamp >= from!! && it.timestamp < to!! }
             Summary(
                 income = month.filter { it.type == TxType.INCOME }.sumOf { it.amountMinor },
                 expense = month.filter { it.type == TxType.EXPENSE }.sumOf { it.amountMinor },
@@ -324,12 +346,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Бюджеты с расходом за текущий месяц; самые «горячие» первыми. */
-    val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions) { list, txs ->
-        budgetItemsOf(list, txs)
+    val budgetItems: StateFlow<List<BudgetItem>> = combine(budgets, transactions, _today) { list, txs, day ->
+        budgetItemsOf(list, txs, day)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private fun budgetItemsOf(list: List<BudgetEntity>, txs: List<TransactionEntity>): List<BudgetItem> {
-        val month = YearMonth.now()
+    private fun budgetItemsOf(
+        list: List<BudgetEntity>,
+        txs: List<TransactionEntity>,
+        day: LocalDate = LocalDate.now(),
+    ): List<BudgetItem> {
+        val month = YearMonth.from(day)
         val zone = ZoneId.systemDefault()
         return list.map { b ->
             BudgetItem(b.categoryId, BudgetRules.status(BudgetRules.spentInMonth(txs, b.categoryId, month, zone), b.limitMinor))
@@ -364,11 +390,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Что видят живые карточки: серия записей, траты недели, самый заполненный бюджет и цели. */
-    val cardLive: StateFlow<CardLive> = combine(transactions, budgetItems, goals, categories) { txs, items, goalList, _ ->
+    /** Пополнения целей за этот месяц и даты последних — по записанным операциям цели. */
+    val goalActivity: StateFlow<Map<Long, GoalActivity>> =
+        combine(goalRepo.observeContributions(), _today) { list, day ->
+            GoalRules.activity(list, YearMonth.from(day), ZoneId.systemDefault())
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    val cardLive: StateFlow<CardLive> = combine(transactions, budgetItems, goals, categories, _today) { txs, items, goalList, _, day ->
         val top = items.firstOrNull()
         CardLiveRules.build(
             txs, goalList, top?.status?.percent, top?.let { categoryName(it.categoryId) }.orEmpty(),
-            LocalDate.now(), ZoneId.systemDefault(),
+            day, ZoneId.systemDefault(),
+            budgetCategoryOver = items.any { it.status.isOver },
             budgetLimit = items.sumOf { it.status.limitMinor },
             budgetSpent = items.sumOf { it.status.spentMinor },
         )
@@ -397,12 +430,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     val occurrences: StateFlow<List<OccurrenceEntity>> = recurringRepo.observeOccurrences()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** Сегодняшняя дата; обновляется при возврате в приложение, чтобы после полуночи сроки были верными. */
-    private val _today = MutableStateFlow(LocalDate.now())
-    val today: StateFlow<LocalDate> = _today.asStateFlow()
-
-    fun refreshToday() { _today.value = LocalDate.now() }
 
     private val _horizon = MutableStateFlow(ForecastHorizon.MONTH_END)
     val horizon: StateFlow<ForecastHorizon> = _horizon.asStateFlow()
@@ -488,16 +515,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setAnalyticsAccount(id: Long?) { _analyticsAccount.value = id }
 
     val analytics: StateFlow<AnalyticsUi> = combine(
-        transactions, accountRepo.observeAdjustments(), _analyticsPeriod, _analyticsAccount,
-    ) { txs, adjustments, period, account ->
+        transactions, accountRepo.observeAdjustments(), _analyticsPeriod, _analyticsAccount, _today,
+    ) { txs, adjustments, period, account, today ->
         val zone = ZoneId.systemDefault()
-        val today = LocalDate.now()
         val (from, to) = period.range(today, zone)
         val current = Analytics.compute(txs, adjustments, account, from, to, zone)
-        val previous = period.previousRange(today, zone)?.let { (pf, pt) ->
-            Analytics.compute(txs, adjustments, account, pf, pt, zone)
-        }
-        AnalyticsUi(current, previous)
+        val range = period.previousRange(today, zone) ?: return@combine AnalyticsUi(current)
+        // Сравниваются равные отрезки: текущий по сегодня и те же дни прошлого.
+        val (comparedFrom, comparedTo) = period.comparedRange(today, zone)
+        val first = txs.filter { account == null || it.accountId == account }.minOfOrNull { it.timestamp }
+        fun day(millis: Long) = java.time.Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+        AnalyticsUi(
+            current = current,
+            previous = Analytics.compute(txs, adjustments, account, range.first, range.second, zone),
+            compared = Analytics.compute(txs, adjustments, account, comparedFrom, comparedTo, zone),
+            previousSpan = day(range.first) to day(range.second).minusDays(1),
+            comparison = Analytics.comparison(first, range.first, range.second),
+            firstRecordDay = first?.let(::day),
+        )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalyticsUi())
 
     // ---- поиск и фильтры истории ----
@@ -1381,8 +1416,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (items.isEmpty()) {
                     say(str(R.string.ans_budget_none), source)
                 } else {
-                    val left = items.sumOf { it.status.leftMinor }
-                    val over = items.filter { it.status.level == BudgetLevel.OVER }
+                    val left = BudgetRules.summary(items.map { it.status }).remainingMinor
+                    val over = items.filter { it.status.isOver }
                     val base = str(R.string.ans_budget_left, Money.format(left))
                     say(
                         if (over.isEmpty()) base
@@ -1760,7 +1795,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val crossed = BudgetRules.crossed(
             BudgetRules.level(before, budget.limitMinor), BudgetRules.level(after, budget.limitMinor),
         ) ?: return null
-        return UiEvent.BudgetWarning(d.categoryKey, crossed, BudgetRules.status(after, budget.limitMinor).percent)
+        val status = BudgetRules.status(after, budget.limitMinor)
+        return UiEvent.BudgetWarning(d.categoryKey, crossed, status.percent, status.isExhausted)
     }
 
     fun deleteDraft() {
@@ -1788,12 +1824,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         voice.destroy()
         speaker.shutdown()
     }
-
-    private fun startOfMonth(): Long = Calendar.getInstance().apply {
-        set(Calendar.DAY_OF_MONTH, 1)
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
 }

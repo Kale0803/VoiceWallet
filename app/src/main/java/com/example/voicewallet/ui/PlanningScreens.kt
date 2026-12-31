@@ -57,6 +57,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.voicewallet.R
+import com.example.voicewallet.data.RecurringEntity
+import com.example.voicewallet.data.RepeatPeriod
+import com.example.voicewallet.data.TransactionEntity
+import com.example.voicewallet.domain.BudgetRules
+import com.example.voicewallet.domain.BudgetStatus
+import com.example.voicewallet.domain.CategoryDelta
+import com.example.voicewallet.domain.CategoryTotal
+import com.example.voicewallet.domain.PeriodComparison
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.roundToInt
 import com.example.voicewallet.data.AccountBalance
 import com.example.voicewallet.data.GoalProgress
 import com.example.voicewallet.data.TxType
@@ -85,8 +96,16 @@ private fun planningError(e: FinanceError): String = stringResource(
     }
 )
 
+/** «Осталось», «израсходован» или «превышение на» — одинаково на главной и в бюджетах. */
 @Composable
-private fun levelColor(level: BudgetLevel): Color = when (level) {
+internal fun budgetLeftText(st: BudgetStatus, currency: String): String = when {
+    st.isOver -> stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency")
+    st.isExhausted -> stringResource(R.string.budget_state_full)
+    else -> stringResource(R.string.budget_left, "${Money.format(st.leftMinor)} $currency")
+}
+
+@Composable
+internal fun levelColor(level: BudgetLevel): Color = when (level) {
     BudgetLevel.OK -> MaterialTheme.colorScheme.primary
     BudgetLevel.WARN_80 -> MaterialTheme.colorScheme.tertiary
     BudgetLevel.WARN_90, BudgetLevel.OVER -> appColors.expense
@@ -98,7 +117,7 @@ private fun paneContent(padding: PaddingValues) =
 // ---------------------------------------------------------------- Аналитика
 
 @Composable
-fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
+fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues, onOpenPayments: () -> Unit = {}) {
     val ui by vm.analytics.collectAsStateWithLifecycle()
     val period by vm.analyticsPeriod.collectAsStateWithLifecycle()
     val accountFilter by vm.analyticsAccount.collectAsStateWithLifecycle()
@@ -111,6 +130,19 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
     val currency = stringResource(R.string.currency_symbol)
     val cs = MaterialTheme.colorScheme
     val r = ui.current
+    val schedules by vm.recurring.collectAsStateWithLifecycle()
+    val occurrences by vm.occurrences.collectAsStateWithLifecycle()
+    val txs by vm.transactions.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    // Регулярные расходы — только по расписаниям пользователя; разовые платежи сюда не входят.
+    val regular = schedules.filter {
+        it.type == TxType.EXPENSE && it.isEnabled && it.period != RepeatPeriod.ONCE &&
+            (accountFilter == null || it.accountId == accountFilter)
+    }.sortedBy { it.nextDay }
+    val recorded = remember(txs, occurrences, accountFilter, period, today) {
+        val (from, to) = period.range(today, ZoneId.systemDefault())
+        Analytics.recordedBySchedule(txs, occurrences.mapNotNull { it.transactionId }.toSet(), accountFilter, from, to)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -176,16 +208,30 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
                 if (r.adjustmentsMinor != 0L) {
                     AmountRow(stringResource(R.string.an_adjustments), r.adjustmentsMinor, currency)
                 }
-                if (prev == null) {
+                val span = ui.previousSpan
+                if (prev == null || span == null) {
                     Text(stringResource(R.string.an_no_prev), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
                 } else {
-                    if (period == AnalyticsPeriod.THIS_MONTH || period == AnalyticsPeriod.LAST_3_MONTHS || period == AnalyticsPeriod.THIS_YEAR) {
-                        // Текущий период ещё не закончился, а прошлый целый: проценты ниже занижены. Честное сравнение выше.
-                        Text(stringResource(R.string.an_partial_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    }
                     Text(stringResource(R.string.an_vs_prev_title), style = MaterialTheme.typography.titleSmall)
-                    ComparisonRow(stringResource(R.string.an_income), r.incomeMinor, prev.incomeMinor, currency, goodWhenUp = true)
-                    ComparisonRow(stringResource(R.string.an_expense), r.expenseMinor, prev.expenseMinor, currency, goodWhenUp = false)
+                    Text(
+                        stringResource(R.string.an_compare_dates, dateText(span.first), dateText(span.second)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                    if (ui.comparison == PeriodComparison.NO_RECORDS) {
+                        Text(stringResource(R.string.an_prev_none), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    } else {
+                        val partial = ui.comparison == PeriodComparison.PARTIAL_HISTORY
+                        ComparisonRow(stringResource(R.string.an_income), ui.compared.incomeMinor, prev.incomeMinor, currency, goodWhenUp = true, percent = !partial)
+                        ComparisonRow(stringResource(R.string.an_expense), ui.compared.expenseMinor, prev.expenseMinor, currency, goodWhenUp = false, percent = !partial)
+                        if (partial) {
+                            Text(
+                                stringResource(R.string.an_prev_partial, ui.firstRecordDay?.let { dateText(it) }.orEmpty()),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
                 Text(
                     stringResource(R.string.an_transfers_note),
@@ -195,12 +241,41 @@ fun AnalyticsPane(vm: MainViewModel, padding: PaddingValues) {
             }
         }
 
+        // Изменения по категориям — только когда прошлый отрезок полностью покрыт записями.
+        val deltas = ui.previous?.takeIf { ui.comparison == PeriodComparison.OK }
+            ?.let { Analytics.compareCategories(ui.compared.expenseByCategory, it.expenseByCategory) }
+            .orEmpty()
+
+        if (r.expenseByCategory.isNotEmpty() || deltas.isNotEmpty()) {
+            item { PaneSection(stringResource(R.string.an_facts_title)) }
+            item { FactsCard(r.expenseByCategory.firstOrNull(), deltas, currency) }
+        }
+
         if (r.expenseByCategory.isNotEmpty()) {
             item { PaneSection(stringResource(R.string.an_by_category)) }
             item {
                 // Кольцо уже есть на «Обзоре»: здесь достаточно списка с долями.
-                CategoryBreakdown(r.expenseByCategory, r.expenseMinor, stringResource(R.string.an_expense), currency, showChart = false)
+                CategoryBreakdown(
+                    r.expenseByCategory, r.expenseMinor, stringResource(R.string.an_expense), currency,
+                    showChart = false,
+                    note = { total ->
+                        deltas.firstOrNull { it.categoryKey == total.categoryKey }?.let { d ->
+                            val amount = "${Money.format(kotlin.math.abs(d.deltaMinor))} $currency"
+                            when {
+                                d.previousMinor == 0L -> stringResource(R.string.an_cat_new)
+                                d.deltaMinor > 0 -> stringResource(R.string.an_cat_up, amount)
+                                d.deltaMinor < 0 -> stringResource(R.string.an_cat_down, amount)
+                                else -> stringResource(R.string.an_cat_same)
+                            }
+                        }
+                    },
+                )
             }
+        }
+
+        if (regular.isNotEmpty() || recorded.isNotEmpty()) {
+            item { PaneSection(stringResource(R.string.an_regular_title)) }
+            item { RegularCard(regular, recorded, today, currency, onOpenPayments) }
         }
 
         if (r.byAccount.isNotEmpty()) {
@@ -387,13 +462,24 @@ private fun LegendKey(color: Color, label: String) {
 }
 
 @Composable
-private fun ComparisonRow(label: String, current: Long, previous: Long, currency: String, goodWhenUp: Boolean) {
+private fun ComparisonRow(
+    label: String,
+    current: Long,
+    previous: Long,
+    currency: String,
+    goodWhenUp: Boolean,
+    percent: Boolean = true,
+) {
     val cs = MaterialTheme.colorScheme
-    val change = Analytics.changePercent(current, previous)
+    val change = if (percent) Analytics.changePercent(current, previous) else null
     val good = change == null || change == 0 || (change > 0) == goodWhenUp
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "${Money.format(current)} $currency",
+                style = MaterialTheme.typography.titleSmall,
+            )
             Text(
                 stringResource(R.string.an_was, Money.format(previous), currency),
                 style = MaterialTheme.typography.bodySmall,
@@ -403,12 +489,103 @@ private fun ComparisonRow(label: String, current: Long, previous: Long, currency
         Text(
             if (change == null) "—" else (if (change > 0) "+" else "") + "$change%",
             style = MaterialTheme.typography.labelLarge,
-            color = if (good) appColors.income else appColors.expense,
+            color = when {
+                change == null -> cs.onSurfaceVariant
+                good -> appColors.income
+                else -> appColors.expense
+            },
             modifier = Modifier
                 .clip(CircleShape)
-                .background(if (good) appColors.incomeSoft else appColors.expenseSoft)
+                .background(
+                    when {
+                        change == null -> cs.surfaceContainer
+                        good -> appColors.incomeSoft
+                        else -> appColors.expenseSoft
+                    },
+                )
                 .padding(horizontal = 10.dp, vertical = 4.dp),
         )
+    }
+}
+
+/** Простые выводы из записей: только то, что прямо следует из сумм. */
+@Composable
+private fun FactsCard(top: CategoryTotal?, deltas: List<CategoryDelta>, currency: String) {
+    val catalog = LocalCategories.current
+    val up = deltas.filter { it.deltaMinor > 0 }.maxByOrNull { it.deltaMinor }
+    val down = deltas.filter { it.deltaMinor < 0 }.minByOrNull { it.deltaMinor }
+    AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        top?.let {
+            Text(
+                stringResource(
+                    R.string.an_fact_top, catalog.resolve(it.categoryKey).title(),
+                    "${Money.format(it.amountMinor)} $currency", (it.share * 100).roundToInt(),
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        up?.let {
+            Text(
+                stringResource(R.string.an_fact_up, catalog.resolve(it.categoryKey).title(), "${Money.format(it.deltaMinor)} $currency"),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        down?.let {
+            Text(
+                stringResource(R.string.an_fact_down, catalog.resolve(it.categoryKey).title(), "${Money.format(-it.deltaMinor)} $currency"),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+private const val SHOWN_SCHEDULES = 5
+
+@Composable
+private fun RegularCard(
+    schedules: List<RecurringEntity>,
+    recorded: List<TransactionEntity>,
+    today: LocalDate,
+    currency: String,
+    onOpen: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    AppCard(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.an_regular_note), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        schedules.take(SHOWN_SCHEDULES).forEach { s ->
+            val next = LocalDate.ofEpochDay(s.nextDay)
+            Column {
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        s.title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    Text("${Money.format(s.amountMinor)} $currency", style = MaterialTheme.typography.titleSmall)
+                }
+                val date = if (next.isBefore(today)) stringResource(R.string.rp_overdue_since, dateText(next))
+                else stringResource(R.string.rp_next, dateText(next))
+                Text(
+                    "${periodName(s.period)} · $date",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (next.isBefore(today)) appColors.expense else cs.onSurfaceVariant,
+                )
+            }
+        }
+        if (schedules.size > SHOWN_SCHEDULES) {
+            Text(
+                stringResource(R.string.an_regular_more, schedules.size - SHOWN_SCHEDULES),
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+        }
+        Text(
+            stringResource(
+                R.string.an_regular_recorded,
+                "${Money.format(recorded.sumOf { it.amountMinor })} $currency", recorded.size,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onOpen) { Text(stringResource(R.string.an_regular_open)) }
     }
 }
 
@@ -417,6 +594,7 @@ private fun ComparisonRow(label: String, current: Long, previous: Long, currency
 @Composable
 fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
     val items by vm.budgetItems.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
     val currency = stringResource(R.string.currency_symbol)
     var dialogFor by remember { mutableStateOf<String?>(null) } // "" — новая; иначе id категории
     var showDialog by remember { mutableStateOf(false) }
@@ -439,10 +617,9 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
             }
         } else {
             item {
-                val spent = items.sumOf { it.status.spentMinor }
-                val limit = items.sumOf { it.status.limitMinor }
-                val accent = if (spent > limit) appColors.expense else cs.primary
-                val month = remember { LocalDate.now().month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()) }
+                val total = BudgetRules.summary(items.map { it.status })
+                val accent = if (total.spentMinor > total.limitMinor) appColors.expense else cs.primary
+                val month = today.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
                 AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -451,22 +628,39 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
                                 style = MaterialTheme.typography.labelLarge,
                                 color = cs.onSurfaceVariant,
                             )
-                            Text("${Money.format(spent)} $currency", style = MaterialTheme.typography.headlineMedium)
+                            Text("${Money.format(total.spentMinor)} $currency", style = MaterialTheme.typography.headlineMedium)
                             Text(
-                                stringResource(R.string.budget_of_limit, "${Money.format(limit)} $currency"),
+                                stringResource(R.string.budget_of_limit, "${Money.format(total.limitMinor)} $currency"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = cs.onSurfaceVariant,
                             )
                         }
-                        if (limit > 0) Text("${spent * 100 / limit}%", style = MaterialTheme.typography.titleLarge, color = accent)
+                        if (total.limitMinor > 0) {
+                            Text("${total.spentMinor * 100 / total.limitMinor}%", style = MaterialTheme.typography.titleLarge, color = accent)
+                        }
                     }
-                    ProgressBar(if (limit > 0) spent.toFloat() / limit else 0f, accent)
-                    Text(
-                        if (spent <= limit) stringResource(R.string.budget_left, "${Money.format(limit - spent)} $currency")
-                        else stringResource(R.string.budget_over_by, "${Money.format(spent - limit)} $currency"),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = accent,
-                    )
+                    ProgressBar(if (total.limitMinor > 0) total.spentMinor.toFloat() / total.limitMinor else 0f, accent)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        // Остаток и перерасход считаются по каждой категории и не гасят друг друга.
+                        Text(
+                            stringResource(R.string.budget_left, "${Money.format(total.remainingMinor)} $currency"),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        if (total.overMinor > 0) {
+                            Text(
+                                stringResource(R.string.budget_sum_over, "${Money.format(total.overMinor)} $currency"),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = appColors.expense,
+                            )
+                        }
+                        val notes = buildList {
+                            if (total.overCount > 0) add(stringResource(R.string.budget_count_over, total.overCount))
+                            if (total.exhaustedCount > 0) add(stringResource(R.string.budget_count_full, total.exhaustedCount))
+                            if (total.nearCount > 0) add(stringResource(R.string.budget_count_near, total.nearCount))
+                            if (isEmpty()) add(stringResource(R.string.budget_all_ok))
+                        }
+                        notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+                    }
                 }
             }
         }
@@ -492,12 +686,23 @@ fun BudgetsPane(vm: MainViewModel, padding: PaddingValues) {
                     Text("${st.percent}%", style = MaterialTheme.typography.titleMedium, color = color)
                 }
                 ProgressBar(st.percent / 100f, color)
-                Text(
-                    if (st.leftMinor >= 0) stringResource(R.string.budget_left, "${Money.format(st.leftMinor)} $currency")
-                    else stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = color,
-                )
+                val state = when {
+                    st.isOver -> R.string.budget_state_over
+                    st.isExhausted -> R.string.budget_state_full
+                    st.level != BudgetLevel.OK -> R.string.budget_state_near
+                    else -> R.string.budget_state_ok
+                }
+                Text(stringResource(state), style = MaterialTheme.typography.labelLarge, color = color)
+                if (!st.isExhausted) {
+                    Text(budgetLeftText(st, currency), style = MaterialTheme.typography.bodyMedium)
+                }
+                BudgetRules.perDayMinor(st.leftMinor, today)?.let { perDay ->
+                    Text(
+                        stringResource(R.string.budget_per_day, "${Money.format(perDay)} $currency", BudgetRules.daysLeft(today)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
             }
         }
         if (items.isNotEmpty()) {
@@ -589,6 +794,7 @@ private fun BudgetForm(
 @Composable
 fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
     val goals by vm.goals.collectAsStateWithLifecycle()
+    val activity by vm.goalActivity.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val currency = stringResource(R.string.currency_symbol)
     val cs = MaterialTheme.colorScheme
@@ -610,6 +816,31 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                     actionLabel = stringResource(R.string.goal_new),
                     onAction = { showNew = true },
                 )
+            }
+        }
+        if (goals.isNotEmpty()) {
+            item {
+                val total = GoalRules.summary(goals)
+                AppCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.goal_sum_title), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                            Text("${Money.format(total.savedMinor)} $currency", style = MaterialTheme.typography.headlineMedium)
+                            Text(
+                                stringResource(R.string.budget_of_limit, "${Money.format(total.targetMinor)} $currency"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        Text("${total.percent}%", style = MaterialTheme.typography.titleLarge, color = cs.primary)
+                    }
+                    ProgressBar(total.percent / 100f, cs.primary)
+                    Text(
+                        stringResource(R.string.goal_sum_reached, total.reached, total.count),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
             }
         }
         items(goals, key = { it.goal.id }) { g ->
@@ -639,6 +870,32 @@ fun GoalsPane(vm: MainViewModel, padding: PaddingValues) {
                     Text(
                         stringResource(R.string.goal_left, "${Money.format(g.goal.targetMinor - g.savedMinor)} $currency"),
                         style = MaterialTheme.typography.bodyMedium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                val history = activity[g.goal.id]
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (g.savedMinor > g.goal.targetMinor) {
+                        Text(
+                            stringResource(R.string.goal_over, "${Money.format(g.savedMinor - g.goal.targetMinor)} $currency"),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (history != null && history.monthNetMinor != 0L) {
+                        val sign = if (history.monthNetMinor > 0) "+" else ""
+                        Text(
+                            stringResource(R.string.goal_month, "$sign${Money.format(history.monthNetMinor)} $currency"),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    val last = history?.lastTopUpAt
+                    Text(
+                        if (last == null) stringResource(R.string.goal_no_topups)
+                        else stringResource(
+                            R.string.goal_last_topup,
+                            dateText(Instant.ofEpochMilli(last).atZone(ZoneId.systemDefault()).toLocalDate()),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
                 }

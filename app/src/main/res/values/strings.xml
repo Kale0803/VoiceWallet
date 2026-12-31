@@ -554,12 +554,12 @@
     <string name="in_ev_rule_growth">Rule: shown when the increase is at least %1$d%% and at least %2$s %3$s.</string>
     <string name="in_ev_rule_one_off">One operation is at least %1$d%% of the category total, so it is treated as a one-time purchase.</string>
     <string name="in_ev_budget_month">%1$s: %2$s %3$s</string>
-    <string name="in_pace_title">Pace this month</string>
-    <string name="in_pace_body">Spent %1$s %2$s in %3$d of %4$d days. If the pace stays the same, the month would end at about %5$s %2$s.</string>
+    <string name="in_pace_title">Spending this month</string>
+    <string name="in_pace_body">Spent %1$s %2$s in %3$d of %4$d days, %5$s %2$s a day on average.</string>
     <string name="in_pace_prev">Last month in total: %1$s %2$s.</string>
-    <string name="in_pace_caveat">This is an estimate, not a forecast: large or scheduled payments later in the month can change it.</string>
+    <string name="in_pace_caveat">These are recorded expenses up to today, not a forecast.</string>
     <string name="in_ev_pace_ops">Expense operations from %2$s to %3$s: %1$d</string>
-    <string name="in_ev_pace_calc">%1$s ÷ %2$d days × %3$d days ≈ %4$s %5$s</string>
+    <string name="in_ev_pace_calc">%1$s ÷ %2$d days = %3$s %4$s a day</string>
     <string name="in_ev_pace_rule">Shown from day %1$d of the month and with at least %2$d expense operations.</string>
     <string name="in_unusual_title">Unusually large expense: %1$s</string>
     <string name="in_unusual_body">%1$s %2$s on %3$s. That is at least %4$d× a typical expense in %5$s (about %6$s %2$s).</string>
@@ -575,7 +575,6 @@
     <string name="in_ev_recurring_found">Operations found with the same note, a steady step and a similar amount: %1$d</string>
     <string name="in_ev_recurring_rule">Rule: at least %1$d operations in a row with the same note, a weekly or monthly step and amounts within %2$d%% of the typical one.</string>
     <string name="in_details_title">Detailed analytics</string>
-    <string name="an_partial_note">The current period is not over yet, so this comparison is understated. For a like-for-like comparison see Spending insights above.</string>
 
     <!-- Достижения -->
     <string name="ach_screen_title">Achievements</string>
@@ -784,4 +783,38 @@
     <string name="card_tilt_hint">The card gently follows how you move the phone</string>
     <string name="card_tilt_no_sensor">No motion sensor: the card follows your finger</string>
     <string name="card_tilt_animations_off">Not working: animations are turned off in phone settings</string>
+    <string name="budget_state_ok">Within the limit</string>
+    <string name="budget_state_near">Close to the limit</string>
+    <string name="budget_state_full">Limit fully used</string>
+    <string name="budget_state_over">Limit exceeded</string>
+    <string name="budget_per_day">To stay within it: up to %1$s a day, today included (days left: %2$d)</string>
+    <string name="budget_sum_over">Overspent: %1$s</string>
+    <string name="budget_count_over">Budgets over the limit: %1$d</string>
+    <string name="budget_count_full">Budgets fully used: %1$d</string>
+    <string name="budget_count_near">Budgets close to the limit: %1$d</string>
+    <string name="budget_all_ok">All budgets are within their limits</string>
+    <string name="budget_full_warn">%1$s: monthly limit fully used</string>
+    <string name="budget_more_alerts">More budgets at 80%% or above: %1$d</string>
+    <string name="goal_sum_title">Saved in all goals</string>
+    <string name="goal_sum_reached">Goals reached: %1$d of %2$d</string>
+    <string name="goal_month">This month: %1$s</string>
+    <string name="goal_last_topup">Last top-up: %1$s</string>
+    <string name="goal_no_topups">No top-ups yet</string>
+    <string name="goal_over">Above the target: %1$s</string>
+    <string name="an_compare_dates">Compared with %1$s – %2$s</string>
+    <string name="an_prev_none">There are no records for that earlier period, so nothing to compare with.</string>
+    <string name="an_prev_partial">Records start on %1$s, so the earlier period is incomplete and percentages are not shown.</string>
+    <string name="an_facts_title">What your records show</string>
+    <string name="an_fact_top">Largest spending: %1$s, %2$s (%3$d%%)</string>
+    <string name="an_fact_up">Grew the most: %1$s, +%2$s</string>
+    <string name="an_fact_down">Fell the most: %1$s, −%2$s</string>
+    <string name="an_cat_up">+%1$s vs the earlier period</string>
+    <string name="an_cat_down">−%1$s vs the earlier period</string>
+    <string name="an_cat_new">No spending here in the earlier period</string>
+    <string name="an_cat_same">Same as in the earlier period</string>
+    <string name="an_regular_title">Regular expenses</string>
+    <string name="an_regular_note">From your schedules in Plans.</string>
+    <string name="an_regular_recorded">Recorded from schedules in this period: %1$s (operations: %2$d)</string>
+    <string name="an_regular_open">Open payments</string>
+    <string name="an_regular_more">More schedules: %1$d</string>
 </resources>

@@ -324,7 +324,7 @@ private fun PaceCard(p: Insight.MonthPace, today: LocalDate) {
     val title = stringResource(R.string.in_pace_title)
     val body = stringResource(
         R.string.in_pace_body,
-        Money.format(p.spentMinor), currency, p.elapsedDays, p.daysInMonth, Money.format(p.projectedMinor),
+        Money.format(p.spentMinor), currency, p.elapsedDays, p.daysInMonth, Money.format(p.perDayMinor),
     )
     val extra = p.previousMonthMinor?.let { stringResource(R.string.in_pace_prev, Money.format(it), currency) }
     val start = today.withDayOfMonth(1)
@@ -332,7 +332,7 @@ private fun PaceCard(p: Insight.MonthPace, today: LocalDate) {
         stringResource(R.string.in_ev_pace_ops, p.expenseCount, dayText(start), dayText(today)),
         stringResource(
             R.string.in_ev_pace_calc,
-            Money.format(p.spentMinor), p.elapsedDays, p.daysInMonth, Money.format(p.projectedMinor), currency,
+            Money.format(p.spentMinor), p.elapsedDays, Money.format(p.perDayMinor), currency,
         ),
         stringResource(R.string.in_ev_pace_rule, InsightRules.PACE_MIN_DAYS, InsightRules.PACE_MIN_EXPENSES),
     )

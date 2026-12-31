@@ -35,7 +35,7 @@ data class FinanceSnapshot(
 enum class Msg {
     NO_DATA, OVERVIEW, COMPARE_MORE, COMPARE_LESS, COMPARE_SAME, COMPARE_NONE, TOP_CATEGORIES, BALANCE_CHANGE,
     BALANCE_PARTS, GROWTH, NO_GROWTH, TREND, AVERAGE, AVERAGE_SHORT, PATTERN_REPEAT, PATTERN_UNUSUAL, NO_PATTERNS,
-    NO_BUDGETS, NO_BUDGET_FOR, BUDGETS, BUDGET_ONE, NONE_OVER, OVER, PACE_OK, PACE_RISK, PACE_EARLY,
+    NO_BUDGETS, NO_BUDGET_FOR, BUDGETS, BUDGET_ONE, NONE_OVER, OVER, PACE_OK, PACE_RISK,
     NO_GOALS, GOAL, GOAL_DONE, GOAL_MONTHLY, GOAL_ETA, GOAL_NO_PACE, CAPACITY, NO_CAPACITY, PLAN_CUT, AFFORD_YES, AFFORD_NO,
     FORECAST_ESTIMATE, FORECAST_NO_SCHEDULES, FORECAST_OTHER, FORECAST_NO_HISTORY, FORECAST_NEGATIVE, FORECAST_OVERDUE,
     NO_SALARY, UNTIL_SALARY, SCENARIO, SCENARIO_NO_DATA, NO_PAYMENTS, PAYMENTS, PAYMENT_LOAD, PAYMENT_OVERDUE, PAYMENT_CHANGED,
@@ -275,17 +275,26 @@ class FinanceReports(
                 if (over.isEmpty()) say(Msg.NONE_OVER)
                 else over.joinToString(" ") { say(Msg.OVER, categoryName(it.first), money(-it.second.leftMinor)) }
             }
-            Topic.BUDGET_PACE -> if (today.dayOfMonth < InsightRules.PACE_MIN_DAYS) {
-                say(Msg.PACE_EARLY, money(items.sumOf { it.second.leftMinor }))
-            } else {
-                items.joinToString("\n") { (id, s) ->
-                    val projected = s.spentMinor * today.lengthOfMonth() / today.dayOfMonth
-                    say(if (projected <= s.limitMinor) Msg.PACE_OK else Msg.PACE_RISK, categoryName(id), money(projected), money(s.limitMinor))
+            Topic.BUDGET_PACE -> items.joinToString("\n") { (id, s) ->
+                // Только факты: сколько уходило в день и сколько в день остаётся. Конец месяца не предсказываем.
+                val perDay = BudgetRules.perDayMinor(s.leftMinor, today)
+                when {
+                    s.isOver -> say(Msg.OVER, categoryName(id), money(-s.leftMinor))
+                    perDay == null -> say(Msg.BUDGET_ONE, categoryName(id), money(s.spentMinor), money(s.limitMinor), money(s.leftMinor))
+                    else -> {
+                        val average = s.spentMinor / today.dayOfMonth
+                        say(if (average <= perDay) Msg.PACE_OK else Msg.PACE_RISK, categoryName(id), money(average), money(perDay))
+                    }
                 }
             }
             else -> items.singleOrNull()?.let { (id, s) ->
                 say(Msg.BUDGET_ONE, categoryName(id), money(s.spentMinor), money(s.limitMinor), money(s.leftMinor))
-            } ?: say(Msg.BUDGETS, money(items.sumOf { it.second.spentMinor }), money(items.sumOf { it.second.leftMinor }))
+            } ?: BudgetRules.summary(items.map { it.second }).let { total ->
+                val line = say(Msg.BUDGETS, money(total.spentMinor), money(total.remainingMinor))
+                val over = items.filter { it.second.isOver }
+                    .joinToString("") { " " + say(Msg.OVER, categoryName(it.first), money(-it.second.leftMinor)) }
+                line + over
+            }
         }
         return Answer(text, rows)
     }

@@ -24,9 +24,8 @@
     <string name="as_m_budget_one">«%1$s»: %3$s ичинен %2$s коротулду, калдыгы %4$s.</string>
     <string name="as_m_none_over">Бир да бюджет ашкан жок.</string>
     <string name="as_m_over">«%1$s» чектен %2$s ашты.</string>
-    <string name="as_m_pace_ok">«%1$s»: ушул темпте ай аягында болжол менен %2$s — %3$s чегинде (болжол).</string>
-    <string name="as_m_pace_risk">«%1$s»: ушул темпте ай аягында болжол менен %2$s — %3$s чегинен жогору (болжол).</string>
-    <string name="as_m_pace_early">Ай жаңы башталды, темпти баалоо эрте. Бюджеттерде калды: %1$s.</string>
+    <string name="as_m_pace_ok">«%1$s»: азырынча орточо күнүнө %2$s; лимитке батуу үчүн күнүнө %3$s чейин болот.</string>
+    <string name="as_m_pace_risk">«%1$s»: азырынча орточо күнүнө %2$s — бул лимитке чейин калган күнүнө %3$s суммасынан көп.</string>
     <string name="as_m_no_goals">Максаттар азырынча жок.</string>
     <string name="as_m_goal">«%1$s»: %2$s%% топтолду, %3$s калды.</string>
     <string name="as_m_goal_done">«%1$s» максатына жетилди.</string>

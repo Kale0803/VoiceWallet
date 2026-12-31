@@ -24,9 +24,8 @@
     <string name="as_m_budget_one">“%1$s”: spent %2$s of %3$s, left %4$s.</string>
     <string name="as_m_none_over">No budget is exceeded.</string>
     <string name="as_m_over">“%1$s” is over the limit by %2$s.</string>
-    <string name="as_m_pace_ok">“%1$s”: at this pace about %2$s by month end, within the %3$s limit (estimate).</string>
-    <string name="as_m_pace_risk">“%1$s”: at this pace about %2$s by month end, above the %3$s limit (estimate).</string>
-    <string name="as_m_pace_early">It is too early in the month to estimate the pace. Left in budgets: %1$s.</string>
+    <string name="as_m_pace_ok">“%1$s”: %2$s a day so far; to stay within the limit, up to %3$s a day.</string>
+    <string name="as_m_pace_risk">“%1$s”: %2$s a day so far, more than the %3$s a day left within the limit.</string>
     <string name="as_m_no_goals">There are no goals yet.</string>
     <string name="as_m_goal">“%1$s”: %2$s%% saved, %3$s to go.</string>
     <string name="as_m_goal_done">“%1$s” is already reached.</string>

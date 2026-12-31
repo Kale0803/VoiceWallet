@@ -29,12 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -276,13 +277,16 @@ internal fun BoxScope.SkinArtLayers(
         )
     }
     // Эффекты и блик к низу растворяются тоже, иначе на границе с плитками видна черта.
-    Canvas(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+    // Маска действует только внутри своего слоя (saveLayer): саму карточку под ним она не стирает.
+    Canvas(Modifier.matchParentSize()) {
+        drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
         if (animated) effects(skin, phase.value)
         glare(tilt.value, phase.value, animated)
         drawRect(
             Brush.verticalGradient(0.7f to Color.Black, 1f to Color.Transparent),
             blendMode = BlendMode.DstIn,
         )
+        drawContext.canvas.restore()
     }
 }
 

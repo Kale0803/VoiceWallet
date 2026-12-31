@@ -538,12 +538,12 @@
     <string name="in_ev_rule_growth">Эреже: өсүш жок дегенде %1$d%% жана жок дегенде %2$s %3$s болгондо көрсөтүлөт.</string>
     <string name="in_ev_rule_one_off">Бир операция категориянын жалпы суммасынын жок дегенде %1$d%% түзөт, ошондуктан ал бир жолку сатып алуу деп эсептелет.</string>
     <string name="in_ev_budget_month">%1$s: %2$s %3$s</string>
-    <string name="in_pace_title">Айдын темпи</string>
-    <string name="in_pace_body">%4$d күндүн %3$d күнүндө %1$s %2$s короттуңуз. Темп өзгөрбөсө, ай болжол менен %5$s %2$s менен аяктайт.</string>
+    <string name="in_pace_title">Ушул айдын чыгымдары</string>
+    <string name="in_pace_body">%4$d күндүн %3$d күнүндө %1$s %2$s короттуңуз, орточо күнүнө %5$s %2$s.</string>
     <string name="in_pace_prev">Өткөн айда жалпысынан: %1$s %2$s.</string>
-    <string name="in_pace_caveat">Бул баа берүү, божомол эмес: айдын аягындагы ири же пландалган төлөмдөр аны өзгөртүшү мүмкүн.</string>
+    <string name="in_pace_caveat">Бул бүгүнгө чейин жазылган чыгымдар, божомол эмес.</string>
     <string name="in_ev_pace_ops">%2$s – %3$s аралыгындагы чыгым операциялары: %1$d</string>
-    <string name="in_ev_pace_calc">%1$s ÷ %2$d күн × %3$d күн ≈ %4$s %5$s</string>
+    <string name="in_ev_pace_calc">%1$s ÷ %2$d күн = күнүнө %3$s %4$s</string>
     <string name="in_ev_pace_rule">Айдын %1$d-күнүнөн баштап жана жок дегенде %2$d чыгым операциясы болгондо көрсөтүлөт.</string>
     <string name="in_unusual_title">Адаттан тыш чоң чыгым: %1$s</string>
     <string name="in_unusual_body">%1$s %2$s, %3$s. Бул %5$s боюнча кадимки чыгымдан (болжол менен %6$s %2$s) кеминде ×%4$d.</string>
@@ -559,7 +559,6 @@
     <string name="in_ev_recurring_found">Бирдей жазуусу, туруктуу кадамы жана окшош суммасы бар операциялар табылды: %1$d</string>
     <string name="in_ev_recurring_rule">Эреже: бирдей жазуу, жумалык же айлык кадам жана суммасы кадимкисинен %2$d%% ичинде болгон жок дегенде %1$d операция катары менен.</string>
     <string name="in_details_title">Толук аналитика</string>
-    <string name="an_partial_note">Учурдагы мезгил али бүтө элек, ошондуктан бул салыштыруу төмөн көрсөтүлөт. Так салыштыруу үчүн жогорудагы «Чыгымдарды талдоону» караңыз.</string>
 
     <!-- Достижения -->
     <string name="ach_screen_title">Жетишкендиктер</string>
@@ -768,4 +767,38 @@
     <string name="card_tilt_hint">Карта телефондун кыймылына жараша акырын кыйшаят</string>
     <string name="card_tilt_no_sensor">Кыймыл сенсору жок: карта манжаңызды ээрчийт</string>
     <string name="card_tilt_animations_off">Иштебейт: телефондун жөндөөлөрүндө анимация өчүрүлгөн</string>
+    <string name="budget_state_ok">Лимиттин ичинде</string>
+    <string name="budget_state_near">Лимитке жакын</string>
+    <string name="budget_state_full">Лимит толук коротулду</string>
+    <string name="budget_state_over">Лимит ашты</string>
+    <string name="budget_per_day">Лимитке батуу үчүн: бүгүндү кошкондо күнүнө %1$s чейин (күн калды: %2$d)</string>
+    <string name="budget_sum_over">Ашыкча коротулду: %1$s</string>
+    <string name="budget_count_over">Лимиттен ашкан бюджеттер: %1$d</string>
+    <string name="budget_count_full">Толук коротулган бюджеттер: %1$d</string>
+    <string name="budget_count_near">Лимитке жакын бюджеттер: %1$d</string>
+    <string name="budget_all_ok">Бардык бюджеттер лимиттин ичинде</string>
+    <string name="budget_full_warn">%1$s: айлык лимит толук коротулду</string>
+    <string name="budget_more_alerts">80%% жана андан жогору дагы бюджеттер: %1$d</string>
+    <string name="goal_sum_title">Бардык максаттарда топтолгону</string>
+    <string name="goal_sum_reached">Жетишилген максаттар: %2$d ичинен %1$d</string>
+    <string name="goal_month">Ушул айда: %1$s</string>
+    <string name="goal_last_topup">Акыркы толуктоо: %1$s</string>
+    <string name="goal_no_topups">Азырынча толуктоо болгон эмес</string>
+    <string name="goal_over">Максаттан ашыгы: %1$s</string>
+    <string name="an_compare_dates">%1$s – %2$s аралыгы менен салыштыруу</string>
+    <string name="an_prev_none">Ал мурунку аралыкта жазуулар жок, салыштырууга эч нерсе жок.</string>
+    <string name="an_prev_partial">Жазуулар %1$s башталат: мурунку мезгил толук эмес, пайыздар көрсөтүлбөйт.</string>
+    <string name="an_facts_title">Жазуулардан эмне көрүнөт</string>
+    <string name="an_fact_top">Эң көп чыгым: %1$s — %2$s (%3$d%%)</string>
+    <string name="an_fact_up">Эң көп өскөнү: %1$s, +%2$s</string>
+    <string name="an_fact_down">Эң көп азайганы: %1$s, −%2$s</string>
+    <string name="an_cat_up">Мурунку мезгилге салыштырмалуу +%1$s</string>
+    <string name="an_cat_down">Мурунку мезгилге салыштырмалуу −%1$s</string>
+    <string name="an_cat_new">Мурунку мезгилде чыгым болгон эмес</string>
+    <string name="an_cat_same">Мурунку мезгилдегидей</string>
+    <string name="an_regular_title">Туруктуу чыгымдар</string>
+    <string name="an_regular_note">«Пландар» бөлүмүндөгү жүгүртмөлөрүңүз боюнча.</string>
+    <string name="an_regular_recorded">Бул мезгилде жүгүртмө боюнча жазылганы: %1$s (операция: %2$d)</string>
+    <string name="an_regular_open">Төлөмдөрдү ачуу</string>
+    <string name="an_regular_more">Дагы жүгүртмөлөр: %1$d</string>
 </resources>

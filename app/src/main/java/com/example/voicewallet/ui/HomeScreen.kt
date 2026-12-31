@@ -90,7 +90,8 @@ fun HomeScreen(
     val ready by vm.ready.collectAsStateWithLifecycle()
     val budgets by vm.budgetItems.collectAsStateWithLifecycle()
     // Напоминаем только о бюджете, который уже на пределе; самый заполненный из них.
-    val alert = budgets.filter { it.status.level != BudgetLevel.OK }.maxByOrNull { it.status.percent }
+    val hot = budgets.filter { it.status.level != BudgetLevel.OK }
+    val alert = hot.maxByOrNull { it.status.percent }
 
     val schedules by vm.recurring.collectAsStateWithLifecycle()
     val today by vm.today.collectAsStateWithLifecycle()
@@ -180,7 +181,7 @@ fun HomeScreen(
         }
 
         if (alert != null) {
-            item(key = "budget-alert") { Box(side) { BudgetAlert(alert, onOpenBudgets) } }
+            item(key = "budget-alert") { Box(side) { BudgetAlert(alert, hot.size - 1, onOpenBudgets) } }
         }
 
         if (due > 0) {
@@ -282,19 +283,18 @@ private fun AchievementsPill(unlocked: Int, total: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
+private fun BudgetAlert(item: BudgetItem, others: Int, onClick: () -> Unit) {
     val category = LocalCategories.current.resolve(item.categoryId)
     val currency = stringResource(R.string.currency_symbol)
     val st = item.status
-    val color = if (st.level == BudgetLevel.WARN_80) MaterialTheme.colorScheme.tertiary else appColors.expense
+    val color = levelColor(st.level)
     AppCard(Modifier.fillMaxWidth(), shape = CardShape, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CategoryIcon(category, size = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(category.title(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (st.leftMinor >= 0) stringResource(R.string.budget_left, "${Money.format(st.leftMinor)} $currency")
-                    else stringResource(R.string.budget_over_by, "${Money.format(-st.leftMinor)} $currency"),
+                    budgetLeftText(st, currency),
                     style = MaterialTheme.typography.bodySmall,
                     color = color,
                 )
@@ -303,6 +303,14 @@ private fun BudgetAlert(item: BudgetItem, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(10.dp))
         ProgressBar(st.percent / 100f, color, height = 5.dp)
+        if (others > 0) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.budget_more_alerts, others),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
