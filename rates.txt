@@ -1,0 +1,253 @@
+== https://www.nbkr.kg/XML/daily.xml
+<?xml version="1.0" encoding="windows-1251" ?>
+<CurrencyRates Name="Daily Exchange Rates" Date="01.01.2027">
+<Currency ISOCode="USD">
+<Nominal>1</Nominal>
+<Value>87,4500</Value>
+</Currency>
+<Currency ISOCode="EUR">
+<Nominal>1</Nominal>
+<Value>92,5571</Value>
+</Currency>
+<Currency ISOCode="CNY">
+<Nominal>1</Nominal>
+<Value>13,1133</Value>
+</Currency>
+<Currency ISOCode="KZT">
+<Nominal>1</Nominal>
+<Value>0,1915</Value>
+</Currency>
+<Currency ISOCode="RUB">
+<Nominal>1</Nominal>
+<Value>1,0485</Value>
+</Currency>
+</CurrencyRates>
+
+HTTP 200 https://www.nbkr.kg/XML/daily.xml
+
+== https://www.nbkr.kg/XML/weekly.xml
+<?xml version="1.0" encoding="windows-1251" ?>
+<CurrencyRates Name="Weekly Exchange Rates" Date="01.01.2027">
+<Currency ISOCode="GBP">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>111,0659</Value>
+</Currency>
+<Currency ISOCode="DKK">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>12,3836</Value>
+</Currency>
+<Currency ISOCode="INR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,9333</Value>
+</Currency>
+<Currency ISOCode="CAD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>60,6050</Value>
+</Currency>
+<Currency ISOCode="KRW">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0657</Value>
+</Currency>
+<Currency ISOCode="NOK">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>8,7614</Value>
+</Currency>
+<Currency ISOCode="XDR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>115,8861</Value>
+</Currency>
+<Currency ISOCode="SEK">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>8,2481</Value>
+</Currency>
+<Currency ISOCode="CHF">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>100,3155</Value>
+</Currency>
+<Currency ISOCode="JPY">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>5,3802</Value>
+</Currency>
+<Currency ISOCode="AMD">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>2,4496</Value>
+</Currency>
+<Currency ISOCode="BYR">
+<Nominal>100</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,3402</Value>
+</Currency>
+<Currency ISOCode="MDL">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>4,6423</Value>
+</Currency>
+<Currency ISOCode="TJS">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>9,4734</Value>
+</Currency>
+<Currency ISOCode="UAH">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>1,9336</Value>
+</Currency>
+<Currency ISOCode="KWD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>281,6879</Value>
+</Currency>
+<Currency ISOCode="HUF">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>2,5467</Value>
+</Currency>
+<Currency ISOCode="CZK">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>3,7820</Value>
+</Currency>
+<Currency ISOCode="NZD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>46,6327</Value>
+</Currency>
+<Currency ISOCode="PKR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,3167</Value>
+</Currency>
+<Currency ISOCode="AUD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>56,7026</Value>
+</Currency>
+<Currency ISOCode="TRY">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>1,6870</Value>
+</Currency>
+<Currency ISOCode="AZN">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>51,4412</Value>
+</Currency>
+<Currency ISOCode="SGD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>67,1015</Value>
+</Currency>
+<Currency ISOCode="AFN">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>1,3123</Value>
+</Currency>
+<Currency ISOCode="BRL">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>15,2946</Value>
+</Currency>
+<Currency ISOCode="GEL">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>33,8416</Value>
+</Currency>
+<Currency ISOCode="AED">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>23,8092</Value>
+</Currency>
+<Currency ISOCode="MYR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>20,9211</Value>
+</Currency>
+<Currency ISOCode="MNT">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0241</Value>
+</Currency>
+<Currency ISOCode="TWD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>2,6401</Value>
+</Currency>
+<Currency ISOCode="TMT">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>24,9857</Value>
+</Currency>
+<Currency ISOCode="PLN">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>20,8194</Value>
+</Currency>
+<Currency ISOCode="SAR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>23,2952</Value>
+</Currency>
+<Currency ISOCode="BYN">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>28,8843</Value>
+</Currency>
+<Currency ISOCode="OMR">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>227,1252</Value>
+</Currency>
+<Currency ISOCode="HKD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>11,1499</Value>
+</Currency>
+<Currency ISOCode="IDR">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0475</Value>
+</Currency>
+<Currency ISOCode="IRR">
+<Nominal>100</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0043</Value>
+</Currency>
+<Currency ISOCode="UZS">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0711</Value>
+</Currency>
+<Currency ISOCode="BHD">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>231,9137</Value>
+</Currency>
+<Currency ISOCode="VND">
+<Nominal>10</Nominal>
+<ValidFor>7</ValidFor>
+<Value>0,0336</Value>
+</Currency>
+<Currency ISOCode="THB">
+<Nominal>1</Nominal>
+<ValidFor>7</ValidFor>
+<Value>2,5623</Value>
+</Currency>
+</CurrencyRates>
+
+HTTP 200 https://www.nbkr.kg/XML/weekly.xml
+
+== https://open.er-api.com/v6/latest/USD
+{"result":"success","provider":"https://www.exchangerate-api.com","documentation":"https://www.exchangerate-api.com/docs/free","terms_of_use":"https://www.exchangerate-api.com/terms","time_last_update_unix":1798675351,"time_last_update_utc":"Thu, 31 Dec 2026 00:02:31 +0000","time_next_update_unix":1798763581,"time_next_update_utc":"Fri, 01 Jan 2027 00:33:01 +0000","time_eol_unix":0,"base_code":"USD","rates":{"USD":1,"AED":3.6725,"AFN":66.619413,"ALL":83.989626,"AMD":356.755364,"ANG":1.79,"AOA":926.533375,"ARS":1628.805,"AUD":1.544765,"AWG":1.79,"AZN":1.70056,"BAM":1.844515,"BBD":2,"BDT":125.294792,"BGN":1.844515,"BHD":0.376,"BIF":3011.702429,"BMD":1,"BND":1.302155,"BOB":11.678764,"BRL":5.685033,"BSD":1,"BTN":93.766415,"BWP":14.691105,"BYN":3.01199,"BZD":2,"CAD":1.4419,"CDF":2312.11515,"CHF":0.868543,"CLF":0.025989,"CLP":1027.243919,"CNH":6.661954,"CNY":6.675404,"COP":3417.346527,"CRC":444.785468,"CUP":24,"CVE":103.989316,"CZK":23.0989,"DJF":177.721,"DKK":7.052437,"DOP":61.113504,"DZD":140.36762,"EGP":53.44689,"ERN":15,"ETB":161.768293,"EUR":0.943107,"FJD":2.328527,"FKP":0.786858,"FOK":7.051026,"GBP":0.786873,"GEL":2.583189,"GGP":0.786858,"GHS":11.955591,"GIP":0.786858,"GMD":74.749948,"GNF":8943.466059,"GTQ":7.668088,"GYD":209.42225,"HKD":7.841032,"HNL":26.855195,"HRK":7.105677,"HTG":131.014648,"HUF":343.026142,"IDR":18498.618612,"ILS":3.328642,"IMP":0.786858,"INR":93.766649,"IQD":1513.292202,"IRR":2041445.723581,"ISK":127.418968,"JEP":0.786858,"JMD":158.368999,"JOD":0.709,"JPY":162.461095,"KES":129.922545,"KGS":87.422454,"KHR":4078.994272,"KID":1.544666,"KMF":463.967622,"KRW":1333.88472,"KWD":0.312057,"KYD":0.833333,"KZT":452.527123,"LAK":22521.424277,"LBP":89500,"LKR":333.821124,"LRD":161.061219,"LSL":17.95444,"LYD":6.548565,"MAD":10.288263,"MDL":18.755293,"MGA":4616.347245,"MKD":57.871872,"MMK":2100.692551,"MNT":3610.334138,"MOP":8.076263,"MRU":41.056879,"MUR":47.119478,"MVR":15.455344,"MWK":1738.62512,"MXN":19.985692,"MYR":4.167022,"MZN":63.86874,"NAD":17.95444,"NGN":1387.9896,"NIO":36.830299,"NOK":10.010484,"NPR":150.026264,"NZD":1.868712,"OMR":0.384497,"PAB":1,"PEN":3.503496,"PGK":4.532465,"PHP":64.317342,"PKR":276.474191,"PLN":4.189464,"PYG":6195.288712,"QAR":3.64,"RON":5.045173,"RSD":110.7616,"RUB":82.60127,"RWF":1482.886583,"SAR":3.75,"SBD":8.103233,"SCR":14.079729,"SDG":543.807554,"SEK":10.586208,"SGD":1.302156,"SHP":0.786858,"SLE":23.398007,"SLL":23398.00718,"SOS":571.018417,"SRD":37.320548,"SSP":6122.038047,"STN":23.105593,"SYP":121.740083,"SZL":17.95444,"THB":33.99453,"TJS":9.219242,"TMT":3.497737,"TND":3.141164,"TOP":2.446486,"TRY":51.743979,"TTD":6.789837,"TVD":1.544666,"TWD":33.111979,"TZS":2804.571376,"UAH":45.233226,"UGX":4195.492481,"UYU":41.388522,"UZS":12150.303779,"VES":950.7704,"VND":25947.578068,"VUV":123.067486,"WST":2.828083,"XAF":618.623497,"XCD":2.7,"XCG":1.79,"XDR":0.755269,"XOF":618.623497,"XPF":112.540272,"YER":236.578272,"ZAR":17.954529,"ZMW":22.746925,"ZWG":2,"ZWL":2}}
+HTTP 200 https://open.er-api.com/v6/latest/USD
+
